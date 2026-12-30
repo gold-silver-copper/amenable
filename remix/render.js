@@ -18,8 +18,10 @@ const HOP = 1200, REACH = 600, STRAY = 240;
 /** The highest a sample goes, and how loud the louder half of a remix is made (RMS) before the master presses it. */
 export const CEILING = db(-1.2);
 const LOUD = 0.24;
-/** How the buses stand to each other. */
+/** How the buses stand to each other, before they are weighed against each other in the first drop. */
 const MIX = { source: 1.25, tape: 0.72, near: 0.72, far: 0.95, bass: 0.27 };
+/** What is wanted there: the track against the drums as an ear has them (over 200 Hz), and the bass against all of the drums. */
+export const WANTED = { source: db(-1), bass: db(-5) };
 
 // ---- Pieces of sound ----
 
@@ -30,15 +32,17 @@ class Piece {
     Object.assign(this, { l, r, n: e.n, i: -EDGE, step: back * e.rate, p: e.src - EDGE * back * e.rate, q: 0, mix: 1, bends: e.glide ? e.glide ** (1 / e.n) : 1 });
     this.strokes = strokes; this.tone = tone; this.near = strokes.near(-1);
     this.gl = gain * e.gain * Math.min(1, 1 - pan); this.gr = gain * e.gain * Math.min(1, 1 + pan);
-    this.room = e.room ?? 0; this.echo = e.echo ?? 0;
+    this.room = e.room ?? 0; this.echo = e.echo ?? 0; this.crush = e.crush ?? 1;
   }
   /** Asked before each splice there could be. */
   turn() {}
   /** Adds itself, and what the room and the echo hear of it. Whether there is more. */
   run([L, R], [rl, rr], [el, er], from, to) {
-    const { l, r, n, tone, gl, gr, room, echo, bends } = this, last = l.length - 3;
+    const { l, r, n, tone, gl, gr, room, echo, bends, crush } = this, last = l.length - 3;
     let { i, p, step } = this;
-    const read = (x, struck, at) => {
+    const read = (x, struck, place) => {
+      // (Crushed, only every so many samples is one, and it is held.)
+      const at = crush > 1 ? Math.floor(place / crush) * crush : place;
       const k = Math.floor(at), t = at - k;
       if (k < 1 || k > last) return 0;
       let y = between(x, k, t);
@@ -166,9 +170,15 @@ class Seat {
   }
 }
 
+/** So many frames of a score from one of its scenes on, as a score of its own. */
+function excerpt(score, scene, n) {
+  const from = (all) => all.filter((e) => e.f >= scene.f && e.f < scene.f + n).map((e) => ({ ...e, f: e.f - scene.f }));
+  return { ...score, frames: n, scenes: [{ ...scene, f: 0, n }], sweeps: [], words: from(score.words), cuts: from(score.cuts), strokes: from(score.strokes), notes: from(score.notes) };
+}
+
 /**
- * A score as sound: `{ l, r, meters }`, the meters being the RMS of each bus in each scene.
- * `only` leaves out all buses but those named.
+ * A score as sound: `{ l, r, meters }`, the meters being the RMS of each bus in each scene (and, for the
+ * track and the drums, `clear`: of what is over 200 Hz). `only` leaves out all buses but those named.
  */
 export function* render(score, heard, track, { only = ["source", "drums", "bass"] } = {}) {
   const strokes = only.includes("source") ? yield* within(struckOf(track, [...asked(score, heard)]), 0, 0.3) : NOTHING;
@@ -176,15 +186,27 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
   const spare = 1 - clamp((strokes.share - 0.35) / 0.4, 0, 0.85), tapes = [];
   for (const [i, loop] of score.loops.entries()) tapes.push(yield* within(taped(loop), 0.3 + 0.03 * i, 0.33 + 0.03 * i));
 
+  // Tracks differ, and so do breaks: eight bars of the first drop are played unheard, to see who is in whose way.
+  const all = { heard, track, strokes, spare, tapes, only }, drop = score.scenes.find((s) => s.name === "hook"), trims = { source: 1, bass: 1 };
+  const { meters: [m] } = yield* within(mixed(excerpt(score, drop, Math.min(drop.n, Math.round(128 * score.step))), { ...all, trims }), 0.36, 0.4);
+  if (m.clear.source && m.clear.drums) trims.source = clamp((WANTED.source * m.clear.drums) / m.clear.source, 0.5, 2.5);
+  if (m.bass && m.drums) trims.bass = clamp((WANTED.bass * m.drums) / m.bass, 0.4, 2);
+  const { L, R, meters } = yield* within(mixed(score, { ...all, trims }), 0.4, 0.86), frames = score.frames + EDGE;
+  yield* within(mastered(L, R), 0.86, 1);
+  return { l: L.subarray(EDGE, frames), r: R.subarray(EDGE, frames), meters };
+}
+
+/** All buses together, before the master: `{ L, R, meters }`. */
+function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
   // Everything is `EDGE` late, so that there is time to let in what begins at once.
   const frames = score.frames + EDGE, blocks = Math.ceil(frames / BLOCK), L = new Float32Array(blocks * BLOCK), R = new Float32Array(blocks * BLOCK);
   const pairs = () => [new Float32Array(BLOCK), new Float32Array(BLOCK)], [source, tape, front, bass, room, echo, wet] = Array.from({ length: 7 }, pairs);
-  const says = new Seat(score.words, (e) => (e.kind === "flow" ? new Flow(track, e, strokes, (e.tone ?? 0) * spare, MIX.source, heard) : new Piece(track, e, strokes, (e.tone ?? 0) * spare, MIX.source)));
+  const says = new Seat(score.words, (e) => (e.kind === "flow" ? new Flow(track, e, strokes, (e.tone ?? 0) * spare, MIX.source * trims.source, heard) : new Piece(track, e, strokes, (e.tone ?? 0) * spare, MIX.source * trims.source)));
   const cuts = new Seat(score.cuts, (e) => { const { step, sides: [l, r] } = tapes[e.tape], fast = (step / score.step) * e.rate, src = e.cell * step; return new Piece({ l, r }, { ...e, rate: fast, src: e.rev ? src + e.n * fast : src }, NOTHING, 0, MIX.tape); });
-  const lows = new Seat(score.notes.map((e) => ({ ...e, f: e.f + EDGE })), (e) => new Low({ ...e, gain: e.gain * MIX.bass }));
+  const lows = new Seat(score.notes.map((e) => ({ ...e, f: e.f + EDGE })), (e) => new Low({ ...e, gain: e.gain * MIX.bass * trims.bass }));
   const kits = ["near", "far"].map((kit) => ({ band: new Band(score[kit], RATE), gain: MIX[kit], next: 0, strokes: score.strokes.filter((e) => e.kit === kit).map((e) => ({ ...e, f: e.f + EDGE })) })), hall = pairs();
   const [lids, drumLids] = [new Filters(40, 20000), new Filters(25, 20000)], press = new Press(0.4), rooms = new Room(RATE, 2, 0.42, 1.1), echoes = new Echo(RATE, (3 * score.step) / RATE, 0.45);
-  const down = keep(0.002, RATE), up = keep(0.09, RATE), meters = score.scenes.map(({ name, f, n }) => ({ name, f, n, source: 0, drums: 0, bass: 0 }));
+  const down = keep(0.002, RATE), up = keep(0.09, RATE), meters = score.scenes.map(({ name, f, n }) => ({ name, f, n, source: 0, drums: 0, bass: 0, clear: { source: 0, drums: 0 } })), ears = Array.from({ length: 4 }, () => new Svf(RATE, 200));
   let [follow, away] = [0, 0], s = 0;
   for (let b = 0; b < blocks; b++) {
     const at = b * BLOCK;
@@ -213,16 +235,18 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
       const g = 1 - away * follow, h = 1 - 0.6 * follow;
       const [a, c] = [source[0][i] * g, source[1][i] * g], [d, e] = [tape[0][i], tape[1][i]], low = bass[0][i] * h;
       meter.source += a * a + c * c; meter.drums += d * d + e * e; meter.bass += 2 * low * low;
+      ears[0].run(a); ears[1].run(c); ears[2].run(d); ears[3].run(e);
+      meter.clear.source += ears[0].high ** 2 + ears[1].high ** 2; meter.clear.drums += ears[2].high ** 2 + ears[3].high ** 2;
       if (!mute("source")) { L[at + i] += a + wet[0][i]; R[at + i] += c + wet[1][i]; room[0][i] += 0.3 * wet[0][i]; room[1][i] += 0.3 * wet[1][i]; }
       if (!mute("drums")) { L[at + i] += d; R[at + i] += e; }
       if (!mute("bass")) { L[at + i] += low; R[at + i] += low; }
     }
     if (!mute("source")) { wet[0].fill(0); wet[1].fill(0); rooms.run(...room, ...wet, 0, BLOCK); for (let i = 0; i < BLOCK; i++) { L[at + i] += wet[0][i]; R[at + i] += wet[1][i]; } }
-    if (b % 50 === 0) yield 0.36 + (0.5 * b) / blocks;
+    if (b % 50 === 0) yield b / blocks;
   }
-  for (const m of meters) for (const bus of ["source", "drums", "bass"]) m[bus] = Math.sqrt(m[bus] / (2 * m.n));
-  yield* within(mastered(L, R), 0.86, 1);
-  return { l: L.subarray(EDGE, frames), r: R.subarray(EDGE, frames), meters };
+  const root = (all, n) => { for (const bus of Object.keys(all)) if (["source", "drums", "bass"].includes(bus)) all[bus] = Math.sqrt(all[bus] / (2 * n)); };
+  for (const m of meters) { root(m, m.n); root(m.clear, m.n); }
+  return { L, R, meters };
 }
 /** Another's way, as a part of one's own. */
 export function* within(work, from, to) { for (let step; ; ) { step = work.next(); if (step.done) return step.value; yield from + (to - from) * clamp(step.value ?? 0, 0, 1); } }

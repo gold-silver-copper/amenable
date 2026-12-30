@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { RATE, readWav } from "../../remix/file.js";
 import { cleaned, listen } from "../../remix/listen.js";
-import { CEILING, loudness, render, wavOf } from "../../remix/render.js";
+import { CEILING, WANTED, loudness, render, wavOf } from "../../remix/render.js";
 import { medians, struckOf } from "../../remix/stems.js";
 import { write } from "../../remix/write.js";
 import { alone, loop, only, song, tone, weather, whole } from "../tracks.js";
@@ -31,6 +31,12 @@ for (const [name, make] of Object.entries({ song: () => song({ bars: 16 }), loop
   assert.ok(db(drop.source / drop.drums) > -12 && db(drop.source / drop.drums) < 8, `the track stands ${db(drop.source / drop.drums)} dB to the drums`);
   assert.ok(still.source > still.drums, "a breath is the track's");
 });
+test("in a drop the track stands to the drums as it should, soft or loud", () => {
+  for (const make of [() => song({ bars: 16 }), () => song({ bars: 16, drums: false }), loop]) {
+    const { clear } = made(known(make())).meters.find((m) => m.name === "hook"), far = db(clear.source / clear.drums / WANTED.source);
+    assert.ok(Math.abs(far) < 3, `${far}`);
+  }
+});
 test("the same take is the same sound; without the track there is another", () => {
   const a = known(loop()), one = made(a), two = made(a), mute = made(a, 1, { only: ["drums", "bass"] });
   assert.deepEqual(one.l, two.l); assert.notDeepEqual(one.l, mute.l);
@@ -39,7 +45,7 @@ test("a cut does not click: of a pure tone, however it is cut, no step is larger
   // (Low, so that a click would be the only fast thing in it. In its own time it is one flow, its pitch untouched.)
   const { clean, heard } = known(tone(12, 110, 0.3)), score = write(heard, 2);
   for (const k of ["cuts", "strokes", "notes"]) score[k] = [];
-  score.words = score.words.map((w) => ({ ...w, echo: 0, room: 0, tone: 0 }));
+  score.words = score.words.map((w) => ({ ...w, echo: 0, room: 0, tone: 0, crush: 1 }));
   const { l } = whole(render(score, heard, clean, { only: ["source"] }));
   const steep = new Float32Array(Math.floor(l.length / 4800));
   for (let k = 0; k < steep.length; k++) for (let i = 4800 * k + 2; i < 4800 * k + 4800; i++) steep[k] = Math.max(steep[k], Math.abs(l[i] - 2 * l[i - 1] + l[i - 2]));

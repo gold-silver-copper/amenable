@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { random } from "../../music/random.js";
 import { breakbeat } from "../../remix/breaks.js";
 import { cleaned, listen } from "../../remix/listen.js";
-import { fit, struckIn, write } from "../../remix/write.js";
+import { agreed, fit, struckIn, write } from "../../remix/write.js";
 import { alone, loop, song, tone, weather, whole } from "../tracks.js";
 
 const hear = (track) => whole(listen(whole(cleaned(track))));
@@ -60,6 +60,12 @@ test("what is struck again nearer is what is on the tape there", () => {
   assert.deepEqual(struckIn(loop, [{ at: 8, len: 4, cell: 4 }]), [{ at: 8, hit: "snare", vel: 1 }, { at: 10, hit: "kick", vel: 0.8 }]);
   assert.deepEqual(struckIn(loop, [{ at: 0, len: 1, cell: 31 }, { at: 1, len: 1, cell: 32 }]).map((e) => e.at), [1]);
   assert.deepEqual(struckIn(loop, [{ at: 0, len: 4, cell: 0, rev: true }]), []);
+});
+test("a tune over a phrase takes its notes from it", () => {
+  // (C, E and G sound; it is in C.)
+  const heard = { key: { tonic: 0, mode: "major" }, within: (b) => b, of: () => Float32Array.from({ length: 12 }, (_, i) => (i === 0 || i === 4 || i === 7 ? 1 : 0)) };
+  const notes = agreed({ heard, slice: { note: 0 }, twice: 1 }, [0, 2, 5, 9, 12, -1].map((semis, at) => ({ at, semis })), { beat: 0 }).map((w) => (((w.semis) % 12) + 12) % 12);
+  assert.ok(notes.every((n) => [0, 4, 7].includes(n)), notes.join(" "));
 });
 test("breaks are breaks: a foot on the one, hands apart from feet, ghosts between, and no two the same", () => {
   const all = Array.from({ length: 60 }, (_, i) => breakbeat(random(i), ["break", "studio", "room", "wood", "steel", "cellar", "tight-heavy"][i % 7]));

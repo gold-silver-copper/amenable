@@ -59,6 +59,8 @@ export const EDITS = {
   swap: { span: 1, make: ({ kindred }) => ({ words: [0, 1].map((k) => ({ at: 2 * k, len: 2, kind: "chop", from: kindred(k) })), says: ["free"] }) },
   // The track goes on, but a hand is on its fader.
   gate: { span: 1, make: ({ rand, from, per }) => { const open = rand.pick([1, 0, 1, 1], [1, 1, 0, 1], [1, 0, 1, 0]); return { words: open.flatMap((o, k) => (o ? [{ at: k, len: 0.7, kind: "flow", from: from(0) + (k / 4) * per }] : [])), says: ["free"] }; } },
+  // Through a machine that has far too few numbers for it.
+  grind: { span: 1, make: ({ rand, from }) => ({ words: [{ at: 0, len: 4, kind: "flow", from: from(0), crush: rand.pick(5, 7, 10), gain: 0.85 }], says: ["free"] }) },
   // Forward, back, forward.
   scratch: { span: 1, make: ({ strong }) => ({ words: [{ at: 0, len: 1.5, kind: "chop", from: strong(0) }, { at: 1.5, len: 1.5, kind: "chop", from: strong(0), rev: true }, { at: 3, len: 1, kind: "chop", from: strong(0), semis: 5 }], says: ["free"] }) },
   // The same stroke, thrown up.
@@ -77,7 +79,7 @@ export const EDITS = {
   slow: { span: 2, ends: true, make: ({ from }) => ({ words: [{ at: 0, len: 8, kind: "chop", from: from(0), semis: -12 }], says: ["feet", "roll"] }) },
 };
 /** How each is liked, from where it is hot and where it is not. */
-const liking = (heat) => ({ stutter: 2.2 + heat, back: 1, swap: 1 + heat, gate: 1.2, scratch: 0.8 * heat, hop: 0.9, gap: 1.2 - 0.6 * heat, dive: 0.7, shrink: 0.6 + heat, slow: 0.5 });
+const liking = (heat) => ({ stutter: 2.2 + heat, back: 1, swap: 1 + heat, gate: 1.2, grind: Math.max(0, 2.4 * (heat - 0.5)), scratch: 0.8 * heat, hop: 0.9, gap: 1.2 - 0.6 * heat, dive: 0.7, shrink: 0.6 + heat, slow: 0.5 });
 /** How likely a beat of four bars is to be touched: hardly where a phrase begins, nearly always where it ends. */
 const TOUCHED = [0, 0.15, 0.35, 0.7, 0.1, 0.3, 0.5, 0.95, 0.2, 0.5, 0.6, 0.85, 0.4, 0.7, 1, 1];
 
@@ -188,6 +190,16 @@ function riffed(rand, { heard, slice }) {
   return [motif, answer, motif, tune(clamp(home + 2, 0, scale.length - 1))].flatMap((line, bar) => line.map((k, i) => ({ at: 16 * bar + steps[i], len: Math.min(2, (steps[i + 1] ?? 16) - steps[i]), kind: "chop", from: slice.place, semis: scale[k], gain: i % 4 ? 0.75 : 1, pan: i % 2 ? 0.25 : -0.25 })));
 }
 
+/** That tune over a phrase of the track: a note that is not in what sounds there goes to the nearest that is, if one is near. */
+export function agreed({ heard, slice, twice }, riff, phrase) {
+  const { tonic, mode } = heard.key;
+  return riff.map((w) => {
+    const chroma = heard.of("chroma", heard.within(phrase.beat + Math.floor(w.at / 4) / twice)), top = Math.max(...chroma) || 1;
+    const worth = (d) => { const note = mod(slice.note + w.semis + d, 12); return chroma[note] / top - 0.14 * Math.abs(d) - (SCALES[mode].includes(mod(note - tonic, 12)) ? 0 : 0.5); };
+    return { ...w, semis: w.semis + [0, -1, 1, -2, 2].reduce((a, b) => (worth(b) > worth(a) ? b : a)) };
+  });
+}
+
 /** The note a bar of the track stands on, as its bass says it and its key allows. */
 export function rootOf(heard, places) {
   const low = new Float32Array(12), all = new Float32Array(12), { tonic, mode } = heard.key;
@@ -282,7 +294,7 @@ const SCENES = {
           const phrase = casts.tour[Math.floor((i * casts.tour.length) / struck.length)], b = Math.floor(e.at / 4);
           d.say(bar, [{ at: e.at, len: Math.min(e.hit === "snare" ? 3 : 4, (struck[i + 1]?.at ?? (last ? 60 : 64)) - e.at), kind: "chop", from: phrase.beat + b / twice, rev: rand.chance(0.12), pan: rand.between(-0.3, 0.3) }], { gain: 1.05 * even(phrase), room: 0.08, tone: 0.5 });
         });
-      } else d.say(bar, riff.filter((w) => tags[Math.floor(w.at / 4)].says === "free"), { gain: 0.95 * even({ loud: heard.loud[heard.cell(heard.within(d.slice.place))] }), room: 0.14, echo: 0.12, tone: 0.3 });
+      } else d.say(bar, agreed(d, riff, casts.hook).filter((w) => tags[Math.floor(w.at / 4)].says === "free"), { gain: 0.95 * even({ loud: heard.loud[heard.cell(heard.within(d.slice.place))] }), room: 0.14, echo: 0.12, tone: 0.3 });
       d.bass(bar, casts.hook, tags, { gain: 0.8, long: 3, tape });
     }
   },
@@ -293,8 +305,8 @@ const SCENES = {
       const bar = s.bar + 4 * k, last = k === s.bars / 4 - 1, phrase = k % 2 ? casts.reply : casts.hook;
       const beats = Array.from({ length: last ? 14 : 16 }, (_, b) => ({ says: "free", words: [{ at: 0, len: 4, kind: "flow", from: phrase.beat + b / twice / 2, pace: 0.5, semis: -12 }] }));
       d.block(bar, beats, { gain: 1.1 * even(phrase), room: 0.2, tone: 0.55 });
-      // The same phrase as it was, now and then, far away.
-      d.say(bar, [1, 3].map((b) => ({ at: 16 * b + 8, len: 6, kind: "chop", from: phrase.beat + (4 * b + 2) / twice, pan: b === 1 ? -0.45 : 0.45, echo: 0.5 })), { gain: 0.38 * even(phrase), room: 0.4, tone: 0.7 });
+      // What is sung there as it was, now and then, far away.
+      d.say(bar, [1, 3].map((b) => ({ at: 16 * b + 8, len: 6, kind: "chop", from: phrase.beat + (2 * b + 1) / twice, pan: b === 1 ? -0.45 : 0.45, echo: 0.5 })), { gain: 0.38 * even(phrase), room: 0.4, tone: 0.7 });
       for (let b = 0; b < 4; b++) {
         const ends = last && b === 3;
         d.strike(bar + b, [...foot.map((t) => ({ at: t, hit: "kick", vel: t ? 0.82 : 1 })), { at: 8, hit: "snare", vel: 1 }].filter((e) => !ends || e.at < 9).map((e) => ({ ...e, kit: "far" })));
@@ -340,9 +352,9 @@ const SCENES = {
     const { hook, reply, other } = d.casts, order = [hook, other, hook, reply, other, hook].slice(-s.bars / 4), riff = riffed(d.rand, d);
     order[0] = hook;
     d.drop(s, order, { wild: 0.72, heat: 1, tape: s.nth % 2 });
-    order.forEach((_, k) => {
+    order.forEach((phrase, k) => {
       const bar = s.bar + 4 * k;
-      if (k % 2) d.say(bar, riff.filter((w) => w.at < 56), { gain: 0.42 * even({ loud: d.heard.loud[d.heard.cell(d.heard.within(d.slice.place))] }), room: 0.2, echo: 0.2, tone: 0.6 });
+      if (k % 2) d.say(bar, agreed(d, riff, phrase).filter((w) => w.at < 56), { gain: 0.42 * even({ loud: d.heard.loud[d.heard.cell(d.heard.within(d.slice.place))] }), room: 0.2, echo: 0.2, tone: 0.6 });
       for (let b = 0; b < 4; b++) d.strike(bar + b, [2, 6, 10, 14].filter((t) => b < 3 || t < 8).map((t) => ({ at: t, hit: "open", vel: 0.55 })));
       // The last eight bars have a foot on every beat.
       if (k >= order.length - 2) for (let b = 0; b < 4; b++) d.strike(bar + b, [0, 4, 8, 12].filter((t) => b < 3 || t < 8).map((t) => ({ at: t, hit: "kick", vel: 0.92 })));
@@ -426,7 +438,7 @@ export function write(heard, take = 1) {
 
 /** Words that go on where the last one stopped are one word: nothing is cut there. But where the track begins again it is cut, on the beat. */
 export function merged(words, twice, heard) {
-  const out = [], same = (a, b) => ["gain", "tone", "room", "echo", "semis", "pace", "pan"].every((k) => a[k] === b[k]);
+  const out = [], same = (a, b) => ["gain", "tone", "room", "echo", "semis", "pace", "pan", "crush"].every((k) => a[k] === b[k]);
   for (const w of [...words].sort((a, b) => a.at - b.at)) {
     const goes = (o) => o.kind === "flow" && Math.abs(o.at + o.len - w.at) < 1e-6 && same(o, w) && Math.abs(o.from + (o.len * (o.pace ?? 1)) / (4 * twice) - w.from) < 1e-6;
     const o = w.kind === "flow" && heard.within(w.from + 1e-7) > 1e-6 ? out.findLast(goes) : null;

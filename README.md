@@ -19,7 +19,8 @@ There is nothing to install and nothing is built. It began as a copy of Lantern
    breaks nobody has played before. A form with a breath in it and the most at its end. The hook is said plainly, then
    with a finger on the record, then torn up, and comes home; what the knife does to the track in
    a beat the drummer knows of in that beat.
-4. **Played** (`remix/stems.js`, `remix/render.js`). The track's own drums are taken down where the breaks play. What
+4. **Played** (`remix/stems.js`, `remix/render.js`). The track's own drums are taken down where the breaks play. The
+   first drop is played unheard, and the track is made as loud against the breaks as it should be. What
    is heard on the page and what is saved are one file.
 
 The only recording in it is the one that is dropped. Drums and bass are worked out as they
