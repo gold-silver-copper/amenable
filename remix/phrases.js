@@ -114,5 +114,9 @@ export function journey(rand, found, long, bars) {
     if (before.phrases.length > 1) before.phrases = before.phrases.slice(0, -1);
     scenes.splice(i, 0, { name: "rise", phrases: [next] });
   }
+  // (Where there was no room for them on the way, a scene is made for them out of what stands beside it.)
+  const where = (name) => scenes.findIndex((s) => s.name === name);
+  if (where("wub") < 0) scenes.splice(where("hook") + 1, 0, { name: "wub", phrases: scenes[where("hook")].phrases.slice(-2) });
+  if (where("trap") < 0 && where("witch") < 0) scenes.splice(where("still"), 0, { name: rand.pick("trap", "witch"), phrases: scenes[where("still")].phrases.slice(0, 2) });
   return scenes;
 }

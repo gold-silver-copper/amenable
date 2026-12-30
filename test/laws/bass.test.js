@@ -20,5 +20,6 @@ for (const kind of new Set(MOUTHS.flatMap((m) => m.mouths))) test(`${kind} speak
 });
 test("an 808 slides without being struck again, falls where it is told, and ends", () => {
   const [L] = played(sub808(), [{ at: 0, long: 0.5, midi: 33, slide: true }, { at: 0.5, long: 0.5, midi: 40 }, { at: 1, long: 0.6, midi: 33, bend: -12 }]);
-  assert.ok(sound(L) > 0.2 && sound(L) < 2.5); assert.ok(rms(L, 0.52, 0.6) > 0.5 * rms(L, 0.4, 0.48)); assert.ok(rms(L, 2.3, 2.5) < 1e-3);
+  assert.ok(sound(L) > 0.2 && sound(L) < 2.5); const [before, after] = [rms(L, 0.4, 0.48), rms(L, 0.52, 0.6)];
+  assert.ok(after > 0.5 * before && after < 1.02 * before, `${before} and ${after}`); assert.ok(rms(L, 2.3, 2.5) < 1e-3);
 });

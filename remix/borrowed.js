@@ -51,12 +51,12 @@ export const SAYS = {
   bites: (x, rand) => { const step = rand.pick(2, 3, 4 / 3); return x.flatMap((e) => (e.len < 2 ? [e] : evenly(Math.max(1, Math.floor(e.len / step + 1e-6)), (i) => ({ at: e.at + i * step, len: Math.min(1, step), up: e.up, tone: "bite" })))); },
   hurries: (x) => x.map((e) => (e.wob ? { ...e, wob: Math.min(12, 2 * e.wob) } : e)),
 };
-/** Four bars, eight words: said, said again, asked; put into the other's mouth; bitten; and told. Each note has an `m`, whose it is, so two never sound at once. */
+/** Four bars, eight words: said, said again, asked; put into the other's mouth; bitten; and told. What matters is in the first three words of every four: over the last there may be an answer. Each note has an `m`, whose it is, so two never sound at once. */
 export function sentence(rand, how, leaps) {
   const own = word(rand, how, leaps), other = word(rand, how, leaps), turn = rand.pick("hurries", "bites", "asks"), says = rand.pick(
-    [[own, 0], [own, 0], [own, 0], ["asks", 0], [other, 1], [own, 0], ["bites", 1], ["tells", 0]],
-    [[own, 0], [other, 1], [own, 0], ["asks", 0], [own, 1], [other, 0], [turn, 1], ["tells", 1]],
-    [[own, 0], ["hurries", 0], [other, 1], ["asks", 1], [own, 0], ["bites", 0], [other, 1], ["tells", 0]],
+    [[own, 0], [own, 0], ["asks", 0], [own, 0], [other, 1], ["bites", 1], ["tells", 0], [own, 0]],
+    [[own, 0], [other, 1], ["asks", 0], [own, 0], [own, 1], [turn, 1], ["tells", 1], [other, 0]],
+    [[own, 0], ["hurries", 0], ["asks", 1], [other, 1], [own, 0], ["bites", 0], ["tells", 0], [other, 1]],
   );
   return says.flatMap(([what, m], i) => (typeof what === "string" ? SAYS[what](own, rand) : what).map((e) => ({ ...e, at: 8 * i + e.at, m })));
 }

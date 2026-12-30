@@ -281,13 +281,14 @@ class Desk {
   }
   strike(bar, strokes) { for (const e of strokes) this.strokes.push({ kit: "near", ...e, at: 16 * bar + e.at }); }
   /** A bass under four bars: it stands where the feet of the break do, on what the track stands on, and is silent where the drums are. */
-  bass(bar, phrase, beats, { gain = 1, long = 6, tape = 0 } = {}) {
+  bass(bar, phrase, beats, { gain = 1, long = 6, tape = 0, leaves = false } = {}) {
     const { heard, twice, loops } = this, steps = at(loops[tape], "kick", 0.7);
     for (let b = 0; b < 4; b++) {
       const root = rootOf(heard, [0, 1, 2, 3].map((k) => phrase.beat + (4 * b + k) / twice)), here = steps.filter((s) => Math.floor(s / 16) === b % 2).map((s) => s % 16);
       here.forEach((s, i) => {
         const says = beats[4 * b + (s >> 2)].says;
-        if (says === "out" || says === "roll") return;
+        // (`leaves`: the first half of the last bar is a growl's, who has a floor of his own.)
+        if (says === "out" || says === "roll" || (leaves && b === 3 && s < 8)) return;
         const till = Math.min(here[i + 1] ?? 16, s + long), stops = Array.from({ length: 4 }, (_, k) => k).find((k) => 4 * k > s && ["out", "roll"].includes(beats[4 * b + k].says));
         this.notes.push({ at: 16 * (bar + b) + s, len: Math.max(0.5, Math.min(till, stops === undefined ? 16 : 4 * stops) - s - 0.25), note: root, up: i && i % 3 === 2 ? 12 : 0, gain });
       });
@@ -306,9 +307,10 @@ Object.assign(Desk.prototype, {
   roots(phrase, pace = 1) { return [0, 1, 2, 3].map((b) => rootOf(this.heard, [0, 1, 2, 3].map((k) => phrase.beat + ((4 * b + k) * pace) / this.twice))); },
   /** Leaps over a note that stay in the key. */
   leaps(root) { const { tonic, mode } = this.heard.key; return [12, 7, 3, 4, 5, 10, 2, -2, -5].filter((s) => SCALES[mode].includes(mod(root + s - tonic, 12))); },
-  /** Notes of the growls from a bar on, `at` in sixteenths, each over the root of its bar; what would be said after `till` is not. */
-  growl(bar, notes, roots, { gain = 1, from = 0, till = 64 } = {}) {
-    for (const { at, len, ...e } of notes) if (at >= from && at < till) this.growls.push({ ...e, at: 16 * bar + at, len: Math.min(len, till - at) * (e.tone === "bite" ? 0.8 : 0.94), note: roots[Math.min(3, at >> 4)], vel: 0.9 * gain });
+  /** Notes of the growls from a bar on, `at` in sixteenths, each over the root of its bar; what would be said after `till` is not. A leap that leaves the key over that root is an octave. */
+  growl(bar, notes, roots, { gain = 1, till = 64 } = {}) {
+    const may = roots.map((root) => this.leaps(root));
+    for (const { at, len, up, ...e } of notes) if (at < till) this.growls.push({ ...e, up: !up || may[Math.min(3, at >> 4)].includes(up) ? up : 12, at: 16 * bar + at, len: Math.min(len, till - at) * (e.tone === "bite" ? 0.8 : 0.94), note: roots[Math.min(3, at >> 4)], vel: 0.9 * gain });
   },
   /** Four bars of an 808 under a phrase; its hard notes have a kick. `kit` is whose. */
   sub(bar, phrase, { kit = "trap", busy = 0.5, slide = 0.4, gain = 1, till = 64, kick = true, pace = 1 } = {}) {
@@ -427,8 +429,9 @@ const SCENES = {
         d.cuts.push(...[0, 1].map((i) => ({ at: 16 * (bar + b) + 8 * i, len: 8, cell: crawl[(2 * b + i) % 4], tape: 0, semis: -12, gain: 0.42 })));
         d.strike(bar + b, [...feet.map((t) => ({ at: t, hit: "kick", vel: t ? 0.75 : 1 })), { at: 8, hit: "snare", vel: 0.95 }].map((e) => ({ ...e, kit: "witch" })));
       }
-      const roots = d.roots(phrase, 0.5);
-      for (let b = 0; b < 4; b++) if (4 * b < till) d.lows.push({ at: 16 * (bar + b), len: last && b === 3 ? 8 : 16, note: roots[b], up: 0, vel: 0.85, slide: b < 3 && roots[b + 1] !== roots[b] });
+      // (The floor is that of the copy, and not of what it was. Every other note is struck: one that only slides dies away.)
+      const roots = [0, 1, 2, 3].map((b) => { const e = copies[k + 1].slice(4 * b, 4 * b + 4).find(Boolean) ?? { place: 4 * b }; return rootOf(d.heard, [half(e.place), half(e.place + 1)]); });
+      for (let b = 0; b < 4; b++) if (4 * b < till) d.lows.push({ at: 16 * (bar + b), len: last && b === 3 ? 8 : 16, note: roots[b], up: 0, vel: 0.85, slide: b % 2 === 0 && roots[b + 1] !== roots[b] });
       // It is told beforehand: what comes is heard backwards.
       if (last) d.say(bar, [{ at: 56, len: 7.5, kind: "chop", from: s.next.beat, rev: true, room: 0.5 }], { gain: 0.7 * even(s.next), tone: 0 });
     });
@@ -510,7 +513,7 @@ Desk.prototype.drop = function drop(s, phrases, { wild, heat, tape = 0 }) {
     let till = 64;
     while (till && /out|roll/.test(beats[till / 4 - 1].says)) till -= 4;
     if (s.name === "verse") { ticks ??= hats(rand, { busy: 0.35 }); this.sub(bar, phrase, { till, kick: false, busy: 0.4 }); this.strike(bar, ticks.filter((e) => e.at < till).map((e) => ({ ...e, vel: 0.75 * e.vel, kit: "trap" }))); }
-    else this.bass(bar, phrase, beats, { tape });
+    else this.bass(bar, phrase, beats, { tape, leaves: heat > 0.75 });
     if (heat > 0.75) { says ??= word(rand, this.growler, this.leaps(rootOf(this.heard, [phrase.beat]))); this.growl(bar, says.map((e) => ({ ...e, at: 48 + e.at, m: k % 2 })), this.roots(phrase), { gain: 0.85 }); }
     if (k % 2 === 0) this.strike(bar, [{ at: 0, hit: "crash", vel: 0.7 + 0.2 * heat }]);
     // The first blow of a drop has a second drum in it, from a larger room.

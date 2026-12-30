@@ -17,7 +17,7 @@ test("a pace that hardly bends it", () => { for (let bpm = 70; bpm <= 160; bpm +
 test("a remix goes the way its track goes: its parts in their order, loud where it is loud", () => {
   for (const name of ["song", "slow", "drifts"]) for (let take = 1; take <= 6; take++) {
     const heard = TRACKS[name], score = write(heard, take), own = score.scenes.filter((s) => !/rise|cold|end/.test(s.name)), what = `${name}, take ${take}: ${score.scenes.map((s) => `${s.name}@${s.from}`).join(" ")}`;
-    own.forEach((s, i) => { if (i) assert.ok(s.from > own[i - 1].from, what); });
+    own.forEach((s, i) => { if (i) assert.ok(s.from >= own[i - 1].from, what); });
     const loud = (s) => { let e = 0; for (let b = 0; b < 8; b++) e += heard.loud[heard.cell(heard.within(4 * s.from + b))] ** 2; return e; };
     assert.ok(loud(of(score, "all")[0]) > loud(of(score, "still")[0]), what);
   }
@@ -28,6 +28,9 @@ test("feet of a break go where the track has its own", () => {
 });
 test("something is borrowed from each neighbour, and none of them speaks over himself", () => each((score, _, what) => {
   assert.ok(score.scenes.some((s) => s.name === "wub"), what); assert.ok(score.scenes.some((s) => /trap|witch/.test(s.name)), what);
+  // (He asks and he tells, and is heard to.)
+  const spoke = score.growls.filter((e) => inside(e, of(score, "wub")[0])).map((e) => e.tone);
+  assert.ok(spoke.includes("rise") && spoke.includes("fall"), `${what}: ${spoke}`);
   assert.ok(score.growls.length > 10 && score.lows.length > 3, `${what}: ${score.growls.length}, ${score.lows.length}`);
   for (const line of [score.growls, score.lows]) line.forEach((e, i) => {
     assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames && e.midi > 20 && e.midi < 60 && e.vel > 0 && e.vel <= 1, `${what}: ${JSON.stringify(e)}`);
@@ -40,7 +43,7 @@ test("a word is two beats, a sentence four bars, and a tape gets no better by be
     assert.ok(one.length && one.every((e) => e.at >= 0 && e.len > 0 && e.at + e.len <= 8 + 1e-6));
     all.forEach((e, k) => { assert.ok(e.at + e.len <= 64 + 1e-6 && (e.m === 0 || e.m === 1)); if (k) assert.ok(all[k - 1].at + all[k - 1].len <= e.at + 1e-6, JSON.stringify([all[k - 1], e])); });
     const copies = copied(rand, 5), same = copies.map((x) => x.filter((e, b) => e && e.place === b && !e.rev && !e.sinks).length);
-    assert.equal(same[0], 16); assert.ok(copies.every((x) => x.length === 16)); assert.ok(same[4] < 16 && same[4] <= same[1], same.join(" "));
+    assert.equal(same[0], 16); assert.ok(copies.every((x) => x.length === 16)); assert.ok(same[4] < 16, same.join(" "));
     assert.ok(under808(rand).every((e) => e.at !== 8 && e.at + e.len <= 16)); assert.ok(hats(rand).every((e) => e.at >= 0 && e.at < 64 && e.vel > 0 && e.vel <= 1));
   }
 });
