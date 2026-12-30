@@ -16,8 +16,9 @@ There is nothing to install and nothing is built. It began as a copy of Lantern
 2. **Heard** (`remix/listen.js`, `remix/phrases.js`). Its beat, though it drifts, its first beat, strokes, key and
    bass; then which bars are its hook, what answers them, what is unlike them and where it is quiet.
 3. **Written** (`remix/write.js`, `remix/breaks.js`). A pace of 164 to 196 near which the track need hardly be bent. Two
-   breaks nobody has played before. A form with a breath in it and the most at its end. The hook is said plainly, then
-   with a finger on the record, then torn up, and comes home; what the knife does to the track in
+   breaks nobody has played before, whose feet go where the track has its own. The remix goes the way the track goes:
+   its parts in their order, a drop where it is loud and a breath where it is quiet (one too short for that is given a form).
+   It is said plainly, then with a finger on the record, then torn up; the knife waits for the gaps in it, and what the knife does to the track in
    a beat the drummer knows of in that beat.
 4. **Played** (`remix/stems.js`, `remix/render.js`). The track's own drums are taken down where the breaks play. The
    first drop is played unheard, and the track is made as loud against the breaks as it should be. What

@@ -27,25 +27,26 @@ const KITS = {
 /** Which go together: one that rattles, and one that is another room altogether. */
 export const PAIRS = [["break", "steel"], ["studio", "cellar"], ["room", "tight-heavy"], ["wood", "steel"], ["break", "cellar"], ["studio", "tight-heavy"]];
 
-/** What makes one move to a break: feet that talk with the hands, off the beat, never on them; and a second bar that is not the first. */
-export function funky({ kick, snare, ghost }) {
+/** What makes one move to a break: feet that talk with the hands, off the beat, never on them; and a second bar that is not the first. `leans` is how much the track itself has something low on each sixteenth, 0 to 1: feet that go with it are its own. */
+export function funky({ kick, snare, ghost }, leans = []) {
   const all = new Set([...kick, ...snare, ...ghost]), hands = new Set(snare), off = count(kick, (i) => i % 4), struck = [...all].sort((a, b) => a - b);
   const talks = count(kick, (i) => hands.has(i + 1) || hands.has(i + 2) || hands.has(i - 2)), hole = Math.max(...struck.map((x, i) => (struck[i + 1] ?? 32) - x));
   const other = count([...Array(16).keys()], (i) => all.has(i) !== all.has(i + 16) || hands.has(i) !== hands.has(i + 16));
   return (kick.includes(0) ? 0 : -4) - 2 * count(kick, (i) => hands.has(i)) - 2 * count(kick, (i) => kick.includes(i + 1) && kick.includes(i + 2))
-    + 0.6 * Math.min(3, talks) - 0.8 * Math.abs(off - 4) - beyond(hole, 5) - 0.4 * Math.abs(all.size - 16) - (other ? 0.5 * beyond(other, 6) : 3);
+    + 0.6 * Math.min(3, talks) - 0.8 * Math.abs(off - 4) - beyond(hole, 5) - 0.4 * Math.abs(all.size - 16) - (other ? 0.5 * beyond(other, 6) : 3)
+    + kick.reduce((s, i) => s + 1.6 * ((leans[i] ?? 0) - (leans.length ? 0.25 : 0)), 0);
 }
 
 /** A break: its `kit`, the pace it is played at, and its strokes as `{ at, hit, vel }`, `at` in sixteenths. Hands are on two and four, or a little off the second time. */
-export function breakbeat(rand, kit) {
+export function breakbeat(rand, kit, leans = []) {
   const { time, once, bpm } = KITS[kit];
   const { kick, snare, ghost } = best(60, () => {
     const moved = rand.pick(0, 0, 0, 1, 2, -1, -2), snare = [4, 12, 20, 28 + moved];
-    const foot = (from, to) => Array.from({ length: to - from }, (_, i) => from + i).filter((i) => rand.chance([0.25, 0.1, 0.4, 0.32][i % 4]));
+    const foot = (from, to) => Array.from({ length: to - from }, (_, i) => from + i).filter((i) => rand.chance([0.25, 0.1, 0.4, 0.32][i % 4] + 0.4 * (leans[i] ?? 0)));
     const begun = [0, ...foot(1, 8)], kick = [...begun, ...foot(8, 16), ...begun.map((i) => i + 16), ...foot(24, 32)].filter((i) => !snare.includes(i));
     const ghost = snare.flatMap((s) => [s - 1, s + 1, s + 3, s + 5].filter((i) => i > 0 && i < 32 && !snare.includes(i) && !kick.includes(i) && rand.chance(0.34)));
     return { kick, snare, ghost: [...new Set(ghost)] };
-  }, funky);
+  }, (beat) => funky(beat, leans));
   const every = rand.pick(2, 2, 2, 1, 4), fell = rand.pick(0, 14, 26, 30), ticks = rand.pick(time), falls = rand.pick(once), out = [];
   for (let i = 0; i < 32; i++) {
     if (kick.includes(i)) out.push({ at: i, hit: "kick", vel: i % 16 ? 0.8 : 1 });

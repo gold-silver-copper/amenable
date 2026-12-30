@@ -342,10 +342,10 @@ export function* listen({ l, r }) {
   const grid = gridOf(x, found, period), loop = loopOf(x.length, grid), beats = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
   const { chroma, bass, pure, tuning } = yield* sung(x, beats, 0.65, 0.95);
   const first = !loop && beats.length > 8 ? firstOf(seen, chroma, beats) : 0, cells = (beats.length - 1) * CELLS;
-  const [attacks, struck, loud, bright] = [new Float64Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells)];
+  const [attacks, struck, low, loud, bright] = [new Float64Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells)];
   for (let c = 0; c < cells; c++) {
     const b = Math.floor(c / CELLS), long = (beats[b + 1] - beats[b]) / CELLS, at = beats[b] + (c % CELLS) * long, t = Math.round(at / HOP);
-    for (let d = -3; d <= 4; d++) struck[c] = Math.max(struck[c], seen.struck[t + d] ?? 0);
+    for (let d = -3; d <= 4; d++) { struck[c] = Math.max(struck[c], seen.struck[t + d] ?? 0); low[c] = Math.max(low[c], seen.low[t + d] ?? 0); }
     const a = struck[c] > 0.8 ? attackNear(x, at, 1700) : null;
     attacks[c] = clamp(a?.at ?? at, 0, x.length - 1);
     const n = Math.max(1, Math.round(long / HOP));
@@ -356,5 +356,5 @@ export function* listen({ l, r }) {
   const on = Array.from(beats, (b) => Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)));
   const bpm = (60 * RATE * (beats.length - 1)) / (beats.at(-1) - beats[0]);
   // How much the beat can be heard: with none this is about what any other look has.
-  return new Heard({ frames: x.length, beats, first, loop, bpm, sure: mean(on), key: keyOf(chroma), tuning, chroma, bass, pure, attacks, struck, loud, bright });
+  return new Heard({ frames: x.length, beats, first, loop, bpm, sure: mean(on), key: keyOf(chroma), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
 }

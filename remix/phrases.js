@@ -1,6 +1,7 @@
 // What a track is made of, for whoever takes it apart: which few bars are its hook, what
 // answers them, what is unlike them, and where it holds its breath. Places are its own beats.
 
+import { clamp } from "../players/dsp.js";
 import { like } from "./listen.js";
 
 const mean = (all) => (all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0);
@@ -51,4 +52,63 @@ export function cast(rand, { all, kin }, long, bars, first) {
   const audible = all.filter((p) => p.loud > 0.12 * hook.loud), still = oneOf(rand, audible.length ? audible : all, (p) => 0.6 * p.notes - 0.7 * p.power - 0.3 * p.busy, loose);
   const length = Math.min(6, all.length), tour = Array.from({ length }, (_, i) => { const a = Math.floor((i * all.length) / length), z = Math.floor(((i + 1) * all.length) / length); return oneOf(rand, all.slice(a, Math.max(a + 1, z)), (p) => p.hook, loose); });
   return { hook, reply, other, still, tour };
+}
+
+// ---- The way it goes ----
+
+/** Phrases in a remix, at the most. */
+const MOST = 30;
+/** Where the track turns: its parts in order, each a list of phrases that follow each other. A part begins where what is heard or how loud it is changes, and is one to four phrases long. */
+function partsOf({ all, kin }, long, bars) {
+  const here = (bar) => all[clamp(bar, 0, all.length - 1)], turns = (bar) => { if (bar < long) return 0; const a = here(bar - long), b = here(bar); return 1.5 * (1 - kin(a, b)) + Math.min(1.5, Math.abs(20 * Math.log10((b.loud + 1e-4) / (a.loud + 1e-4))) / 6); };
+  const best = Array(bars + 1).fill(-Infinity), from = Array(bars + 1).fill(null);
+  best[0] = 0;
+  for (let bar = 0; bar < bars; bar++) {
+    if (best[bar] === -Infinity) continue;
+    const edge = turns(bar), reach = (to, worth, part) => { if (to <= bars && best[bar] + worth > best[to]) { best[to] = best[bar] + worth; from[to] = { bar, part }; } };
+    for (const [many, costs] of [[1, 1], [2, 0.5], [3, 0.8], [4, 0.5]]) reach(bar + many * long, edge - costs, many);
+    // (An odd bar between two parts is passed over.)
+    reach(bar + 1, -0.6, 0);
+  }
+  const parts = [];
+  for (let at = bars; at > 0; at = from[at].bar) if (from[at].part) parts.unshift(Array.from({ length: from[at].part }, (_, k) => here(from[at].bar + k * long)));
+  return parts;
+}
+
+/**
+ * The track's own way as scenes of a remix, in its own order: `{ name, phrases }` each. Its first loud part is the first
+ * drop, its loudest late one the last, and between them it breathes where it is quietest itself. Nothing for a track too short to have a way.
+ */
+export function journey(rand, found, long, bars) {
+  if (bars < 7 * long) return null;
+  const parts = partsOf(found, long, bars).map((phrases) => ({ phrases, loud: Math.sqrt(phrases.reduce((s, p) => s + p.loud ** 2, 0) / phrases.length) }));
+  const total = () => parts.reduce((n, p) => n + p.phrases.length, 0);
+  // What it has said before is left out first, or said shorter; never its beginning or its end.
+  while (total() > MOST) {
+    const again = parts.map((p, i) => (i && i < parts.length - 1 ? Math.max(...parts.slice(0, i).map((o) => found.kin(o.phrases[0], p.phrases[0]))) : -1)), i = again.indexOf(Math.max(...again));
+    const longest = parts.reduce((a, p) => (p.phrases.length > a.phrases.length ? p : a));
+    if (parts.length > 6 && again[i] >= 0) { if (parts[i].phrases.length > 2) parts[i].phrases.length = 2; else parts.splice(i, 1); } else longest.phrases.pop();
+  }
+  const n = parts.length;
+  if (n < 4) return null;
+  const top = Math.max(...parts.map((p) => p.loud)), under = parts.map((p) => 20 * Math.log10((p.loud + 1e-5) / top)), most = (from, to, worth) => { let who = from; for (let i = from; i <= to; i++) if (worth(i) > worth(who)) who = i; return who; };
+  const last = most(Math.max(2, n >> 1), n - 1, (i) => under[i] + 0.3 * i), loud = under.findIndex((x, i) => x > -2.5 && i > 0 && i <= last - 2);
+  const first = loud >= 0 ? loud : most(0, last - 2, (i) => under[i]), still = most(first + 1, last - 1, (i) => 0.4 * i - under[i]);
+  const strong = rand.pick(["other", "half", "other", "cut"], ["cut", "other", "half", "other"]), soft = rand.pick(["verse", "half", "verse", "cut"], ["half", "verse", "cut", "verse"]);
+  let [a, b] = [0, 0];
+  const scenes = parts.map(({ phrases }, i) => {
+    const name = i === first ? "hook" : i === last ? "all" : i === still ? "still" : i === 0 ? "intro" : i === n - 1 ? "end" : i < first ? "verse" : under[i] > -2.5 ? strong[a++ % 4] : soft[b++ % 4];
+    // (A breath is short, and the last drop is not.)
+    if (name === "still" || name === "intro" || name === "end") return { name, phrases: phrases.slice(0, 2) };
+    return { name, phrases: name === "all" ? Array.from({ length: Math.max(4, phrases.length) }, (_, k) => phrases[k % phrases.length]) : phrases };
+  });
+  if (last === n - 1) scenes.push({ name: "end", phrases: scenes[last].phrases.slice(-1) });
+  // What comes next winds up out of the end of what was.
+  for (const i of [last, first]) {
+    const before = scenes[i - 1], next = scenes[i].phrases[0];
+    if (!before) { scenes.unshift({ name: "cold", phrases: [next] }); continue; }
+    if (before.phrases.length > 1) before.phrases = before.phrases.slice(0, -1);
+    scenes.splice(i, 0, { name: "rise", phrases: [next] });
+  }
+  return scenes;
 }

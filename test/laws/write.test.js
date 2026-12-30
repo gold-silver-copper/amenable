@@ -12,7 +12,19 @@ const TRACKS = Object.fromEntries(Object.entries({ song: () => song(), slow: () 
 const each = (f, takes = 12) => { for (const [name, heard] of Object.entries(TRACKS)) for (let take = 1; take <= takes; take++) f(write(heard, take), heard, `${name}, take ${take}`); };
 const of = (score, name) => score.scenes.filter((s) => s.name === name), inside = (e, s) => e.f >= s.f && e.f < s.f + s.n;
 
-test("a pace that hardly bends it", () => { for (let bpm = 70; bpm <= 160; bpm += 0.7) { const { tempo, speed, semis } = fit(bpm, random("x")); assert.ok(tempo >= 164 && tempo <= 196); assert.ok(speed > 0.8 && speed < 1.42, `${bpm}: ${speed}`); assert.ok(Math.abs(12 * Math.log2(speed) - semis) < 2.6); } });
+test("a pace that hardly bends it", () => { for (let bpm = 70; bpm <= 160; bpm += 0.7) { const { tempo, speed, semis } = fit(bpm, random("x")); assert.ok(tempo >= 164 && tempo <= 196); assert.ok(speed > 0.8 && speed < 1.42, `${bpm}: ${speed}`); assert.ok(Math.abs(12 * Math.log2(speed) - semis) < 3.6); } });
+test("a remix goes the way its track goes: its parts in their order, loud where it is loud", () => {
+  for (const name of ["song", "slow", "drifts"]) for (let take = 1; take <= 6; take++) {
+    const heard = TRACKS[name], score = write(heard, take), own = score.scenes.filter((s) => !/rise|cold|end/.test(s.name)), what = `${name}, take ${take}: ${score.scenes.map((s) => `${s.name}@${s.from}`).join(" ")}`;
+    own.forEach((s, i) => { if (i) assert.ok(s.from > own[i - 1].from, what); });
+    const loud = (s) => { let e = 0; for (let b = 0; b < 8; b++) e += heard.loud[heard.cell(heard.within(4 * s.from + b))] ** 2; return e; };
+    assert.ok(loud(of(score, "all")[0]) > loud(of(score, "still")[0]), what);
+  }
+});
+test("feet of a break go where the track has its own", () => {
+  const leans = Array.from({ length: 32 }, (_, i) => ([0, 7, 10].includes(i % 16) ? 1 : 0)), hit = (leaning) => { let [on, all] = [0, 0]; for (let i = 0; i < 40; i++) for (const e of breakbeat(random(i), "break", leaning).strokes) if (e.hit === "kick") { all++; on += leans[e.at]; } return on / all; };
+  assert.ok(hit(leans) > hit([]) + 0.15, `${hit(leans)} and ${hit([])}`);
+});
 test("the same take is the same score, and another is another", () => {
   for (const heard of Object.values(TRACKS)) { assert.deepEqual(write(heard, 3), write(heard, 3)); assert.notDeepEqual(write(heard, 3).words, write(heard, 4).words); assert.notDeepEqual(write(heard, 3).loops, write(heard, 4).loops); }
 });
