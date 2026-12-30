@@ -213,12 +213,18 @@ function gridOf(x, looks, period) {
   const late = middle(beats.map((b) => { const a = attackNear(x, b, 1600); return a ? a.at - b : 0; }));
   beats = beats.map((b) => b + late);
   if (beats.length > 7) {
-    // (A line through them: how far do they lie from it?)
-    const n = beats.length, mi = (n - 1) / 2, mb = mean(beats);
-    let [a, b] = [0, 0];
-    beats.forEach((y, i) => { a += (i - mi) * (y - mb); b += (i - mi) ** 2; });
-    const slope = a / b, off = beats.map((y, i) => Math.abs(y - (mb + slope * (i - mi))));
-    if (off.reduce((s, o) => s + (o > 0.02 * RATE), 0) < 0.06 * n) beats = beats.map((_, i) => mb + slope * (i - mi));
+    // A line through them, and again through those that lie near it: where nothing is struck a beat is only guessed, and
+    // a machine goes on through a quiet place as if it were none. Somebody who drifts lies on no line.
+    let on = beats.map((_, i) => i), line = null;
+    for (let k = 0; k < 6; k++) {
+      const mi = mean(on), mb = mean(on.map((i) => beats[i]));
+      let [a, b] = [0, 0];
+      for (const i of on) { a += (i - mi) * (beats[i] - mb); b += (i - mi) ** 2; }
+      line = (i) => mb + (a / b) * (i - mi);
+      const near = beats.map((y, i) => [Math.abs(y - line(i)), i]).sort((x, y) => x[0] - y[0]);
+      on = near.filter(([o], k) => o < 0.012 * RATE || k < 0.6 * beats.length).map(([, i]) => i);
+    }
+    if (beats.filter((y, i) => Math.abs(y - line(i)) < 0.015 * RATE).length > 0.7 * beats.length) beats = beats.map((_, i) => line(i));
   }
   const first = middle(beats.slice(1, 9).map((b, i) => b - beats[i])), last = middle(beats.slice(-8).map((b, i, all) => (i ? b - all[i - 1] : first)));
   while (beats[0] - first > -0.25 * first) beats.unshift(beats[0] - first);

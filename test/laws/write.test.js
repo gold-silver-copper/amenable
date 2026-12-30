@@ -83,7 +83,7 @@ test("whoever leads goes on through a drop, in his own time, and what is under h
     const lead = score.words.filter((w) => w.voice === "lead" && inside(w, s)), sung = filled(lead, s);
     assert.ok(sung > 0.55 && sung < 1, `${what}, ${s.name}: ${sung}`);
     assert.ok(lead.every((w) => w.kind === "flow"));
-    lead.forEach((w, i) => { if (i) assert.ok(lead[i - 1].f + lead[i - 1].n <= w.f + 2, what); });
+    lead.forEach((w, i) => { if (i) assert.ok(lead[i - 1].f + lead[i - 1].n <= w.f + 2, `${what}, ${s.name}@${s.bar}+${s.bars} of ${score.scenes.map((s) => s.name)}: ${JSON.stringify([lead[i - 1], w])}`); });
   }
 }));
 test("it is taken apart, and not only drummed on", () => each((score, _, what) => {
