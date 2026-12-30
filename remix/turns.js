@@ -24,7 +24,8 @@ export const RISES = {
     d.say(bar, evenly(12, (b) => ({ kind: "flow", from: phrase.beat + b * per }), 48), { gain, room: 0.1, tone: 0.3 });
     d.cutsOf(bar, Array.from({ length: 12 }, (_, b) => ({ at: 4 * b, len: 4, cell: (4 * b) % 32 })), { gain: 0.8 });
     d.sweeps.push({ bus: "source", bar, bars: 3, low: [14000, 240] }, { bus: "drums", bar, bars: 3, low: [16000, 200] });
-    d.say(bar, evenly(3, (b) => ({ kind: "flow", from: phrase.beat + (12 + b) * per, voice: "lead" }), 12).map((w) => ({ ...w, at: 48 + w.at })), { gain: 1.4 * gain, room: 0.3, echo: 0.3 });
+    // (The band is far behind him; where nobody leads it is all there is.)
+    for (const [voice, much] of [["lead", 1.4], ["bed", 0.45]]) d.say(bar, evenly(3, (b) => ({ kind: "flow", from: phrase.beat + (12 + b) * per, voice }), 12).map((w) => ({ ...w, at: 48 + w.at })), { gain: much * gain, room: 0.3, echo: 0.3 });
   },
   // A record that is brought up to its speed by hand.
   spins(d, { bar, phrase, gain, per }) {
@@ -51,7 +52,7 @@ export const RISES = {
   // The drummer alone, faster and higher; the track only shouts where a bar begins.
   runs(d, { bar, phrase, gain, per }) {
     const { hands, feet } = d.partsOf(1), pick = (all) => d.rand.pick(all);
-    [2, 2, 2, 3, 2, 4, 3, 4, 4, 3, 4, 6, 6, 6, 8, 0].forEach((n, b) => { const cell = pick(b % 2 ? hands : feet), other = pick(b % 2 ? feet : hands); d.cutsOf(bar, evenly(n, (k) => ({ cell: k % 3 === 2 ? other : cell, semis: (10 * b) / 15, gain: 0.65 + 0.35 * (b / 15) })).map((c) => ({ ...c, at: 4 * b + c.at })), { tape: 1, near: 0.7 }); });
+    [2, 2, 2, 3, 2, 4, 3, 4, 4, 3, 4, 6, 6, 6, 8, 0].forEach((n, b) => { const cell = pick(b % 2 ? hands : feet), other = pick(b % 2 ? feet : hands); d.cutsOf(bar, evenly(n, (k) => ({ cell: k % 3 === 2 ? other : cell, semis: (10 * b) / 15, gain: 0.65 + 0.35 * (b / 15) })).map((c) => ({ ...c, at: 4 * b + c.at })), { tape: 1 }); if (n) d.strike(bar, [{ at: 4 * b, hit: b % 2 ? "snare" : "kick", vel: 0.55 + b / 40 }]); });
     d.say(bar, [0, 16, 32, 40, 48, 52, 56].map((at, i) => ({ at, len: 2.5, kind: "chop", from: phrase.beat + 4 * (i % 4) * per, echo: 0.35 })), { gain: 1.1 * gain, room: 0.15, tone: 0.4 });
   },
   // A step up every half bar, in its own key, and a machine that claps for it.
@@ -71,18 +72,18 @@ export const RISES = {
   },
 };
 
-/** How a drop is come into: what is struck first, and what becomes of the drums of its first four bars. */
+/** How a drop is come into: what is struck first. Each says from which sixteenth on everybody else may play (`from`), and what becomes of the `drums` of its first four bars. */
 export const ENTRIES = {
   // Everybody at once, and a second drum from a larger room.
-  blow(d, bar) { d.strike(bar, [{ at: 0, hit: "crash", vel: 0.9 }, { at: 0, hit: "kick", vel: 1, kit: "far" }, { at: 0, hit: "china", vel: 0.8, kit: "far" }]); },
+  blow(d, bar, drums) { d.strike(bar, [{ at: 0, hit: "crash", vel: 0.9 }, { at: 0, hit: "kick", vel: 1, kit: "far" }, { at: 0, hit: "china", vel: 0.8, kit: "far" }]); return { from: 0, drums }; },
   // The track alone for two beats more than anybody can stand.
-  late(d, bar, drums) { d.strike(bar, [{ at: 8, hit: "kick", vel: 1, kit: "far" }, { at: 8, hit: "crash", vel: 1 }]); return drums.map((x, b) => (b < 2 ? { ...x, cuts: [] } : x)); },
+  late(d, bar, drums) { d.strike(bar, [{ at: 8, hit: "kick", vel: 1, kit: "far" }, { at: 8, hit: "crash", vel: 1 }]); return { from: 8, drums: drums.map((x, b) => (b < 2 ? { ...x, cuts: [] } : x)) }; },
   // Four shots, and then the break.
-  shots(d, bar, drums) { d.strike(bar, [0, 1.5, 3].flatMap((at) => [{ at, hit: "kick", vel: 1 }, { at, hit: "china", vel: 0.7 }])); return drums.map((x, b) => (b ? x : { ...x, cuts: [] })); },
+  shots(d, bar, drums) { d.strike(bar, [0, 1.5, 3].flatMap((at) => [{ at, hit: "kick", vel: 1 }, { at, hit: "china", vel: 0.7 }])); return { from: 4, drums: drums.map((x, b) => (b ? x : { ...x, cuts: [] })) }; },
   // It stumbles in over its own first stroke.
-  trips(d, bar, drums) { d.strike(bar, [{ at: 4, hit: "crash", vel: 0.85 }]); return drums.map((x, b) => (b ? x : { ...x, cuts: evenly(6, (k) => ({ cell: 0, gain: 0.6 + k / 15 })) })); },
+  trips(d, bar, drums) { d.strike(bar, [{ at: 4, hit: "crash", vel: 0.85 }]); return { from: 4, drums: drums.map((x, b) => (b ? x : { ...x, cuts: evenly(6, (k) => ({ cell: 0, gain: 0.6 + k / 15 })) })) }; },
   // No cymbal and no warning: it is simply there.
-  there(d, bar) { d.strike(bar, [{ at: 0, hit: "kick", vel: 1, kit: "far" }]); },
+  there(d, bar, drums) { d.strike(bar, [{ at: 0, hit: "kick", vel: 1, kit: "far" }]); return { from: 0, drums }; },
 };
 
 /**

@@ -55,7 +55,7 @@ export const GROWLS = {
   // It has listened, and sings the track's own tune, as well as something like it can.
   sings(rand, { tune }) {
     const out = [];
-    for (let b = 0; b < 15; b++) { const last = out.at(-1), up = tune[b]; if (last && last.up === up && last.len < 8 && b % 4 !== 2) last.len += 4; else out.push(held(4 * b, 4, 2, { up, slide: true, m: b < 8 ? 0 : 1 })); }
+    for (let b = 0; b < 15; b++) { const last = out.at(-1), up = tune[b]; if (last && last.up === up && last.len < 8 && b % 4 && b % 4 !== 2) last.len += 4; else out.push(held(4 * b, 4, 2, { up, slide: true, m: b < 8 ? 0 : 1 })); }
     // (Who goes on into another mouth is let go.)
     return out.map((e, i) => { const next = out[i + 1]; return next?.m === e.m ? { ...e, wob: e.len > 4 ? 1.5 : 1 } : { ...e, slide: false, len: e.len - 0.4, wob: 3 }; });
   },

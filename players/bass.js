@@ -200,7 +200,8 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
           mouth = wob ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (long / rate) * 0.5));
           eased += (mouth + open * (open > 0 ? 0.6 * (1 - mouth) : 0.8 * mouth) - eased) * 0.13;
           for (const side of sides) side.shape(eased, hot, asks(how.grit, x));
-          seen.mouth = eased;
+          // (Who has let go of a note has shut it, whatever his turns go on to do.)
+          seen.mouth = left > 0 ? eased : 0;
         }
         t++;
         const want = left-- > 0 ? vel : 0;

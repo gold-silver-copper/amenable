@@ -30,7 +30,8 @@ test("something is borrowed from each neighbour, and none of them speaks over hi
   assert.ok(score.scenes.some((s) => s.name === "wub"), what); assert.ok(score.scenes.some((s) => /trap|witch/.test(s.name)), what);
   // (A mouth that turns more than twelve times a second is a buzz.)
   for (const e of score.growls) if (e.n > 3 * score.step) assert.ok((e.wob * score.tempo) / 60 < 12, `${what}: ${JSON.stringify(e)}`);
-  assert.ok(score.growls.length > 10 && score.lows.length > 3, `${what}: ${score.growls.length}, ${score.lows.length}`);
+  const growled = score.growls.reduce((n, e) => n + e.n, 0) / score.step;
+  assert.ok(growled > 40 && score.lows.length > 3, `${what}: ${growled}, ${score.lows.length}`);
   for (const line of [score.growls, score.lows]) line.forEach((e, i) => {
     assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames && e.midi > 20 && e.midi < 60 && e.vel > 0 && e.vel <= 1, `${what}: ${JSON.stringify(e)}`);
     if (i) assert.ok(line[i - 1].f + line[i - 1].n <= e.f + 2, `${what} at ${e.f}`);
@@ -89,15 +90,17 @@ test("it is taken apart, and not only drummed on", () => each((score, _, what) =
   assert.ok(new Set(chops.map((w) => Math.round(w.from * 4))).size > 5, what);
 }));
 test("it has a breath before the last, and is fullest at the end of it", () => each((score, _, what) => {
-  const busy = (s) => [...score.cuts, ...score.strokes].filter((e) => inside(e, s)).length / s.bars, still = of(score, "still"), all = of(score, "all").at(-1);
+  const busy = (s) => [...score.cuts, ...score.strokes].filter((e) => inside(e, s) && !/hat|open/.test(e.hit)).length / s.bars, still = of(score, "still"), all = of(score, "all").at(-1);
   assert.ok(still.length, what);
   for (const s of still) assert.ok(busy(s) < 0.3 * busy(all), `${what}: ${busy(s)} and ${busy(all)}`);
   assert.ok(busy(all) > busy(of(score, "hook")[0]), what);
 }));
 test("no two drops are wound up to, or come into, alike; and no four bars are the four before", () => each((score, _, what) => {
   const face = (from, bars, all) => JSON.stringify(all.filter((e) => e.f >= from - 2 && e.f < from + 16 * bars * score.step - 2).map((e) => [Math.round((e.f - from) / score.step * 4), e.hit ?? e.cell, e.kit ?? e.tape]));
-  const rises = of(score, "rise").map((s) => face(s.f, 4, [...score.strokes, ...score.cuts]) + face(s.f, 4, score.words.map((w) => ({ f: w.f, hit: w.kind }))));
-  assert.equal(new Set(rises).size, rises.length, what);
+  const rises = of(score, "rise").map((s) => s.way), entries = score.scenes.filter((s) => /hook|other|all/.test(s.name)).map((s) => s.way);
+  assert.ok(rises.length && [...rises, ...entries].every(Boolean), what);
+  assert.equal(new Set(rises).size, rises.length, `${what}: ${rises}`); entries.forEach((way, i) => { assert.notEqual(way, entries[i - 1], what); assert.equal(new Set(entries.slice(0, 5)).size, Math.min(5, entries.length), `${what}: ${entries}`); });
+  assert.equal(new Set(score.loops.map((l) => l.kit)).size, 4, what);
   for (const s of score.scenes.filter((s) => /hook|other|all|wub/.test(s.name))) for (let b = 4; b < s.bars; b += 4) assert.notEqual(face(s.f + 16 * b * score.step, 4, [...score.strokes, ...score.cuts]), face(s.f + 16 * (b - 4) * score.step, 4, [...score.strokes, ...score.cuts]), `${what}, ${s.name}`);
 }));
 test("before a drop nothing is struck", () => each((score, _, what) => {

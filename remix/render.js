@@ -22,7 +22,7 @@ const LOUD = 0.24;
 /** How the buses stand to each other, before they are weighed against each other in the first drop. */
 const MIX = { source: 1.25, tape: 0.72, near: 0.72, far: 0.95, trap: 0.9, witch: 0.95, bass: 0.27, growl: 0.34, low: 0.3 };
 /** What is wanted there: the track against the drums as an ear has them (over 200 Hz), and the bass against all of the drums. */
-export const WANTED = { source: db(-1), bass: db(-5), growl: db(2), low: db(0) };
+export const WANTED = { source: db(-1), bass: db(-4), growl: db(2), low: db(0) };
 
 // ---- Pieces of sound ----
 
@@ -170,14 +170,16 @@ class Press {
  */
 class Jaw {
   constructor() {
-    this.open = 0; this.press = new Press(0.85);
+    this.open = this.asked = 0; this.press = new Press(0.85);
     this.sides = [0, 1].map(() => ({ floor: new Svf(RATE, 140), lid: new Svf(RATE, 300, 2.4), first: new Svf(RATE, 400, 4), second: new Svf(RATE, 1200, 5) }));
   }
   run(growl, chewed, mouth) {
+    // (The mouth is asked a hundred times a second, and goes evenly from one answer to the next.)
+    const from = this.asked;
+    this.asked = mouth;
     for (let i = 0; i < BLOCK; i++) {
       if (i % 32 === 0) {
-        // (The mouth is asked a hundred times a second, and glides between.)
-        this.open += (mouth - this.open) * 0.16;
+        this.open = from + ((mouth - from) * i) / BLOCK;
         const x = this.open;
         for (const side of this.sides) { side.lid.set(220 * 26 ** x, 2.4); side.first.set(340 * 2.3 ** x, 4); side.second.set(820 * 2.7 ** x, 5); }
       }
@@ -246,15 +248,14 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
   const all = { heard, track, strokes, spare, tapes, only }, drop = score.scenes.find((s) => s.name === "hook"), trims = { source: 1, bass: 1, growl: 1, low: 1 }, usual = { ...trims };
   const tried = (scene) => mixed(excerpt(score, scene, Math.min(scene.n, Math.round(128 * score.step))), { ...all, trims: usual }), { meters: [m] } = yield* within(tried(drop), 0.36, 0.38);
   if (m.clear.source && m.clear.drums) trims.source = clamp((WANTED.source * m.clear.drums) / m.clear.source, 0.5, 2.5);
-  if (m.bass && m.drums) trims.bass = clamp((WANTED.bass * m.drums) / m.bass, 0.4, 2);
-  // The growl and the 808 likewise, in the first scene that is theirs.
-  for (const [i, [bus, events, names]] of [["growl", score.growls, [/wub/, /other|all/]], ["low", score.lows, [/trap/, /witch/, /verse/]]].entries()) {
+  // The bass, the growl and the 808 likewise, each in the first scene that is his.
+  for (const [i, [bus, events, names]] of [["bass", score.notes, [/hook/, /other|all/, /./]], ["growl", score.growls, [/wub/, /other|all/]], ["low", score.lows, [/trap/, /witch/, /verse/]]].entries()) {
     const inside = (e, s) => e.f >= s.f && e.f < s.f + Math.min(s.n, 128 * score.step), scene = names.map((name) => score.scenes.find((s) => name.test(s.name) && events.some((e) => inside(e, s)))).find(Boolean);
     if (!scene) continue;
     // (How loud he is while he speaks: not over the bars he only listens to.)
     const speaks = events.filter((e) => inside(e, scene)).reduce((n, e) => n + e.n, 0) / Math.min(scene.n, 128 * score.step);
-    const { meters: [m] } = yield* within(tried(scene), 0.38 + 0.02 * i, 0.4 + 0.02 * i);
-    if (m[bus] && m.drums) trims[bus] = clamp((WANTED[bus] * m.drums * Math.sqrt(clamp(speaks, 0.02, 1))) / m[bus], 0.25, 3);
+    const { meters: [own] } = scene === drop ? { meters: [m] } : yield* within(tried(scene), 0.38 + 0.01 * i, 0.39 + 0.01 * i);
+    if (own[bus] && own.drums) trims[bus] = clamp((WANTED[bus] * own.drums * Math.sqrt(clamp(speaks, 0.02, 1))) / own[bus], 0.25, 3);
   }
   const { L, R, meters } = yield* within(mixed(score, { ...all, trims }), 0.42, 0.86), frames = score.frames + EDGE;
   yield* within(mastered(L, R), 0.86, 1);
@@ -288,7 +289,7 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
     for (const kit of kits) kit.run(at, front, hall);
     for (const mouth of growlers) mouth.run(at, growl, hall);
     jaw.run(growl, chewed, Math.max(0, ...growlers.map((g) => g.inst.seen.mouth)));
-    for (let i = 0; i < BLOCK; i++) { growl[0][i] *= trims.growl; growl[1][i] *= trims.growl; room[0][i] += 0.05 * growl[0][i]; room[1][i] += 0.05 * growl[1][i]; }
+    for (let i = 0; i < BLOCK; i++) { growl[0][i] *= trims.growl; growl[1][i] *= trims.growl; if (mute("bass")) continue; room[0][i] += 0.05 * growl[0][i]; room[1][i] += 0.05 * growl[1][i]; }
     deep808.run(at, low, hall);
     const open = [swept(score.sweeps, at, "source", "high", scene.floor), swept(score.sweeps, at, "source", "low", 20000)];
     lids.run(source, ...open); sungLids.run(sung, ...open);
