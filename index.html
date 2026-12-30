@@ -12,11 +12,15 @@
 </head>
 <body data-state="empty">
 <input id="file" type="file" multiple accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" aria-label="Choose MP3s or WAVs">
+<input id="folder" type="file" webkitdirectory aria-label="Choose a folder of songs">
 <main>
   <section id="empty">
     <h1>Drop a song.<br>Get it back as breakcore.</h1>
-    <label for="file" class="button main">Choose an MP3 or WAV</label>
-    <p>It never leaves this device.</p>
+    <div class="deck">
+      <label for="file" class="button main">Choose songs</label>
+      <label for="folder" class="button">Choose a folder</label>
+    </div>
+    <p>One MP3 or WAV, or a whole album. Nothing leaves this device.</p>
   </section>
   <section id="working" hidden>
     <p class="name"></p>
@@ -39,10 +43,24 @@
       <button id="again" type="button">Remix again</button>
       <button id="before" type="button" hidden></button>
       <a id="save" class="button">Download WAV</a>
-      <label for="file" class="button quiet">Add another song</label>
+      <label for="file" class="button quiet">Add songs</label>
     </div>
   </section>
-  <ul id="songs" aria-label="Songs" hidden></ul>
+  <section id="album" aria-labelledby="title" hidden>
+    <div class="sleeve">
+      <canvas id="cover" width="480" height="480" aria-hidden="true"></canvas>
+      <div>
+        <h2 id="title"></h2>
+        <p id="count"></p>
+        <div class="deck">
+          <button id="through" type="button">Play from the top</button>
+          <button id="zip" type="button">Download all</button>
+          <button id="clear" type="button" class="quiet">Clear</button>
+        </div>
+      </div>
+    </div>
+    <ol id="songs"></ol>
+  </section>
   <p id="say" role="status"></p>
 </main>
 <audio id="sound" preload="auto"></audio>

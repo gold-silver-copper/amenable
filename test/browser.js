@@ -85,7 +85,7 @@ try {
   check("the song plays on while others are worked on", behind && !behind.paused && behind.name === "round" && behind.same);
   await b.picture(`out/${which}-queue.png`);
   const both = await until((s) => s.ready === 3 && !s.busy);
-  check("they are done one after another, and it is still there", both && both.name === "round" && both.take === 1 && /two is ready/.test(both.say), JSON.stringify(both ?? await state()));
+  check("they are done one after another, and it is still there", both && both.name === "round" && both.take === 1 && /ready/.test(both.say), JSON.stringify(both ?? await state()));
   check("and the page was not held up", await b.run(() => gap) < 250, `${(await b.run(() => gap)).toFixed(0)} ms`);
   await b.run(() => { const s = document.getElementById("sound"); s.play(); s.currentTime = s.duration - 0.3; });
   check("when it is over the next begins", await until((s) => s.name === "one" && !s.paused && s.at > 0, 6000));
@@ -93,7 +93,27 @@ try {
   check("a song is heard when it is pressed", await until((s) => s.name === "two" && !s.paused && s.same, 4000));
   await click("again");
   check("a song that was put away is opened again for another take", (await until((s) => s.name === "two" && s.take === 2 && !s.busy))?.same);
-  for (let i = 0; i < 3; i++) await b.run(() => (document.querySelector("#songs:not([hidden]) .off") ?? { click() { lantern.queue.songs.length && document.querySelectorAll("#songs .off")[0].click(); } }).click());
+  for (let i = 0; i < 3; i++) await b.run(() => (document.querySelector("#songs:not([hidden]) .off") ?? { click() { document.querySelector("#songs .off")?.click(); } }).click());
+  await b.run((text) => {
+    const file = (name) => new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], name), entry = (name, path) => ({ isFile: true, isDirectory: false, fullPath: path, file: (done) => done(file(name)) });
+    let given = false;
+    const names = ["10 last.wav", "2 second.wav", "1 first.wav", "cover.jpg"], dir = { isFile: false, isDirectory: true, fullPath: "/The Record", createReader: () => ({ readEntries: (done) => { done(given ? [] : names.map((n) => entry(n, `/The Record/${n}`))); given = true; } }) };
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    drop.dataTransfer = { items: [{ webkitGetAsEntry: () => dir }], files: [] };
+    document.dispatchEvent(drop);
+  }, round.toString("base64"));
+  const album = await until((s) => s.songs === 3, 4000), list = () => b.run(() => ({ title: document.getElementById("title").textContent, names: [...document.querySelectorAll("#songs .song")].map((x) => x.textContent), how: [...document.querySelectorAll("#songs small")].map((x) => x.textContent), zip: document.getElementById("zip").textContent }));
+  const seen = await list();
+  check("a folder is a record, in its order, and only its songs", album && seen.title === "The Record" && seen.names.join() === "1 first,2 second,10 last", JSON.stringify(seen));
+  await row(3, "pick");
+  check("a song that is pressed before it is done is heard as soon as it is, before the others", (await until((s) => s.name === "10 last" && !s.paused))?.ready < 3);
+  await until((s) => s.ready === 3 && !s.busy);
+  await b.picture(`out/${which}-record.png`); await b.picture(`out/${which}-record-phone.png`, 375, 812);
+  if (b.page) {
+    const [saved] = await Promise.all([b.page.waitForEvent("download"), b.page.click("#zip")]), path = await saved.path(), { execFileSync } = await import("node:child_process");
+    check("the record is one archive that others can open", /No errors/.test(execFileSync("unzip", ["-t", path]).toString()) && /03 10 last\.wav/.test(execFileSync("unzip", ["-l", path]).toString()), saved.suggestedFilename());
+  }
+  await b.run(() => { globalThis.confirm = () => true; }); await click("clear");
   check("songs that are taken off are gone", (await until((s) => s.state === "empty" && s.songs === 0, 2000)) !== null);
   await give("one.wav", long); await until((s) => s.state === "working", 2000); await wait(900); await click("cancel");
   await wait(1500);

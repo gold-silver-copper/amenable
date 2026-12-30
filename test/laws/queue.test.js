@@ -39,6 +39,12 @@ test("one that cannot be read says so, and the next begins", async () => {
   const d = desk(async (file) => { if (file.name === "a") throw new Unfit("no song"); return { file }; });
   d.queue.add({ name: "a" }); const b = d.queue.add({ name: "b" });
   await d.rest();
-  assert.deepEqual(d.said.find(([what]) => what === "wrong"), ["wrong", "a", "no song"]); assert.deepEqual(d.queue.songs, [b]); assert.equal(d.queue.job.song, b);
+  assert.deepEqual(d.said.find(([what]) => what === "wrong"), ["wrong", "a", "no song"]); assert.equal(d.queue.songs[0].wrong, "no song"); assert.equal(d.queue.job.song, b);
+});
+test("who is asked for is next, and else who comes after the one that is heard", async () => {
+  const d = desk(), [a, b, c, e] = ["a", "b", "c", "e"].map((name) => d.queue.add({ name }));
+  d.queue.near = b; await d.finish(); kept(a, 1); assert.equal(d.queue.job.song, c);
+  d.queue.hurry(b); await d.finish(); assert.equal(d.queue.job.song, b);
+  await d.finish(); assert.equal(d.queue.job.song, e);
 });
 test("a take that goes wrong leaves the remix there was", async () => { const d = desk(), a = d.queue.add({ name: "a" }); await d.finish(); kept(a, 1); d.queue.want(a, 2); d.answer({ wrong: "oh" }); assert.deepEqual([d.queue.songs, a.wants, a.remix.take], [[a], 0, 1]); });

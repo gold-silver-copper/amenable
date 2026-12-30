@@ -8,17 +8,19 @@ export class Queue {
    * `post(message, hand)` sends to the worker, `read(file)` gives what is opened (`{ file }` or `{ l, r }`, and `cut`).
    * `tell(what, song, more)` hears `"changed"`, `"made"` with the remix and its file, and `"wrong"` with why.
    */
-  constructor({ post, read, tell }) { Object.assign(this, { post, read, tell, songs: [], job: null, held: null, asked: 0 }); }
+  constructor({ post, read, tell }) { Object.assign(this, { post, read, tell, songs: [], job: null, held: null, asked: 0, near: null }); }
 
-  /** Takes a file, to be remixed when its turn comes. */
-  add(file) {
-    const song = { name: file.name.replace(/\.(mp3|wav|wave)$/i, ""), file, track: null, remix: null, wants: 1, soon: false, stage: null, part: 0 };
+  /** Takes a file, to be remixed when its turn comes. `more` is what else is known of the song. */
+  add(file, more = {}) {
+    const song = { name: file.name.replace(/\.(mp3|wav|wave)$/i, ""), ...more, file, track: null, remix: null, wants: 1, soon: false, stage: null, part: 0, wrong: null };
     this.songs.push(song);
     this.go();
     return song;
   }
   /** Asks for a take of a song there is a remix of already: that comes before any song still waiting. */
   want(song, take) { Object.assign(song, { wants: take, soon: true, stage: null, part: 0 }); this.go(); }
+  /** Has a song that waits be the next, before all others. */
+  hurry(song) { for (const s of this.songs) if (!s.remix) s.soon = s === song; }
   /** Calls off what is wanted of a song. What there is of it stays. */
   stop(song) {
     Object.assign(song, { wants: 0, stage: null, part: 0 });
@@ -39,7 +41,8 @@ export class Queue {
   /** Begins with the next, if nobody is worked on. */
   go() {
     if (this.job) return;
-    const song = this.songs.find((s) => s.wants && s.soon) ?? this.songs.find((s) => s.wants);
+    // (Who is asked for; else who comes after the one that is heard, `near`; else the first.)
+    const waits = (s) => s.wants, song = this.songs.find((s) => s.wants && s.soon) ?? this.songs.slice(this.songs.indexOf(this.near) + 1).find(waits) ?? this.songs.find(waits);
     if (!song) return;
     const job = this.job = { song, id: ++this.asked };
     song.stage = "read"; song.part = 0;
@@ -61,9 +64,8 @@ export class Queue {
   take() { const { job } = this; job.song.stage = "remix"; job.song.part = 0; this.post({ id: job.id = ++this.asked, does: "take", take: job.song.wants }); }
   fail(why) {
     const { song } = this.job;
-    Object.assign(song, { wants: 0, soon: false, stage: null });
+    Object.assign(song, { wants: 0, soon: false, stage: null, wrong: song.remix ? null : why });
     this.free();
-    if (!song.remix) this.songs = this.songs.filter((s) => s !== song);
     this.tell("wrong", song, why);
     this.go();
   }

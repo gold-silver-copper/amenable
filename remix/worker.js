@@ -3,6 +3,7 @@
 import { RATE, Unfit, readWav } from "./file.js";
 import { LEVEL, cleaned, listen } from "./listen.js";
 import { render, wavOf, within } from "./render.js";
+import { crc32 } from "../studio/zip.js";
 import { write } from "./write.js";
 
 /** What is thrown where a request is no longer the last one. */
@@ -54,7 +55,7 @@ const DOES = {
       const a = heard.at(heard.within(w.from)), long = w.kind === "flow" ? (w.n * w.pace * 60 * RATE) / heard.bpm : w.n * w.rate;
       words.set([w.f / whole, (w.f + w.n) / whole, a / own, Math.min(1, (a + long) / own)], 4 * i);
     });
-    const shown = { take, tempo: score.tempo, seconds: whole / RATE, outline: outline(l, r, 1600), words, scenes: score.scenes.map(({ title, heat, f, n }) => ({ title, heat, from: f / whole, to: (f + n) / whole })) };
+    const shown = { crc: crc32(new Uint8Array(file)), take, tempo: score.tempo, seconds: whole / RATE, outline: outline(l, r, 1600), words, scenes: score.scenes.map(({ title, heat, f, n }) => ({ title, heat, from: f / whole, to: (f + n) / whole })) };
     postMessage({ id, remix: shown, file }, [file]);
   },
 };

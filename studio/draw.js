@@ -4,6 +4,16 @@
 const COLOURS = { cold: [94, 66, 128], hot: [255, 79, 123], ink: "#f1edf4", track: "#5b4a6b" };
 const between = (a, b, x) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * x)).join(" ")})`;
 
+/** A remix as small as a line of a list. */
+export function small(canvas, { outline, scenes }) {
+  const w = canvas.width = 280, h = canvas.height = 48, pen = canvas.getContext("2d");
+  for (let x = 0; x < w; x += 4) {
+    const p = x / w, y = Math.max(2, Math.max(...outline.slice(Math.floor(p * outline.length), Math.floor(((x + 4) / w) * outline.length))) * h);
+    pen.fillStyle = between(COLOURS.cold, COLOURS.hot, scenes.find((s) => p >= s.from && p < s.to)?.heat ?? 0);
+    pen.fillRect(x, (h - y) / 2, 2, y);
+  }
+}
+
 export class Picture {
   constructor(canvas) {
     this.canvas = canvas; this.pen = canvas.getContext("2d"); this.shown = null; this.at = 0;

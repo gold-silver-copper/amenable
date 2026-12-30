@@ -8,7 +8,8 @@ dubstep, trap and witch house, but there is no genre to choose, and there are no
 - `remix/` is the work, `studio/` the page, `players/` drums and DSP, `test/laws/` invariants, never frozen output.
 - Whatever takes long is a generator that yields how far it is, so that it can be called off.
   Nothing uses `Math.random`: the same file and take give the same samples.
-- Memory is bounded by `LONGEST` in `remix/file.js`.
+- Memory is bounded by `LONGEST` in `remix/file.js`: one track at a time is in the worker, and
+  finished remixes are on the disk (`studio/store.js`).
 - What is heard and what is saved are the same file.
 
 ## Style
