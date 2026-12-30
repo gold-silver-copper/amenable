@@ -49,6 +49,6 @@ export function cast(rand, { all, kin }, long, bars, first) {
   const after = all.find((p) => p.bar === hook.bar + long), reply = after && after.loud > 0.4 * hook.loud ? after : hook;
   const other = oneOf(rand, all, (p) => p.hook + 0.9 * (1 - kin(p, hook)) + 0.3 * Math.min(1, Math.abs(p.bar - hook.bar) / bars), loose);
   const audible = all.filter((p) => p.loud > 0.12 * hook.loud), still = oneOf(rand, audible.length ? audible : all, (p) => 0.6 * p.notes - 0.7 * p.power - 0.3 * p.busy, loose);
-  const tour = Array.from({ length: Math.min(6, all.length) }, (_, i, { length }) => { const a = Math.floor((i * all.length) / length), z = Math.floor(((i + 1) * all.length) / length); return oneOf(rand, all.slice(a, Math.max(a + 1, z)), (p) => p.hook, loose); });
+  const length = Math.min(6, all.length), tour = Array.from({ length }, (_, i) => { const a = Math.floor((i * all.length) / length), z = Math.floor(((i + 1) * all.length) / length); return oneOf(rand, all.slice(a, Math.max(a + 1, z)), (p) => p.hook, loose); });
   return { hook, reply, other, still, tour };
 }
