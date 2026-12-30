@@ -2,7 +2,7 @@
 // The track, the drums and the bass each have a bus. The track gives way to the strokes that stand in
 // front, makes room for the bass under it, and has the room and the echo nearly to itself.
 
-import { Biquad, Echo, Noise, Room, Svf, clamp, db, keep, sine, soft } from "../players/dsp.js";
+import { Biquad, Echo, Noise, Room, Svf, clamp, db, keep, on, saw, sine, soft } from "../players/dsp.js";
 import { Band } from "../players/drums.js";
 import { between } from "../players/tape.js";
 import { taped } from "./breaks.js";
@@ -109,11 +109,14 @@ class Flow extends Piece {
   }
 }
 
-/** The bass: a sine pushed until it has an edge that small loudspeakers can play. */
+/**
+ * The bass: a sine pushed until it has an edge that small loudspeakers can play. Where it is hot it has teeth (`bite`, 0 to 1):
+ * two saws an octave up that are not quite in tune, so that they grind against each other, under a filter that opens and shuts.
+ */
 class Low {
-  constructor({ n, hz, gain }) { Object.assign(this, { n, gain, i: 0, turn: 0, by: hz / RATE }); }
+  constructor({ n, hz, gain, bite = 0 }) { Object.assign(this, { n, gain, bite, i: 0, turn: 0, by: hz / RATE, a: 0, b: 0.37, lids: [new Svf(RATE, 300, 1.6), new Svf(RATE, 300, 1.6)] }); }
   run(L, R, from, to) {
-    const { n, gain, by } = this, out = 0.014 * RATE;
+    const { n, gain, by, bite, lids } = this, out = 0.014 * RATE;
     let { i, turn } = this;
     for (let o = from; o < to && i < n + out; o++, i++) {
       const g = gain * Math.min(1, i / 192) * (i > n ? 1 - (i - n) / out : 1) * (0.8 + 0.2 * Math.exp(-i / 6000));
@@ -121,6 +124,11 @@ class Low {
       turn += by * (1 + 0.6 * Math.exp(-i / 500));
       const y = soft(1.9 * sine(turn) + 0.35 * sine(2 * turn)) * g;
       L[o] += y; R[o] += y;
+      if (!bite) continue;
+      if (i % 32 === 0) { const f = 220 + 1500 * bite * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (0.33 * RATE))); lids[0].set(f, 1.6); lids[1].set(1.13 * f, 1.6); }
+      const s = 2 * by, p = saw(this.a, s * 0.993), q = saw(this.b, s * 1.007);
+      this.a = on(this.a, s * 0.993); this.b = on(this.b, s * 1.007);
+      L[o] += soft(2.2 * lids[0].run(p + 0.6 * q)) * 0.42 * bite * g; R[o] += soft(2.2 * lids[1].run(q + 0.6 * p)) * 0.42 * bite * g;
     }
     this.i = i; this.turn = turn - Math.floor(turn);
     return i < n + out;
@@ -231,6 +239,8 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
     lids.run(source, ...open); sungLids.run(sung, ...open);
     for (let i = 0; i < BLOCK; i++) { tape[0][i] += front[0][i]; tape[1][i] += front[1][i]; }
     drumLids.run(tape, swept(score.sweeps, at, "drums", "high", 25), swept(score.sweeps, at, "drums", "low", 20000));
+    // (The hotter, the flatter the drums are pressed.)
+    press.much += (0.3 + 0.35 * scene.heat - press.much) * 0.05;
     press.run(tape);
     echoes.run(...echo, ...wet, 0, BLOCK);
     for (let i = 0; i < BLOCK; i++) {
@@ -239,13 +249,13 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
       away += (scene.duck - away) * 0.001;
       // (Who leads hardly gives way.)
       const g = 1 - away * follow, lead = 1 - 0.35 * away * follow, h = 1 - 0.6 * follow;
-      const [a, c] = [source[0][i] * g + sung[0][i] * lead, source[1][i] * g + sung[1][i] * lead], [d, e] = [tape[0][i], tape[1][i]], low = bass[0][i] * h;
-      meter.source += a * a + c * c; meter.drums += d * d + e * e; meter.bass += 2 * low * low;
+      const [a, c] = [source[0][i] * g + sung[0][i] * lead, source[1][i] * g + sung[1][i] * lead], [d, e] = [tape[0][i], tape[1][i]], low = bass[0][i] * h, deep = bass[1][i] * h;
+      meter.source += a * a + c * c; meter.drums += d * d + e * e; meter.bass += low * low + deep * deep;
       ears[0].run(a); ears[1].run(c); ears[2].run(d); ears[3].run(e);
       meter.clear.source += ears[0].high ** 2 + ears[1].high ** 2; meter.clear.drums += ears[2].high ** 2 + ears[3].high ** 2;
       if (!mute("source")) { L[at + i] += a + wet[0][i]; R[at + i] += c + wet[1][i]; room[0][i] += 0.3 * wet[0][i]; room[1][i] += 0.3 * wet[1][i]; }
       if (!mute("drums")) { L[at + i] += d; R[at + i] += e; }
-      if (!mute("bass")) { L[at + i] += low; R[at + i] += low; }
+      if (!mute("bass")) { L[at + i] += low; R[at + i] += deep; }
     }
     if (!mute("source")) { wet[0].fill(0); wet[1].fill(0); rooms.run(...room, ...wet, 0, BLOCK); for (let i = 0; i < BLOCK; i++) { L[at + i] += wet[0][i]; R[at + i] += wet[1][i]; } }
     if (b % 50 === 0) yield b / blocks;

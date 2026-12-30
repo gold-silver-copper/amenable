@@ -33,7 +33,7 @@ test("every event has a time, a length and a place", () => each((score, heard, w
   for (const e of [...score.words, ...score.cuts, ...score.notes]) { assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames + 1, `${what}: ${JSON.stringify(e)}`); }
   for (const w of score.words) { assert.ok(w.rate > 0.2 && w.rate < 6, `${what}: ${w.rate}`); assert.ok(w.gain > 0 && w.gain < 4); if (w.kind === "chop") assert.ok(w.src > -48000 && w.src < heard.frames + 48000 * 3, `${what}: ${w.src}`); }
   for (const e of score.strokes) assert.ok(e.vel > 0 && e.vel <= 1.01 && e.f < score.frames, `${what}: ${JSON.stringify(e)}`);
-  for (const e of score.notes) assert.ok(e.hz > 40 && e.hz < 170);
+  for (const e of score.notes) assert.ok(e.hz > 40 && e.hz < 170 && e.bite >= 0 && e.bite <= 1);
   assert.ok(score.words.length < 6000 && score.frames < 48000 * 240);
 }));
 test("where the track begins again it is cut, on the beat, and no word runs over it", () => each((score, heard, what) => {
