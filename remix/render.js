@@ -21,6 +21,12 @@ export const CEILING = db(-1.2);
 const LOUD = 0.24;
 /** How the buses stand to each other, before they are weighed against each other in the first drop. */
 const MIX = { source: 1.25, tape: 0.72, near: 0.72, far: 0.95, trap: 0.9, witch: 0.95, bass: 0.27, growl: 0.34, low: 0.3 };
+/**
+ * What keeps cuts apart (measured, test/what-blurs.js): a bass and a band that go on and on fill every hole a drum leaves.
+ * `falls` is how much of a bass note is gone once it has been struck, in `within` seconds; `beats` how far the band under whoever
+ * leads sinks from one eighth to the next, where it is hottest; `ring` how long an 808 does, in seconds.
+ */
+export const FEEL = { falls: 0.9, within: 0.07, beats: 0.9, ring: 1.6 };
 /** What is wanted there: the track against the drums as an ear has them (over 200 Hz), and the bass against all of the drums. */
 export const WANTED = { source: db(-1), bass: db(-4), growl: db(2), low: db(0) };
 
@@ -33,13 +39,13 @@ class Piece {
     Object.assign(this, { l, r, n: e.n, i: -EDGE, step: back * e.rate, p: e.src - EDGE * back * e.rate, q: 0, mix: 1, bends: e.glide ? e.glide ** (1 / e.n) : 1 });
     this.strokes = strokes; this.tone = tone; this.near = strokes.near(-1);
     this.gl = gain * e.gain * Math.min(1, 1 - pan); this.gr = gain * e.gain * Math.min(1, 1 + pan);
-    this.room = e.room ?? 0; this.echo = e.echo ?? 0; this.crush = e.crush ?? 1; this.voice = e.voice ?? "all"; this.mouth = !!e.mouth;
+    this.room = e.room ?? 0; this.echo = e.echo ?? 0; this.crush = e.crush ?? 1; this.voice = e.voice ?? "all"; this.mouth = !!e.mouth; this.pulse = e.pulse ?? 0; this.sinks = FEEL.beats * (e.sinks ?? 0);
   }
   /** Asked before each splice there could be. */
   turn() {}
   /** Adds itself, and what the room and the echo hear of it. Whether there is more. */
   run([L, R], [rl, rr], [el, er], from, to) {
-    const { l, r, n, tone, gl, gr, room, echo, bends, crush, voice } = this, deep = tone || voice !== "all", last = l.length - 3;
+    const { l, r, n, tone, gl, gr, room, echo, bends, crush, voice, pulse, sinks } = this, deep = tone || voice !== "all", last = l.length - 3;
     let { i, p, step } = this;
     const read = (x, struck, place) => {
       // (Crushed, only every so many samples is one, and it is held.)
@@ -67,6 +73,8 @@ class Piece {
         this.q += step; this.mix += 1 / HOP;
       }
       const g = i < 0 ? 1 + i / EDGE : i > n - EDGE ? (n - i) / EDGE : 1;
+      // (It sinks through each eighth and is back a moment before the next.)
+      if (sinks && i >= 0) { const x = (i % pulse) / pulse, much = 1 - sinks * Math.min(1, x * 1.6) * Math.min(1, ((1 - x) * pulse) / EDGE); u *= much; v *= much; }
       u *= g * gl; v *= g * gr;
       L[o] += u; R[o] += v;
       if (room) { rl[o] += u * room; rr[o] += v * room; }
@@ -120,7 +128,7 @@ class Low {
     const { n, gain, by, bite, lids } = this, out = 0.014 * RATE;
     let { i, turn } = this;
     for (let o = from; o < to && i < n + out; o++, i++) {
-      const g = gain * Math.min(1, i / 192) * (i > n ? 1 - (i - n) / out : 1) * (0.8 + 0.2 * Math.exp(-i / 6000));
+      const g = gain * Math.min(1, i / 192) * (i > n ? 1 - (i - n) / out : 1) * (1 - FEEL.falls * (1 - Math.exp(-i / (FEEL.within * RATE))));
       // (It begins a little sharp, as a string does that is struck.)
       turn += by * (1 + 0.6 * Math.exp(-i / 500));
       const y = soft(1.9 * sine(turn) + 0.35 * sine(2 * turn)) * g;
@@ -274,7 +282,7 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
   const kits = ["near", "far", "trap", "witch"].map((kit) => new Chair(new Band(score[kit], RATE), late(score.strokes.filter((e) => e.kit === kit)), MIX[kit]));
   // (Many mouths, and never two at once; and an 808.)
   const sat = (player, events, gain) => new Chair(player.make({ rate: RATE, bpm: score.tempo }), late(events), gain * db(player.trim));
-  const growlers = score.mouths.map((kind) => sat(wobble(kind, { sub: 0.7 }), score.growls.filter((e) => e.kind === kind).map((e) => ({ ...e, heat: 1 })), MIX.growl)), deep808 = sat(sub808({ glide: 0.07, ring: 1.6, drive: 2.6 }), score.lows, MIX.low * trims.low), hall = pairs();
+  const growlers = score.mouths.map((kind) => sat(wobble(kind, { sub: 0.7 }), score.growls.filter((e) => e.kind === kind).map((e) => ({ ...e, heat: 1 })), MIX.growl)), deep808 = sat(sub808({ glide: 0.07, ring: FEEL.ring, drive: 2.6 }), score.lows, MIX.low * trims.low), hall = pairs();
   const [lids, sungLids, drumLids] = [new Filters(40, 20000), new Filters(40, 20000), new Filters(25, 20000)], press = new Press(0.4), jaw = new Jaw(), rooms = new Room(RATE, 2, 0.42, 1.1), echoes = new Echo(RATE, (3 * score.step) / RATE, 0.45);
   const down = keep(0.002, RATE), up = keep(0.09, RATE), meters = score.scenes.map(({ name, f, n }) => ({ name, f, n, source: 0, drums: 0, bass: 0, growl: 0, low: 0, clear: { source: 0, drums: 0 } })), ears = Array.from({ length: 4 }, () => new Svf(RATE, 200));
   let [follow, away, led] = [0, 0, 0], s = 0;

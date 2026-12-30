@@ -295,8 +295,8 @@ class Desk {
       // (An edit of two beats is one: it has its words in the first.)
       if (x.how === "plain") whole = false; else if (x.words.length || x.how !== last) whole = b >= 14 || (b === 13 && !beats[14].words.length && beats[14].how === x.how) || rand.chance(grabs);
       last = x.how;
-      this.say(bar, x.words.map((w) => ({ ...w, at: 4 * b + w.at, ...(!whole && { voice: "bed" }) })), more);
-      if (!whole) this.say(bar, [{ at: 4 * b, len: 4, kind: "flow", from: phrase.beat + b / twice, voice: "lead", gain: 1.2 }], { ...more, room: (more.room ?? 0) + 0.06 });
+      this.say(bar, x.words.map((w) => ({ ...w, at: 4 * b + w.at, ...(!whole && { voice: "bed", ...(w.kind === "flow" && { sinks: more.sinks }) }) })), { ...more, sinks: undefined });
+      if (!whole) this.say(bar, [{ at: 4 * b, len: 4, kind: "flow", from: phrase.beat + b / twice, voice: "lead", gain: 1.2 }], { ...more, sinks: undefined, room: (more.room ?? 0) + 0.06 });
     });
   }
   block(bar, beats, more) { beats.forEach(({ words }, b) => this.say(bar, words.map((w) => ({ ...w, at: 4 * b + w.at })), more)); }
@@ -548,7 +548,7 @@ Desk.prototype.drop = function drop(s, phrases, { wild, heat }) {
     let drums = drummed(rand, this.loops[tape], { beats, wild: more, heat }), till = 64, from = 0;
     if (!k && heat > 0.6) { s.way = this.deal("entries", Object.keys(ENTRIES)); ({ from, drums } = ENTRIES[s.way](this, bar, drums)); s.from = from; }
     else if (k % 2 === 0) { const plate = this.deal("plates", ["crash", "china"]); this.strike(bar, [{ at: 0, hit: plate, vel: 0.7 + 0.2 * heat }]); }
-    this.over(bar, beats, phrase, { gain: even(phrase), room: 0.07, tone: 0.72 }, heat > 0.9 ? 0.4 : 0.25);
+    this.over(bar, beats, phrase, { gain: even(phrase), room: 0.07, tone: 0.72, sinks: heat }, heat > 0.9 ? 0.4 : 0.25);
     this.drum(bar, drums, { tape, gain: mood.soft ?? 1, near: mood.near });
     while (till && /out|roll/.test(beats[till / 4 - 1].says)) till -= 4;
     // (Nobody else strikes where the drums were told to be silent.)
@@ -594,7 +594,7 @@ export function write(heard, take = 1) {
   const frame = (x) => Math.round(x * step), timed = ({ at, len, ...e }) => ({ ...e, f: frame(at), n: frame(at + len) - frame(at) });
   const words = merged(d.words, twice, heard).map(({ semis: own = 0, pace = 1, from, ...w }) => {
     const e = timed(w), rate = up(semis + own);
-    if (w.kind === "flow") return { ...e, from, pace: pace / (4 * step * twice), rate };
+    if (w.kind === "flow") return { ...e, ...(w.sinks && { pulse: 2 * step }), from, pace: pace / (4 * step * twice), rate };
     // (A piece turned round is the same piece: it ends where it would have begun.)
     const src = heard.attack(heard.within(from));
     return { ...e, src: w.rev ? src + e.n * rate : src, rate, from };
@@ -614,7 +614,7 @@ export function write(heard, take = 1) {
 
 /** Words that go on where the last one stopped are one word: nothing is cut there. But where the track begins again it is cut, on the beat. */
 export function merged(words, twice, heard) {
-  const out = [], same = (a, b) => ["gain", "tone", "room", "echo", "semis", "pace", "pan", "crush", "voice", "mouth"].every((k) => a[k] === b[k]);
+  const out = [], same = (a, b) => ["gain", "tone", "room", "echo", "semis", "pace", "pan", "crush", "voice", "mouth", "sinks"].every((k) => a[k] === b[k]);
   for (const w of [...words].sort((a, b) => a.at - b.at)) {
     const goes = (o) => o.kind === "flow" && Math.abs(o.at + o.len - w.at) < 1e-6 && same(o, w) && Math.abs(o.from + (o.len * (o.pace ?? 1)) / (4 * twice) - w.from) < 1e-6;
     const o = w.kind === "flow" && heard.within(w.from + 1e-7) > 1e-6 ? out.findLast(goes) : null;
