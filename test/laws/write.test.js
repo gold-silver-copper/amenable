@@ -12,6 +12,8 @@ const hear = (track) => whole(listen(whole(cleaned(track))));
 const TRACKS = Object.fromEntries(Object.entries({ song: () => song(), slow: () => song({ bpm: 82, bars: 16 }), drifts: () => song({ bpm: 96, to: 110 }), loop: () => loop(), alone: () => alone(), weather: () => weather(), tone: () => tone(1) }).map(([name, make]) => [name, hear(make())]));
 const each = (f, takes = 12) => { for (const [name, heard] of Object.entries(TRACKS)) for (let take = 1; take <= takes; take++) f(write(heard, take), heard, `${name}, take ${take}`); };
 const of = (score, name) => score.scenes.filter((s) => s.name === name), inside = (e, s) => e.f >= s.f && e.f < s.f + s.n;
+/** How much of a scene some words fill. (One may go on into the next.) */
+const filled = (words, s) => words.reduce((n, w) => n + Math.min(w.n, s.f + s.n - w.f), 0) / s.n;
 
 test("a pace that hardly bends it", () => { for (let bpm = 70; bpm <= 160; bpm += 0.7) { const { tempo, speed, semis } = fit(bpm, random("x")); assert.ok(tempo >= 164 && tempo <= 196); assert.ok(speed > 0.8 && speed < 1.42, `${bpm}: ${speed}`); assert.ok(Math.abs(12 * Math.log2(speed) - semis) < 3.6); } });
 test("a remix goes the way its track goes: its parts in their order, loud where it is loud", () => {
@@ -69,16 +71,16 @@ test("where the track begins again it is cut, on the beat, and no word runs over
 }));
 test("the knife holds one piece of tape at a time", () => each((score, _, what) => { score.cuts.forEach((e, i, all) => { if (i) assert.ok(all[i - 1].f + all[i - 1].n <= e.f + 2, `${what} at ${e.f}`); }); }));
 test("the hook is said plainly before it is torn, and in every drop it can be known again", () => each((score, _, what) => {
-  const [drop] = of(score, "hook"), said = score.words.filter((w) => inside(w, drop) && w.kind === "flow" && w.voice !== "lead").reduce((n, w) => n + w.n, 0) / drop.n;
+  const [drop] = of(score, "hook"), said = filled(score.words.filter((w) => inside(w, drop) && w.kind === "flow" && w.voice !== "lead" && !w.mouth), drop);
   assert.ok(said > 0.45 && said < 0.97, `${what}: ${said}`);
   const begins = score.words.filter((w) => Math.abs(w.f - drop.f) < 2 && w.kind === "flow" && w.voice !== "lead");
   assert.ok(begins.length === 1 && begins[0].n > score.step * 3.9 && Math.abs(begins[0].from - score.casts.hook.beat) < 1e-6, what);
-  const last = of(score, "all").at(-1), again = score.words.filter((w) => inside(w, last) && w.kind === "flow").reduce((n, w) => n + w.n, 0) / last.n;
+  const last = of(score, "all").at(-1), again = filled(score.words.filter((w) => inside(w, last) && w.kind === "flow" && w.voice !== "lead" && !w.mouth), last);
   assert.ok(again > 0.25, `${what}: ${again}`);
 }));
 test("whoever leads goes on through a drop, in his own time, and what is under him is cut", () => each((score, _, what) => {
   for (const s of score.scenes.filter((s) => /hook|other|verse/.test(s.name))) {
-    const lead = score.words.filter((w) => w.voice === "lead" && inside(w, s)), sung = lead.reduce((n, w) => n + w.n, 0) / s.n;
+    const lead = score.words.filter((w) => w.voice === "lead" && inside(w, s)), sung = filled(lead, s);
     assert.ok(sung > 0.55 && sung < 1, `${what}, ${s.name}: ${sung}`);
     assert.ok(lead.every((w) => w.kind === "flow"));
     lead.forEach((w, i) => { if (i) assert.ok(lead[i - 1].f + lead[i - 1].n <= w.f + 2, what); });

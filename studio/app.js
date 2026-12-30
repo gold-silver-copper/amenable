@@ -82,7 +82,7 @@ async function made(song, { remix, file }) {
   if (!queue.songs.includes(song)) return free();
   const old = song.remix, played = song === shown && !sound.paused, waited = awaited === song;
   song.remix = { ...remix, blob, url: URL.createObjectURL(blob), free };
-  if (waited || !shown) { const had = !!shown; awaited = null; present(song); if (waited) play(); else if (!had) by("play").focus(); } else if (song === shown) { present(song); if (played) play(); } else if (!by("say").classList.contains("wrong")) say(queue.songs.some((s) => s.wants) ? `${song.name} is ready.` : "All of it is ready.");
+  if (waited || !shown) { present(song); if (waited) play(); else by("play").focus(); } else if (song === shown) { present(song); if (played) play(); } else if (!by("say").classList.contains("wrong")) say(queue.songs.some((s) => s.wants) ? `${song.name} is ready.` : "All of it is ready.");
   if (old) letGo(old);
   view(true);
 }
@@ -185,7 +185,8 @@ function tick() {
 }
 let turning = 0;
 const turn = () => { tick(); turning = sound.paused ? 0 : requestAnimationFrame(turn); };
-for (const what of ["play", "pause", "ended", "seeked"]) sound.addEventListener(what, () => { by("play").textContent = sound.paused || sound.ended ? "Play" : "Pause"; cancelAnimationFrame(turning); turn(); });
+// (One that is taken away while it plays stops, and says no more than that it is gone.)
+for (const what of ["play", "pause", "ended", "seeked", "emptied"]) sound.addEventListener(what, () => { by("play").textContent = sound.paused || sound.ended ? "Play" : "Pause"; cancelAnimationFrame(turning); turn(); });
 sound.addEventListener("error", () => { if (shown && sound.hasAttribute("src")) say("This browser could not play the remix. It can still be downloaded.", true); });
 // (A record goes on to its next song; if that is not done yet, as soon as it is.)
 sound.addEventListener("ended", () => { const next = after(shown); if (next) ask(next); });

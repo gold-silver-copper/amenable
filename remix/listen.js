@@ -231,8 +231,8 @@ function loopOf(frames, grid) {
   const beats = (frames * (grid.length - 1)) / (grid.at(-1) - grid[0]), seconds = frames / RATE, near = Math.round(beats);
   if (seconds > 34) return 0;
   if (seconds < 2.5) return seconds < 1.6 ? 2 : 4;
-  // (Whole bars, to a twelfth of a beat: hardly anybody cuts a song like that by chance.)
-  return near >= 4 && near % 4 === 0 && Math.abs(beats - near) < 0.08 ? near : 0;
+  // (Whole bars. The more of them there are the better its pace is known, and the likelier a song ends near one by chance.)
+  return near >= 4 && near % 4 === 0 && Math.abs(beats - near) < (near > 16 ? 0.025 : 0.08) ? near : 0;
 }
 
 // ---- Its notes ----
