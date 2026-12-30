@@ -42,12 +42,20 @@ test("where the track begins again it is cut, on the beat, and no word runs over
 }));
 test("the knife holds one piece of tape at a time", () => each((score, _, what) => { score.cuts.forEach((e, i, all) => { if (i) assert.ok(all[i - 1].f + all[i - 1].n <= e.f + 2, `${what} at ${e.f}`); }); }));
 test("the hook is said plainly before it is torn, and in every drop it can be known again", () => each((score, _, what) => {
-  const [drop] = of(score, "hook"), said = score.words.filter((w) => inside(w, drop) && w.kind === "flow").reduce((n, w) => n + w.n, 0) / drop.n;
+  const [drop] = of(score, "hook"), said = score.words.filter((w) => inside(w, drop) && w.kind === "flow" && w.voice !== "lead").reduce((n, w) => n + w.n, 0) / drop.n;
   assert.ok(said > 0.45 && said < 0.97, `${what}: ${said}`);
-  const begins = score.words.filter((w) => Math.abs(w.f - drop.f) < 2 && w.kind === "flow");
+  const begins = score.words.filter((w) => Math.abs(w.f - drop.f) < 2 && w.kind === "flow" && w.voice !== "lead");
   assert.ok(begins.length === 1 && begins[0].n > score.step * 3.9 && Math.abs(begins[0].from - score.casts.hook.beat) < 1e-6, what);
   const last = of(score, "all").at(-1), again = score.words.filter((w) => inside(w, last) && w.kind === "flow").reduce((n, w) => n + w.n, 0) / last.n;
   assert.ok(again > 0.25, `${what}: ${again}`);
+}));
+test("whoever leads goes on through a drop, in his own time, and what is under him is cut", () => each((score, _, what) => {
+  for (const s of score.scenes.filter((s) => /hook|other|verse/.test(s.name))) {
+    const lead = score.words.filter((w) => w.voice === "lead" && inside(w, s)), sung = lead.reduce((n, w) => n + w.n, 0) / s.n;
+    assert.ok(sung > 0.55 && sung < 1, `${what}, ${s.name}: ${sung}`);
+    assert.ok(lead.every((w) => w.kind === "flow"));
+    lead.forEach((w, i) => { if (i) assert.ok(lead[i - 1].f + lead[i - 1].n <= w.f + 2, what); });
+  }
 }));
 test("it is taken apart, and not only drummed on", () => each((score, _, what) => {
   const drops = score.scenes.filter((s) => /hook|other|all|cut/.test(s.name)), chops = score.words.filter((w) => w.kind === "chop" && drops.some((s) => inside(w, s)));

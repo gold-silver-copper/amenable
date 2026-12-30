@@ -20,7 +20,8 @@ There is nothing to install and nothing is built. It began as a copy of Lantern
    its parts in their order, a drop where it is loud and a breath where it is quiet (one too short for that is given a form).
    It is said plainly, then with a finger on the record, then torn up; the knife waits for the gaps in it, and what the knife does to the track in
    a beat the drummer knows of in that beat.
-4. **Played** (`remix/stems.js`, `remix/render.js`). The track's own drums are taken down where the breaks play. The
+4. **Played** (`remix/stems.js`, `remix/render.js`). Whoever leads is taken out of the track and goes on
+   whole while the band under him is cut; the track's own drums are taken down where the breaks play. The
    first drop is played unheard, and the track is made as loud against the breaks as it should be. What
    is heard on the page and what is saved are one file.
 

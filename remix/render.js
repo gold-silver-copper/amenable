@@ -32,24 +32,28 @@ class Piece {
     Object.assign(this, { l, r, n: e.n, i: -EDGE, step: back * e.rate, p: e.src - EDGE * back * e.rate, q: 0, mix: 1, bends: e.glide ? e.glide ** (1 / e.n) : 1 });
     this.strokes = strokes; this.tone = tone; this.near = strokes.near(-1);
     this.gl = gain * e.gain * Math.min(1, 1 - pan); this.gr = gain * e.gain * Math.min(1, 1 + pan);
-    this.room = e.room ?? 0; this.echo = e.echo ?? 0; this.crush = e.crush ?? 1;
+    this.room = e.room ?? 0; this.echo = e.echo ?? 0; this.crush = e.crush ?? 1; this.voice = e.voice ?? "all";
   }
   /** Asked before each splice there could be. */
   turn() {}
   /** Adds itself, and what the room and the echo hear of it. Whether there is more. */
   run([L, R], [rl, rr], [el, er], from, to) {
-    const { l, r, n, tone, gl, gr, room, echo, bends, crush } = this, last = l.length - 3;
+    const { l, r, n, tone, gl, gr, room, echo, bends, crush, voice } = this, deep = tone || voice !== "all", last = l.length - 3;
     let { i, p, step } = this;
     const read = (x, struck, place) => {
       // (Crushed, only every so many samples is one, and it is held.)
       const at = crush > 1 ? Math.floor(place / crush) * crush : place;
       const k = Math.floor(at), t = at - k;
       if (k < 1 || k > last) return 0;
-      let y = between(x, k, t);
-      if (tone) {
+      let y = voice === "lead" ? 0 : between(x, k, t);
+      if (deep) {
         let { near } = this, j = k - near.from;
         if (j < 1 || j > near.size - 3) { near = this.near = this.strokes.near(k); j = k - near.from; }
-        if (j >= 1 && j <= near.size - 3) y -= tone * between(near[struck], j, t);
+        if (j >= 1 && j <= near.size - 3) {
+          if (voice === "lead") return between(near.lead, j, t);
+          if (tone) y -= tone * between(near[struck], j, t);
+          if (voice === "bed") y -= between(near.lead, j, t);
+        }
       }
       return y;
     };
@@ -153,7 +157,7 @@ class Press {
 
 /** Stretches of the track a score asks to be rid of its strokes. */
 export function* asked(score, heard) {
-  for (const w of score.words) if (w.tone) {
+  for (const w of score.words) if (w.tone || w.voice) {
     if (w.kind === "chop") { yield [w.src, w.src + (w.rev ? -1 : 1) * w.n * w.rate]; continue; }
     for (let i = 0; i < w.n; i += 6000) { const a = heard.at(heard.within(w.from + i * w.pace)); yield [a, a + 9000]; }
   }
@@ -181,7 +185,7 @@ function excerpt(score, scene, n) {
  * track and the drums, `clear`: of what is over 200 Hz). `only` leaves out all buses but those named.
  */
 export function* render(score, heard, track, { only = ["source", "drums", "bass"] } = {}) {
-  const strokes = only.includes("source") ? yield* within(struckOf(track, [...asked(score, heard)]), 0, 0.3) : NOTHING;
+  const strokes = only.includes("source") ? yield* within(struckOf(track, [...asked(score, heard)], heard), 0, 0.3) : NOTHING;
   // (A track that is all strokes keeps them: there would be nothing left of it.)
   const spare = 1 - clamp((strokes.share - 0.35) / 0.4, 0, 0.85), tapes = [];
   for (const [i, loop] of score.loops.entries()) tapes.push(yield* within(taped(loop), 0.3 + 0.03 * i, 0.33 + 0.03 * i));
@@ -200,20 +204,20 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
 function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
   // Everything is `EDGE` late, so that there is time to let in what begins at once.
   const frames = score.frames + EDGE, blocks = Math.ceil(frames / BLOCK), L = new Float32Array(blocks * BLOCK), R = new Float32Array(blocks * BLOCK);
-  const pairs = () => [new Float32Array(BLOCK), new Float32Array(BLOCK)], [source, tape, front, bass, room, echo, wet] = Array.from({ length: 7 }, pairs);
+  const pairs = () => [new Float32Array(BLOCK), new Float32Array(BLOCK)], [source, sung, tape, front, bass, room, echo, wet] = Array.from({ length: 8 }, pairs);
   const says = new Seat(score.words, (e) => (e.kind === "flow" ? new Flow(track, e, strokes, (e.tone ?? 0) * spare, MIX.source * trims.source, heard) : new Piece(track, e, strokes, (e.tone ?? 0) * spare, MIX.source * trims.source)));
   const cuts = new Seat(score.cuts, (e) => { const { step, sides: [l, r] } = tapes[e.tape], fast = (step / score.step) * e.rate, src = e.cell * step; return new Piece({ l, r }, { ...e, rate: fast, src: e.rev ? src + e.n * fast : src }, NOTHING, 0, MIX.tape); });
   const lows = new Seat(score.notes.map((e) => ({ ...e, f: e.f + EDGE })), (e) => new Low({ ...e, gain: e.gain * MIX.bass * trims.bass }));
   const kits = ["near", "far"].map((kit) => ({ band: new Band(score[kit], RATE), gain: MIX[kit], next: 0, strokes: score.strokes.filter((e) => e.kit === kit).map((e) => ({ ...e, f: e.f + EDGE })) })), hall = pairs();
-  const [lids, drumLids] = [new Filters(40, 20000), new Filters(25, 20000)], press = new Press(0.4), rooms = new Room(RATE, 2, 0.42, 1.1), echoes = new Echo(RATE, (3 * score.step) / RATE, 0.45);
+  const [lids, sungLids, drumLids] = [new Filters(40, 20000), new Filters(40, 20000), new Filters(25, 20000)], press = new Press(0.4), rooms = new Room(RATE, 2, 0.42, 1.1), echoes = new Echo(RATE, (3 * score.step) / RATE, 0.45);
   const down = keep(0.002, RATE), up = keep(0.09, RATE), meters = score.scenes.map(({ name, f, n }) => ({ name, f, n, source: 0, drums: 0, bass: 0, clear: { source: 0, drums: 0 } })), ears = Array.from({ length: 4 }, () => new Svf(RATE, 200));
   let [follow, away] = [0, 0], s = 0;
   for (let b = 0; b < blocks; b++) {
     const at = b * BLOCK;
     while (score.scenes[s + 1]?.f <= at) s++;
     const scene = score.scenes[s], meter = meters[s], mute = (name) => !only.includes(name);
-    for (const bus of [source, tape, front, bass, room, echo, wet]) { bus[0].fill(0); bus[1].fill(0); }
-    says.run(at, (v, from) => v.run(source, room, echo, from, BLOCK));
+    for (const bus of [source, sung, tape, front, bass, room, echo, wet]) { bus[0].fill(0); bus[1].fill(0); }
+    says.run(at, (v, from) => v.run(v.voice === "lead" ? sung : source, room, echo, from, BLOCK));
     cuts.run(at, (v, from) => v.run(tape, room, echo, from, BLOCK));
     lows.run(at, (v, from) => v.run(...bass, from, BLOCK));
     for (const kit of kits) {
@@ -223,7 +227,8 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
       if (from < BLOCK) kit.band.run(...hall, from, BLOCK);
       for (let i = 0; i < BLOCK; i++) { front[0][i] += hall[0][i] * kit.gain; front[1][i] += hall[1][i] * kit.gain; }
     }
-    lids.run(source, swept(score.sweeps, at, "source", "high", scene.floor), swept(score.sweeps, at, "source", "low", 20000));
+    const open = [swept(score.sweeps, at, "source", "high", scene.floor), swept(score.sweeps, at, "source", "low", 20000)];
+    lids.run(source, ...open); sungLids.run(sung, ...open);
     for (let i = 0; i < BLOCK; i++) { tape[0][i] += front[0][i]; tape[1][i] += front[1][i]; }
     drumLids.run(tape, swept(score.sweeps, at, "drums", "high", 25), swept(score.sweeps, at, "drums", "low", 20000));
     press.run(tape);
@@ -232,8 +237,9 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
       const x = Math.min(1, 1.4 * Math.max(Math.abs(front[0][i]), Math.abs(front[1][i])));
       follow = x + (follow - x) * (x > follow ? down : up);
       away += (scene.duck - away) * 0.001;
-      const g = 1 - away * follow, h = 1 - 0.6 * follow;
-      const [a, c] = [source[0][i] * g, source[1][i] * g], [d, e] = [tape[0][i], tape[1][i]], low = bass[0][i] * h;
+      // (Who leads hardly gives way.)
+      const g = 1 - away * follow, lead = 1 - 0.35 * away * follow, h = 1 - 0.6 * follow;
+      const [a, c] = [source[0][i] * g + sung[0][i] * lead, source[1][i] * g + sung[1][i] * lead], [d, e] = [tape[0][i], tape[1][i]], low = bass[0][i] * h;
       meter.source += a * a + c * c; meter.drums += d * d + e * e; meter.bass += 2 * low * low;
       ears[0].run(a); ears[1].run(c); ears[2].run(d); ears[3].run(e);
       meter.clear.source += ears[0].high ** 2 + ears[1].high ** 2; meter.clear.drums += ears[2].high ** 2 + ears[3].high ** 2;

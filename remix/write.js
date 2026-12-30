@@ -255,6 +255,21 @@ class Desk {
   constructor(all) { Object.assign(this, all, { words: [], cuts: [], strokes: [], notes: [], sweeps: [], scenes: [] }); }
   /** Words of the track, `at` counted from a bar. */
   say(bar, words, more = {}) { for (const w of words) this.words.push({ gain: 1, ...w, at: 16 * bar + w.at, ...Object.fromEntries(Object.entries(more).map(([k, v]) => [k, k === "gain" ? v * (w.gain ?? 1) : w[k] ?? v])) }); }
+  /**
+   * A block in which whoever leads goes on over it: what the knife does, it does to what is under him. Where he
+   * is cut too (`grabs` is how often, and always where a block ends) all of the track is.
+   */
+  over(bar, beats, phrase, more, grabs = 0.25) {
+    const { rand, twice } = this;
+    let whole = false, last = null;
+    beats.forEach((x, b) => {
+      // (An edit of two beats is one: it has its words in the first.)
+      if (x.how === "plain") whole = false; else if (x.words.length || x.how !== last) whole = b >= 14 || (b === 13 && !beats[14].words.length && beats[14].how === x.how) || rand.chance(grabs);
+      last = x.how;
+      this.say(bar, x.words.map((w) => ({ ...w, at: 4 * b + w.at, ...(!whole && { voice: "bed" }) })), more);
+      if (!whole) this.say(bar, [{ at: 4 * b, len: 4, kind: "flow", from: phrase.beat + b / twice, voice: "lead", gain: 1.2 }], { ...more, room: (more.room ?? 0) + 0.06 });
+    });
+  }
   block(bar, beats, more) { beats.forEach(({ words }, b) => this.say(bar, words.map((w) => ({ ...w, at: 4 * b + w.at })), more)); }
   /** Cuts of a tape, and the strokes that stand before them. */
   drum(bar, beats, { tape = 0, gain = 1, near = 1 } = {}) {
@@ -329,10 +344,12 @@ const SCENES = {
     const { rand, twice, loops } = d, foot = rand.pick([0, 6], [0, 10], [0, 3, 10], [0, 7, 11]);
     for (let k = 0; k < s.bars / 4; k++) {
       const bar = s.bar + 4 * k, last = k === s.bars / 4 - 1, phrase = s.phrases[k];
-      const beats = Array.from({ length: last ? 14 : 16 }, (_, b) => ({ says: "free", words: [{ at: 0, len: 4, kind: "flow", from: phrase.beat + b / twice / 2, pace: 0.5, semis: -12 }] }));
+      const beats = Array.from({ length: last ? 14 : 16 }, (_, b) => ({ says: "free", words: [{ at: 0, len: 4, kind: "flow", from: phrase.beat + b / twice / 2, pace: 0.5, semis: -12, voice: "bed" }] }));
       d.block(bar, beats, { gain: 1.1 * even(phrase), room: 0.2, tone: 0.55 });
+      // Who leads is drawn out over it, as high as he was: slow, but himself.
+      d.block(bar, beats.map((x) => ({ words: x.words.map(({ semis, ...w }) => ({ ...w, voice: "lead" })) })), { gain: 1.25 * even(phrase), room: 0.3, echo: 0.15 });
       // What is sung there as it was, now and then, far away.
-      d.say(bar, [1, 3].map((b) => ({ at: 16 * b + 8, len: 6, kind: "chop", from: phrase.beat + (2 * b + 1) / twice, pan: b === 1 ? -0.45 : 0.45, echo: 0.5 })), { gain: 0.38 * even(phrase), room: 0.4, tone: 0.7 });
+      d.say(bar, [1, 3].map((b) => ({ at: 16 * b + 8, len: 6, kind: "chop", from: phrase.beat + (2 * b + 1) / twice, pan: b === 1 ? -0.45 : 0.45, echo: 0.5 })), { gain: 0.3 * even(phrase), room: 0.4, tone: 0.7 });
       for (let b = 0; b < 4; b++) {
         const ends = last && b === 3;
         d.strike(bar + b, [...foot.map((t) => ({ at: t, hit: "kick", vel: t ? 0.82 : 1 })), { at: 8, hit: "snare", vel: 1 }].filter((e) => !ends || e.at < 9).map((e) => ({ ...e, kit: "far" })));
@@ -389,8 +406,8 @@ const SCENES = {
   end(d, s) {
     const { rand, twice } = d, many = s.bars / 4, hook = s.phrases.at(-1);
     for (let k = 0; k < many; k++) {
-      const phrase = s.phrases[k], bar = s.bar + 4 * k, last = k === many - 1, beats = last ? [...plain(hook, twice, 12), { how: "dive", says: "out", words: [{ at: 0, len: 15, kind: "chop", from: hook.beat + 12 / twice, glide: 0.08 }] }, ...Array.from({ length: 3 }, () => ({ how: "dive", says: "out", words: [] }))] : spoken(rand, d, { phrase, wild: 0.25, heat: 0.5 });
-      d.block(bar, beats, { gain: even(phrase), room: last ? 0.22 : 0.12, tone: last ? 0.2 : 0.6 });
+      const phrase = s.phrases[k], bar = s.bar + 4 * k, last = k === many - 1, beats = last ? [...plain(hook, twice, 12), { how: "dive", says: "out", words: [{ at: 0, len: 15, kind: "chop", from: hook.beat + 12 / twice, glide: 0.08 }] }, ...Array.from({ length: 3 }, () => ({ how: "dive", says: "out", words: [] }))] : spoken(rand, d, { phrase, wild: 0.25, heat: 0.5 }), how = { gain: even(phrase), room: last ? 0.22 : 0.12, tone: last ? 0.2 : 0.6 };
+      if (last) d.block(bar, beats, how); else d.over(bar, beats, phrase, how);
       d.drum(bar, drummed(rand, d.loops[0], { beats: last ? beats.map((x, b) => ({ says: b < 8 ? "free" : b < 12 ? "feet" : "out" })) : beats, wild: 0.25, heat: 0.5 }), { gain: last ? 0.8 : 1 });
       if (!last) d.bass(bar, phrase, beats);
     }
@@ -405,7 +422,7 @@ Desk.prototype.drop = function drop(s, phrases, { wild, heat, tape = 0 }) {
   const { rand } = this, seen = new Map();
   let groove = null;
   phrases.slice(0, s.bars / 4).forEach((phrase, k, { length }) => {
-    const bar = s.bar + 4 * k, last = k === length - 1, more = wild + 0.08 * k, old = seen.get(phrase);
+    const bar = s.bar + 4 * k, last = k === length - 1, more = wild + 0.15 + 0.08 * k, old = seen.get(phrase);
     const next = spoken(rand, this, { phrase, wild: Math.min(1, more), heat, end: last || k % 2 === 1 });
     // (What comes again is known by its first two or three bars.)
     const beats = old && !last ? withEnd(old.beats, next) : old ? withEnd(old.beats, next, 2) : next;
@@ -414,7 +431,7 @@ Desk.prototype.drop = function drop(s, phrases, { wild, heat, tape = 0 }) {
     const drums = groove ? knifed.map((x, b) => (b < 8 && groove.beats[b].says === beats[b].says ? groove.drums[b] : x)) : knifed;
     groove ??= { beats, drums };
     seen.set(phrase, { beats });
-    this.block(bar, beats, { gain: even(phrase), room: 0.07, tone: 0.72 });
+    this.over(bar, beats, phrase, { gain: even(phrase), room: 0.07, tone: 0.72 }, heat > 0.9 ? 0.4 : 0.25);
     this.drum(bar, drums, { tape });
     this.bass(bar, phrase, beats, { tape });
     if (k % 2 === 0) this.strike(bar, [{ at: 0, hit: "crash", vel: 0.7 + 0.2 * heat }]);
@@ -467,7 +484,7 @@ export function write(heard, take = 1) {
 
 /** Words that go on where the last one stopped are one word: nothing is cut there. But where the track begins again it is cut, on the beat. */
 export function merged(words, twice, heard) {
-  const out = [], same = (a, b) => ["gain", "tone", "room", "echo", "semis", "pace", "pan", "crush"].every((k) => a[k] === b[k]);
+  const out = [], same = (a, b) => ["gain", "tone", "room", "echo", "semis", "pace", "pan", "crush", "voice"].every((k) => a[k] === b[k]);
   for (const w of [...words].sort((a, b) => a.at - b.at)) {
     const goes = (o) => o.kind === "flow" && Math.abs(o.at + o.len - w.at) < 1e-6 && same(o, w) && Math.abs(o.from + (o.len * (o.pace ?? 1)) / (4 * twice) - w.from) < 1e-6;
     const o = w.kind === "flow" && heard.within(w.from + 1e-7) > 1e-6 ? out.findLast(goes) : null;

@@ -302,12 +302,15 @@ function keyOf(chroma) {
 
 // ---- All of it ----
 
-/** Which of four beats is the first: something low falls on it, and the notes change. */
+/** Which of four beats is the first: something low falls on it, the notes change with it, and what cracks does so one and three beats later. */
 function firstOf(seen, chroma, beats) {
   const said = [0, 0, 0, 0];
   for (let b = 0; b < beats.length - 1; b++) {
-    const t = Math.round(beats[b] / HOP), low = Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.low[t + d] ?? 0));
-    said[b % 4] += (Math.min(3, low) + (b ? 3 * (1 - like(chroma[b], chroma[b - 1])) : 0)) / Math.ceil((beats.length - 1) / 4);
+    const t = Math.round(beats[b] / HOP), near = (x) => Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => x[t + d] ?? 0)), low = Math.min(3, near(seen.low)), crack = Math.max(0, Math.min(3, near(seen.struck)) - low), each = Math.ceil((beats.length - 1) / 4);
+    // (Two beats against two: a chord mostly lasts that long, and a tune over it would change with every one.)
+    const two = (k) => chroma[k].map((x, i) => x + chroma[k + 1][i]), turns = b > 1 && b + 1 < chroma.length ? 1 - like(two(b), two(b - 2)) : 0;
+    said[b % 4] += (low + 5 * turns) / each;
+    for (const k of [1, 3]) said[(b + k) % 4] += (0.4 * crack) / each;
   }
   return said.indexOf(Math.max(...said));
 }
@@ -328,6 +331,19 @@ export class Heard {
   cell(beat) { return clamp(Math.floor((beat + this.first) * CELLS + 1e-6), 0, this.struck.length - 1); }
   /** Where to cut so that the stroke at a place is whole: a little before it, or at the place itself if nothing is struck. */
   attack(beat) { const c = this.cell(beat); return this.struck[c] > 0.8 ? this.attacks[c] - 48 : this.at(beat); }
+  /** The same place in the four bars near it that have most of its notes; or nothing, if there are not as many. */
+  twins(sample) {
+    const { beats, first, bars } = this;
+    if (bars < 6) return [];
+    this.kin ??= Array.from({ length: bars }, (_, bar) => {
+      const face = (b) => Float32Array.from({ length: 48 }, (_, i) => this.of("chroma", 4 * b + (i / 12 | 0))[i % 12]), own = face(bar);
+      return Array.from({ length: bars }, (_, b) => b).filter((b) => b !== bar && Math.abs(b - bar) <= 12).map((b) => [b, like(own, face(b))]).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([b]) => b);
+    });
+    let [a, z] = [0, beats.length - 1];
+    while (z - a > 1) { const m = (a + z) >> 1; if (beats[m] <= sample) a = m; else z = m; }
+    const place = a - first + (sample - beats[a]) / (beats[a + 1] - beats[a]), bar = clamp(Math.floor(place / 4), 0, bars - 1);
+    return this.kin[bar].map((b) => Math.round(this.at(place + 4 * (b - bar))));
+  }
   /** One of the values each beat has (`chroma`, `bass`, `pure`). */
   of(what, beat) { return this[what][clamp(Math.floor(beat + this.first + 1e-6), 0, this[what].length - 1)]; }
 }

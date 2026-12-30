@@ -65,6 +65,17 @@ test("what is struck comes away from what sings, and together they are the track
   const e = (x) => { let s = 0; for (let i = RATE; i < 3 * RATE; i++) s += x[i] ** 2; return s; };
   assert.ok(kept / e(click) > 0.6, `${kept / e(click)}`); assert.ok(Math.abs(lost) / e(note) < 0.1, `${lost / e(note)}`); assert.ok(share > 0 && share < 1);
 });
+test("who leads comes away from a band that does the same in every bar", () => {
+  // Eight bars of one chord and a drum on both sides, and over them a tune that is another in each.
+  const band = only(16, () => 0), { l } = tone(16, 220, 0.12), voice = new Float32Array(l.length), up = [660, 742, 834, 990, 880, 1112, 588, 1320];
+  for (let i = 0; i < l.length; i++) { const bar = Math.floor(i / 96000), t = (i % 96000) / RATE; voice[i] = 0.2 * Math.sin(2 * Math.PI * up[bar] * t) * Math.min(1, 20 * t, 20 * (2 - t)); band.l[i] = band.r[i] = l[i] + voice[i]; }
+  // (A bar is two seconds; near each is every other.)
+  const heard = { twins: (at) => { const bar = Math.max(0, Math.min(7, Math.floor(at / 96000))); return [1, 2, 3, 4].map((k) => at + 96000 * (((bar + k) % 8) - bar)); } };
+  const { regions: [{ from, lead }] } = whole(struckOf(band, [[96000 * 2, 96000 * 6]], heard));
+  let [with_, own, chord, sung] = [0, 0, 0, 0];
+  for (let i = 96000 * 2; i < 96000 * 6; i++) { const x = lead[i - from]; with_ += x * voice[i]; own += voice[i] ** 2; chord += x * l[i]; sung += l[i] ** 2; }
+  assert.ok(with_ / own > 0.7, `${with_ / own}`); assert.ok(Math.abs(chord) / sung < 0.15, `${chord / sung}`);
+});
 test("what is saved is what was made", async () => {
   const { l, r } = song({ bars: 4 }), back = await readWav(new Blob([wavOf(l, r)]));
   assert.equal(back.l.length, l.length);
