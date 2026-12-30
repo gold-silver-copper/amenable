@@ -1,24 +1,18 @@
 // Whoever plays drums. A stroke is made once, as a short recording of what it
 // physically is (drums-head.js, drums-plate.js, drums-machine.js), as hard as
 // it is struck and several times over; then it only has to be played, which
-// costs next to nothing. The room they all stand in is played live. A whole beat
-// can be on a tape, and that be cut (tape.js).
+// costs next to nothing. The room they all stand in is played live.
 
-import { Room, asks, chosen, clamp, keep, player, soft } from "./dsp.js";
+import { Room, asks, chosen, clamp, keep, soft } from "./dsp.js";
 import { KITS } from "./drums-kits.js";
 import { dice, pair, trimmed } from "./drums-ring.js";
-import { Front, Playing, Tapes } from "./tape.js";
+import { Front, Playing } from "./tape.js";
 
 /** How hard strokes are made; one between two is the nearer, a little louder or softer. */
 const FORCES = [0.12, 0.24, 0.36, 0.5, 0.66, 0.82, 1];
 const nearest = (vel, all = FORCES) => all.reduce((a, b) => (Math.abs(b - vel) < Math.abs(a - vel) ? b : a));
 /** Loudness goes by force: 40 dB from the softest to the hardest that is played. */
 const loud = (vel) => vel ** 1.55;
-
-/** What a drummer can be asked for, at the stroke: after it the drum is on its own. */
-const CAN = { open: "how far the foot lets the hats part under a stroke on them: pressed shut at -1, all but open at 1" };
-/** Who can do less than that: two are people without hats, and in a circuit there is nobody. */
-const LESS = { march: {}, hand: {}, machine: undefined, tight: undefined, dusty: undefined, wide: undefined, gabber: undefined };
 
 function drumOf(kit, hit) {
   const { hits } = KITS[kit];
@@ -186,18 +180,3 @@ export class Band {
     for (let i = 0; i < n; i++) { L[from + i] += l[i]; R[from + i] += r[i]; }
   }
 }
-
-/** Whoever plays strokes and tapes: `break`, `studio`, `metal`, `blast`, `heavy` (and `tight-heavy`, `dub`, `steel`), `machine` (and `tight`, `dusty`, `wide`), `gabber`, `march`, `hand`. */
-export const drums = (kit = "break", strip = {}) => player((time) => {
-  const { rate } = time, band = new Band(kit, rate), tapes = new Tapes(time, (name) => new Band(name, rate));
-  return {
-    /** The tapes and strokes of a song, to be made while it plays. */
-    ready(all, from = 0) { return [...tapes.ready(all, from), ...band.ready(all.filter((e) => !e.tape && e.f + e.n >= from))]; },
-    note(e) { if (e.tape) tapes.note(e); else band.note(e); },
-    resume(e, elapsed) { tapes.note(e, elapsed); },
-    run(L, R, from, to) {
-      tapes.run(L, R, from, to);
-      band.run(L, R, from, to);
-    },
-  };
-}, { level: -5, drums: true, room: -26, press: 0.35, ...strip }, kit in LESS ? LESS[kit] : CAN);

@@ -1,13 +1,11 @@
 {
-  "name": "lantern",
+  "name": "lantern-breakcore",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node serve.js",
     "test": "node --test \"test/laws/*.test.js\"",
     "test:browser": "node test/browser.js",
-    "bench": "node test/bench.js",
-    "render": "node test/render.js",
-    "like": "node test/like.js"
+    "examples": "node test/examples.js"
   }
 }

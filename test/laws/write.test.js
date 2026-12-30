@@ -1,0 +1,64 @@
+// What has to be true of every score, whatever the track and the take.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { random } from "../../music/random.js";
+import { breakbeat } from "../../remix/breaks.js";
+import { cleaned, listen } from "../../remix/listen.js";
+import { fit, struckIn, write } from "../../remix/write.js";
+import { alone, loop, song, tone, weather, whole } from "../tracks.js";
+
+const hear = (track) => whole(listen(whole(cleaned(track))));
+const TRACKS = Object.fromEntries(Object.entries({ song: () => song(), slow: () => song({ bpm: 82, bars: 16 }), drifts: () => song({ bpm: 96, to: 110 }), loop: () => loop(), alone: () => alone(), weather: () => weather(), tone: () => tone(1) }).map(([name, make]) => [name, hear(make())]));
+const each = (f, takes = 12) => { for (const [name, heard] of Object.entries(TRACKS)) for (let take = 1; take <= takes; take++) f(write(heard, take), heard, `${name}, take ${take}`); };
+const of = (score, name) => score.scenes.filter((s) => s.name === name), inside = (e, s) => e.f >= s.f && e.f < s.f + s.n;
+
+test("a pace that hardly bends it", () => { for (let bpm = 70; bpm <= 160; bpm += 0.7) { const { tempo, speed, semis } = fit(bpm, random("x")); assert.ok(tempo >= 164 && tempo <= 196); assert.ok(speed > 0.8 && speed < 1.42, `${bpm}: ${speed}`); assert.ok(Math.abs(12 * Math.log2(speed) - semis) < 2.6); } });
+test("the same take is the same score, and another is another", () => {
+  for (const heard of Object.values(TRACKS)) { assert.deepEqual(write(heard, 3), write(heard, 3)); assert.notDeepEqual(write(heard, 3).words, write(heard, 4).words); assert.notDeepEqual(write(heard, 3).loops, write(heard, 4).loops); }
+});
+test("another track is another score", () => assert.notDeepEqual(write(TRACKS.song).cuts, write(TRACKS.slow).cuts));
+test("every event has a time, a length and a place", () => each((score, heard, what) => {
+  for (const e of [...score.words, ...score.cuts, ...score.notes]) { assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames + 1, `${what}: ${JSON.stringify(e)}`); }
+  for (const w of score.words) { assert.ok(w.rate > 0.2 && w.rate < 6, `${what}: ${w.rate}`); assert.ok(w.gain > 0 && w.gain < 4); if (w.kind === "chop") assert.ok(w.src > -48000 && w.src < heard.frames + 48000 * 3, `${what}: ${w.src}`); }
+  for (const e of score.strokes) assert.ok(e.vel > 0 && e.vel <= 1.01 && e.f < score.frames, `${what}: ${JSON.stringify(e)}`);
+  for (const e of score.notes) assert.ok(e.hz > 40 && e.hz < 170);
+  assert.ok(score.words.length < 6000 && score.frames < 48000 * 240);
+}));
+test("the knife holds one piece of tape at a time", () => each((score, _, what) => { score.cuts.forEach((e, i, all) => { if (i) assert.ok(all[i - 1].f + all[i - 1].n <= e.f + 2, `${what} at ${e.f}`); }); }));
+test("the hook is said plainly before it is torn, and in every drop it can be known again", () => each((score, _, what) => {
+  const [drop] = of(score, "hook"), said = score.words.filter((w) => inside(w, drop) && w.kind === "flow").reduce((n, w) => n + w.n, 0) / drop.n;
+  assert.ok(said > 0.45 && said < 0.97, `${what}: ${said}`);
+  const begins = score.words.filter((w) => Math.abs(w.f - drop.f) < 2 && w.kind === "flow");
+  assert.ok(begins.length === 1 && begins[0].n > score.step * 3.9 && Math.abs(begins[0].from - score.casts.hook.beat) < 1e-6, what);
+  const last = of(score, "all").at(-1), again = score.words.filter((w) => inside(w, last) && w.kind === "flow").reduce((n, w) => n + w.n, 0) / last.n;
+  assert.ok(again > 0.25, `${what}: ${again}`);
+}));
+test("it is taken apart, and not only drummed on", () => each((score, _, what) => {
+  const drops = score.scenes.filter((s) => /hook|other|all|cut/.test(s.name)), chops = score.words.filter((w) => w.kind === "chop" && drops.some((s) => inside(w, s)));
+  assert.ok(chops.length > 5 * drops.length, `${what}: ${chops.length}`);
+  assert.ok(new Set(chops.map((w) => Math.round(w.from * 4))).size > 5, what);
+}));
+test("it has a breath before the last, and is fullest at the end of it", () => each((score, _, what) => {
+  const busy = (s) => [...score.cuts, ...score.strokes].filter((e) => inside(e, s)).length / s.bars, still = of(score, "still"), all = of(score, "all").at(-1);
+  assert.ok(still.length, what);
+  for (const s of still) assert.ok(busy(s) < 0.3 * busy(all), `${what}: ${busy(s)} and ${busy(all)}`);
+  assert.ok(busy(all) > busy(of(score, "hook")[0]), what);
+}));
+test("before a drop nothing is struck", () => each((score, _, what) => {
+  for (const s of of(score, "rise")) { const end = s.f + s.n; assert.ok(![...score.cuts, ...score.strokes].some((e) => e.f < end - 2 && e.f > end - 3.9 * score.step), what); }
+}));
+test("one can dance to a drop: the hands fall on two and four", () => each((score, _, what) => {
+  const [s] = of(score, "hook"), hands = score.strokes.filter((e) => e.hit === "snare" && inside(e, s)).map((e) => Math.round((e.f - s.f) / score.step)), there = Array.from({ length: s.bars * 2 }, (_, k) => 8 * k + 4).filter((x) => hands.includes(x)).length;
+  assert.ok(there / (2 * s.bars) > 0.55, `${what}: ${there} of ${2 * s.bars}`);
+}));
+test("what is struck again nearer is what is on the tape there", () => {
+  const loop = { strokes: [{ at: 0, hit: "kick", vel: 1 }, { at: 4, hit: "snare", vel: 1 }, { at: 6, hit: "kick", vel: 0.8 }, { at: 7, hit: "snare", vel: 0.3 }] };
+  assert.deepEqual(struckIn(loop, [{ at: 8, len: 4, cell: 4 }]), [{ at: 8, hit: "snare", vel: 1 }, { at: 10, hit: "kick", vel: 0.8 }]);
+  assert.deepEqual(struckIn(loop, [{ at: 0, len: 1, cell: 31 }, { at: 1, len: 1, cell: 32 }]).map((e) => e.at), [1]);
+  assert.deepEqual(struckIn(loop, [{ at: 0, len: 4, cell: 0, rev: true }]), []);
+});
+test("breaks are breaks: a foot on the one, hands apart from feet, ghosts between, and no two the same", () => {
+  const all = Array.from({ length: 60 }, (_, i) => breakbeat(random(i), ["break", "studio", "room", "wood", "steel", "cellar", "tight-heavy"][i % 7]));
+  for (const { strokes } of all) { const at = (hit, f) => strokes.filter((e) => e.hit === hit && f(e.vel)).map((e) => e.at), feet = at("kick", () => true), hands = at("snare", (v) => v === 1); assert.ok(feet.includes(0)); assert.equal(hands.length, 4); assert.ok(!feet.some((x) => hands.includes(x))); }
+  assert.equal(new Set(all.map((b) => JSON.stringify(b.strokes))).size, all.length);
+});

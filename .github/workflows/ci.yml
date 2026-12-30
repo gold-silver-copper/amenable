@@ -1,8 +1,10 @@
+# All that computes runs here. Nothing is published: there is no deployment in this file.
 name: CI
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -12,79 +14,47 @@ jobs:
   laws:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix: { part: [1, 2, 3, 4, 5, 6] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: for f in $(git ls-files '*.js'); do node --check "$f"; done
-      # (A law that eats memory is stopped, and says which it was.)
-      - run: NODE_OPTIONS=--max-old-space-size=6000 node --test --test-concurrency=3 --test-shard=${{ matrix.part }}/6 "test/laws/*.test.js"
+      - run: git ls-files -z '*.js' | xargs -0 -n1 node --check
+      - run: npm test
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { browser: [firefox, chrome] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: firefox --version
-      # A sound card that is none: a browser without any gives no sound at all.
+      # A sound card that is none (a browser without any plays nothing), and an MP3 of a song nobody has recorded.
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio ffmpeg
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
-      - run: node test/browser.js quick
-  site:
+          mkdir -p out
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { song, wavFile } from "./test/tracks.js"; const { l, r } = song(); writeFileSync("out/song.wav", new Uint8Array(await wavFile([l, r]).arrayBuffer()));'
+          ffmpeg -v error -i out/song.wav -b:a 192k out/song.mp3
+      - if: matrix.browser == 'chrome'
+        run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      - run: node test/browser.js ${{ matrix.browser }} out/song.mp3
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "pictures-${{ matrix.browser }}", path: "out/*.png", retention-days: 7, if-no-files-found: ignore }
+  listen:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Stage the browser files
-        run: |
-          mkdir -p _site/lantern
-          cp -R index.html style.css preview.png engine music players songs studio _site/lantern/
-      - name: Start on a phone-sized screen under /lantern/
-        run: |
-          npm install --no-save --ignore-scripts playwright-core@1.56.1
-          python3 -m http.server 8000 --bind 127.0.0.1 --directory _site &
-          node --input-type=module <<'JS'
-          import { chromium } from "playwright-core";
-          const browser = await chromium.launch({ channel: "chrome" });
-          try {
-            const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
-            page.on("console", msg => console.log(msg.text()));
-            page.on("pageerror", error => { throw error; });
-            page.on("response", r => { if (r.status() >= 400) throw Error(r.url()); });
-            await page.goto("http://127.0.0.1:8000/lantern/");
-            const ready = async condition => {
-              await page.waitForFunction(condition, undefined, { timeout: 15000 }).catch(async error => {
-                throw Error(await page.locator("#say").innerText(), { cause: error });
-              });
-            };
-            await ready(() => window.lantern?.score);
-            await page.locator("#play").tap();
-            await ready(() => window.lantern.host.status.frame > 0);
-          } finally {
-            await browser.close();
-          }
-          JS
-      - uses: actions/upload-pages-artifact@v5
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
-        with:
-          path: _site/lantern
-  deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
-    needs: [laws, browser, site]
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    concurrency: pages
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v5
-        id: pages
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          set -o pipefail
+          mkdir -p out/listen
+          node test/examples.js | tee out/listen/numbers.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: listen, path: out/listen, retention-days: 7, if-no-files-found: ignore }

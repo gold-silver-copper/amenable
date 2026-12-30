@@ -1,0 +1,68 @@
+// Where the work is done, so that the page stays free. It is given a track and then asked for takes
+// of it. Each request has a number; a newer one, or one that asks for nothing, ends whatever goes on.
+import { RATE, Unfit, readWav } from "./file.js";
+import { LEVEL, cleaned, listen } from "./listen.js";
+import { render, wavOf, within } from "./render.js";
+import { write } from "./write.js";
+
+/** What is thrown where a request is no longer the last one. */
+const GONE = Symbol("gone");
+const door = new MessageChannel(), waiting = [];
+door.port1.onmessage = () => waiting.shift()();
+/** Lets whatever message has come be read. */
+const breath = () => new Promise((done) => { waiting.push(done); door.port2.postMessage(0); });
+
+let last = 0, track = null, heard = null;
+
+/** Does some work a little at a time, tells how far it is, and gives it up once nobody waits for it. */
+async function worked(id, stage, work) {
+  for (let told = 0; ;) {
+    const till = performance.now() + 25;
+    let step;
+    do { step = work.next(); if (step.done) return step.value; } while (performance.now() < till);
+    if (performance.now() - told > 80) { told = performance.now(); postMessage({ id, stage, part: step.value }); }
+    await breath();
+    if (id !== last) throw GONE;
+  }
+}
+
+/** The highest points of a sound in so many equal parts. */
+function outline(l, r, parts) {
+  const out = new Float32Array(parts), each = l.length / parts;
+  for (let p = 0; p < parts; p++) for (let i = Math.floor(p * each); i < (p + 1) * each && i < l.length; i++) { const x = Math.max(Math.abs(l[i]), Math.abs(r[i])); if (x > out[p]) out[p] = x; }
+  return out;
+}
+
+const NOTES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+
+const DOES = {
+  async open({ id, file, l, r = l }) {
+    track = heard = null;
+    let cut = false;
+    if (file) ({ l, r, cut } = await readWav(file, (part) => { if (id !== last) throw GONE; postMessage({ id, stage: "read", part }); }));
+    if (id !== last) throw GONE;
+    const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.1)), known = await worked(id, "listen", within(listen(clean), 0.1, 1));
+    [track, heard] = [clean, known];
+    postMessage({ id, track: { seconds: heard.frames / RATE, bpm: heard.bpm, key: `${NOTES[heard.key.tonic]} ${heard.key.mode}`, outline: outline(track.l, track.r, 1200).map((x) => x / (6 * LEVEL)), ...(file && { cut }) } });
+  },
+  async take({ id, take }) {
+    const score = write(heard, take), { l, r } = await worked(id, "remix", render(score, heard, track)), file = wavOf(l, r), many = score.words.length;
+    // For each word of the track, when it is heard and where on the track it is from, as parts of the whole.
+    const words = new Float32Array(4 * many), whole = score.frames, own = heard.frames;
+    score.words.forEach((w, i) => {
+      const a = heard.at(heard.within(w.from)), long = w.kind === "flow" ? (w.n * w.pace * 60 * RATE) / heard.bpm : w.n * w.rate;
+      words.set([w.f / whole, (w.f + w.n) / whole, a / own, Math.min(1, (a + long) / own)], 4 * i);
+    });
+    const shown = { take, tempo: score.tempo, seconds: whole / RATE, outline: outline(l, r, 1600), words, scenes: score.scenes.map(({ title, heat, f, n }) => ({ title, heat, from: f / whole, to: (f + n) / whole })) };
+    postMessage({ id, remix: shown, file }, [file]);
+  },
+};
+
+onmessage = async ({ data }) => {
+  last = data.id;
+  try { await DOES[data.does]?.(data); } catch (error) {
+    if (error === GONE || data.id !== last) return;
+    if (!(error instanceof Unfit)) console.error(error);
+    postMessage({ id: data.id, wrong: error instanceof Unfit ? error.message : error instanceof RangeError ? "There is not enough memory for this track here. A shorter one may do." : "Something went wrong with this track. Drop it again, or try another." });
+  }
+};

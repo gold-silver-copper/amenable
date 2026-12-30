@@ -11,15 +11,17 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png" };
-const OPEN = /^(index\.html|bench\.html|style\.css|preview\.png|(music|players|engine|studio|songs)\/[\w./-]+)$/;
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+const OPEN = /^(index\.html|style\.css|(music|players|remix|studio)\/[\w./-]+)$/;
+/** A page that has been told this cannot send anything anywhere. */
+const SHUT = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src data:; media-src blob:; connect-src 'none'";
 
 async function answer(request, response) {
   const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname)).replace(/^\/+/, "") || "index.html";
   try {
     if (!OPEN.test(path) || path.includes("..")) throw new Error("not here");
     const body = await readFile(join(here, path));
-    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": "no-store" });
+    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": "no-store", "content-security-policy": SHUT });
     response.end(body);
   } catch { response.writeHead(404).end("not here"); }
 }
