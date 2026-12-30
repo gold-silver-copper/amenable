@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { random } from "../../music/random.js";
-import { MOUTHS, copied, hats, sentence, under808, word } from "../../remix/borrowed.js";
+import { GROWLS, copied, hats, under808 } from "../../remix/borrowed.js";
 import { breakbeat } from "../../remix/breaks.js";
 import { cleaned, listen } from "../../remix/listen.js";
 import { agreed, fit, struckIn, write } from "../../remix/write.js";
@@ -28,20 +28,24 @@ test("feet of a break go where the track has its own", () => {
 });
 test("something is borrowed from each neighbour, and none of them speaks over himself", () => each((score, _, what) => {
   assert.ok(score.scenes.some((s) => s.name === "wub"), what); assert.ok(score.scenes.some((s) => /trap|witch/.test(s.name)), what);
-  // (He asks and he tells, and is heard to.)
-  const spoke = score.growls.filter((e) => inside(e, of(score, "wub")[0])).map((e) => e.tone);
-  assert.ok(spoke.includes("rise") && spoke.includes("fall"), `${what}: ${spoke}`);
+  // (A mouth that turns more than twelve times a second is a buzz.)
+  for (const e of score.growls) if (e.n > 3 * score.step) assert.ok((e.wob * score.tempo) / 60 < 12, `${what}: ${JSON.stringify(e)}`);
   assert.ok(score.growls.length > 10 && score.lows.length > 3, `${what}: ${score.growls.length}, ${score.lows.length}`);
   for (const line of [score.growls, score.lows]) line.forEach((e, i) => {
     assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames && e.midi > 20 && e.midi < 60 && e.vel > 0 && e.vel <= 1, `${what}: ${JSON.stringify(e)}`);
     if (i) assert.ok(line[i - 1].f + line[i - 1].n <= e.f + 2, `${what} at ${e.f}`);
   });
 }));
-test("a word is two beats, a sentence four bars, and a tape gets no better by being copied", () => {
+test("every way of growling is four bars of one voice, and leaves the last beat free; a tape gets no better by being copied", () => {
   for (let i = 0; i < 200; i++) {
-    const rand = random(i), how = rand.pick(MOUTHS), one = word(rand, how), all = sentence(rand, how, [12, 7]);
-    assert.ok(one.length && one.every((e) => e.at >= 0 && e.len > 0 && e.at + e.len <= 8 + 1e-6));
-    all.forEach((e, k) => { assert.ok(e.at + e.len <= 64 + 1e-6 && (e.m === 0 || e.m === 1)); if (k) assert.ok(all[k - 1].at + all[k - 1].len <= e.at + 1e-6, JSON.stringify([all[k - 1], e])); });
+    const rand = random(i);
+    for (const [name, growl] of Object.entries(GROWLS)) {
+      const all = growl(rand, { leap: (...x) => rand.pick(x), tune: Array.from({ length: 16 }, () => rand.int(0, 11)) });
+      all.forEach((e, k) => { assert.ok(e.len > 0 && e.at + e.len <= 60 + 1e-6 && (e.m === 0 || e.m === 1), `${name}: ${JSON.stringify(e)}`); if (k) assert.ok(all[k - 1].at + all[k - 1].len <= e.at + 1e-6, `${name}: ${JSON.stringify([all[k - 1], e])}`); });
+      // (Its four bars are not one bar four times.)
+      const bars = [0, 1, 2, 3].map((b) => JSON.stringify(all.filter((e) => Math.floor(e.at / 16) === b).map((e) => [e.at % 16, e.len, e.up, e.wob, e.m])));
+      assert.ok(new Set(bars).size >= 2, name);
+    }
     const copies = copied(rand, 5), same = copies.map((x) => x.filter((e, b) => e && e.place === b && !e.rev && !e.sinks).length);
     assert.equal(same[0], 16); assert.ok(copies.every((x) => x.length === 16)); assert.ok(same[4] < 16, same.join(" "));
     assert.ok(under808(rand).every((e) => e.at !== 8 && e.at + e.len <= 16)); assert.ok(hats(rand).every((e) => e.at >= 0 && e.at < 64 && e.vel > 0 && e.vel <= 1));
@@ -89,6 +93,12 @@ test("it has a breath before the last, and is fullest at the end of it", () => e
   assert.ok(still.length, what);
   for (const s of still) assert.ok(busy(s) < 0.3 * busy(all), `${what}: ${busy(s)} and ${busy(all)}`);
   assert.ok(busy(all) > busy(of(score, "hook")[0]), what);
+}));
+test("no two drops are wound up to, or come into, alike; and no four bars are the four before", () => each((score, _, what) => {
+  const face = (from, bars, all) => JSON.stringify(all.filter((e) => e.f >= from - 2 && e.f < from + 16 * bars * score.step - 2).map((e) => [Math.round((e.f - from) / score.step * 4), e.hit ?? e.cell, e.kit ?? e.tape]));
+  const rises = of(score, "rise").map((s) => face(s.f, 4, [...score.strokes, ...score.cuts]) + face(s.f, 4, score.words.map((w) => ({ f: w.f, hit: w.kind }))));
+  assert.equal(new Set(rises).size, rises.length, what);
+  for (const s of score.scenes.filter((s) => /hook|other|all|wub/.test(s.name))) for (let b = 4; b < s.bars; b += 4) assert.notEqual(face(s.f + 16 * b * score.step, 4, [...score.strokes, ...score.cuts]), face(s.f + 16 * (b - 4) * score.step, 4, [...score.strokes, ...score.cuts]), `${what}, ${s.name}`);
 }));
 test("before a drop nothing is struck", () => each((score, _, what) => {
   for (const s of of(score, "rise")) { const end = s.f + s.n; assert.ok(![...score.cuts, ...score.strokes].some((e) => e.f < end - 2 && e.f > end - 3.9 * score.step), what); }

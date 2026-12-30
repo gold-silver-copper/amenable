@@ -14,7 +14,7 @@ function played(player, notes) {
 const rms = (x, a, b) => { let e = 0; for (let i = Math.round(a * RATE); i < Math.round(b * RATE); i++) e += x[i] ** 2; return Math.sqrt(e / Math.round((b - a) * RATE)); };
 const sound = (x) => { let top = 0; for (const y of x) { if (!Number.isFinite(y)) return NaN; top = Math.max(top, Math.abs(y)); } return top; };
 
-for (const kind of new Set(MOUTHS.flatMap((m) => m.mouths))) test(`${kind} speaks, and is silent when it has spoken`, () => {
+for (const kind of new Set(MOUTHS.flat())) test(`${kind} speaks, and is silent when it has spoken`, () => {
   const [L, R] = played(wobble(kind), [{ at: 0, long: 0.6, midi: 33, wob: 3 }, { at: 0.6, long: 0.1, midi: 45, tone: "bite" }, { at: 0.8, long: 0.5, midi: 33, tone: "rise", wob: 1, bend: 7 }]);
   for (const x of [L, R]) { assert.ok(sound(x) > 0.05 && sound(x) < 4, `${sound(x)}`); assert.ok(rms(x, 0.1, 0.5) > 0.02); assert.ok(rms(x, 2.1, 2.3) < 1e-3); }
 });
