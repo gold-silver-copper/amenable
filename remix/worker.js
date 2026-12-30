@@ -36,6 +36,7 @@ function outline(l, r, parts) {
 const NOTES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 
 const DOES = {
+  close() { track = heard = null; },
   async open({ id, file, l, r = l }) {
     track = heard = null;
     let cut = false;

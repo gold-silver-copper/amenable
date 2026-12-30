@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-state="empty">
-<input id="file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" aria-label="Choose an MP3 or a WAV">
+<input id="file" type="file" multiple accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" aria-label="Choose MP3s or WAVs">
 <main>
   <section id="empty">
     <h1>Drop a song.<br>Get it back as breakcore.</h1>
@@ -39,9 +39,10 @@
       <button id="again" type="button">Remix again</button>
       <button id="before" type="button" hidden></button>
       <a id="save" class="button">Download WAV</a>
-      <label for="file" class="button quiet">Another song</label>
+      <label for="file" class="button quiet">Add another song</label>
     </div>
   </section>
+  <ul id="songs" aria-label="Songs" hidden></ul>
   <p id="say" role="status"></p>
 </main>
 <audio id="sound" preload="auto"></audio>

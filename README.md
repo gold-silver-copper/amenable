@@ -1,7 +1,8 @@
 # lantern breakcore
 
 Drop an MP3 or a WAV and get it back as breakcore. Play it, go anywhere in it, have it
-remixed again, save it as a WAV. It does nothing else, and the file never leaves the device.
+remixed again, save it as a WAV. More songs can be dropped while one plays: they are remixed behind it, one after
+another, and the next that is ready follows. It does nothing else, and no file ever leaves the device.
 
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own

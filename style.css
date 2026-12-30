@@ -44,6 +44,16 @@ progress::-moz-progress-bar { background: var(--hot); }
 #now { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.45em; }
 .deck { display: flex; flex-wrap: wrap; gap: .6rem; }
 #play { min-width: 7rem; }
+/* The other songs. What is done of one fills its row. */
+#songs { list-style: none; margin: 0; padding: 0; display: grid; }
+#songs li { display: flex; border-top: 1px solid var(--line); background: linear-gradient(var(--raised) 0 0) 0 0 / calc(var(--done, 0) * 100%) 100% no-repeat; }
+#songs button { border: 0; border-radius: 0; }
+#songs .pick { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-inline: .6rem; text-align: left; opacity: 1; }
+#songs .pick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#songs .pick small { flex: none; color: var(--soft); font-variant-numeric: tabular-nums; }
+#songs .pick:enabled:hover { background: var(--raised); }
+#songs .pick[aria-current] { font-weight: 650; box-shadow: inset 3px 0 0 var(--hot); }
+#songs .off { min-width: 3rem; color: var(--soft); } #songs .off:hover { color: var(--ink); }
 #say:empty { display: none; }
 #say.wrong { color: var(--bad); font-weight: 600; }
 @media (max-width: 600px) { .deck > * { flex: 1 1 40%; } #play { flex-basis: 100%; } }

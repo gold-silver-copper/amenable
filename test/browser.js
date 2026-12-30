@@ -28,7 +28,7 @@ const give = (name, bytes) => b.run((name, text) => {
   all.items.add(new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], name));
   input.files = all.files; input.dispatchEvent(new Event("change"));
 }, name, Buffer.from(bytes).toString("base64"));
-const state = () => b.run(() => { const by = (id) => document.getElementById(id), s = by("sound"); return { state: document.body.dataset.state, say: by("say").textContent, facts: by("facts").textContent, take: lantern.remix?.take ?? 0, busy: !!lantern.id, long: s.duration || 0, seconds: lantern.remix?.seconds ?? 0, at: s.currentTime, paused: s.paused, stage: by("stage").textContent, again: by("again").textContent, same: s.src === by("save").href && s.src !== "" }; });
+const state = () => b.run(() => { const by = (id) => document.getElementById(id), s = by("sound"); return { state: document.body.dataset.state, say: by("say").textContent, facts: by("facts").textContent, take: lantern.shown?.remix.take ?? 0, busy: !!lantern.queue.job, name: lantern.shown?.name ?? "", ready: lantern.queue.songs.filter((x) => x.remix).length, songs: lantern.queue.songs.length, long: s.duration || 0, seconds: lantern.shown?.remix.seconds ?? 0, at: s.currentTime, paused: s.paused, stage: by("stage").textContent, again: by("again").textContent, same: s.src === by("save").href && s.src !== "" }; });
 const until = async (test, ms = 90000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(50)) { const s = await state(); if (test(s)) return s; } return null; };
 const click = (id) => b.run((id) => document.getElementById(id).click(), id);
 const wav = async ({ l, r }) => Buffer.from(await wavFile([l, r]).arrayBuffer());
@@ -76,10 +76,25 @@ try {
     const [saved] = await Promise.all([b.page.waitForEvent("download"), b.page.click("#save")]), file = readFileSync(await saved.path()), s = await state();
     check("what is saved is a WAV as long as what is heard", file.subarray(0, 4).toString() === "RIFF" && Math.abs((file.length - 44) / 4 / 48000 - s.seconds) < 0.01, `${saved.suggestedFilename()}, ${file.length} bytes`);
   }
-  const long = await wav(song());
-  await give("one.wav", long); await wait(700); await give("two.wav", round);
-  const last = await until((s) => s.state === "ready");
-  check("a new file takes the place of one that is worked on", last && await b.run(() => document.querySelector("#ready .name").textContent) === "two");
+  const long = await wav(song()), row = (i, what) => b.run((i, what) => document.querySelectorAll(`#songs li:nth-child(${i}) .${what}`)[0].click(), i, what);
+  if ((await state()).paused) await click("play");
+  await until((s) => !s.paused && s.at > 0, 4000);
+  await b.run(() => { globalThis.gap = 0; });
+  await give("one.wav", round); await give("two.wav", long);
+  const behind = await until((s) => s.busy && s.songs === 3, 3000);
+  check("the song plays on while others are worked on", behind && !behind.paused && behind.name === "round" && behind.same);
+  await b.picture(`out/${which}-queue.png`);
+  const both = await until((s) => s.ready === 3 && !s.busy);
+  check("they are done one after another, and it is still there", both && both.name === "round" && both.take === 1 && /two is ready/.test(both.say), JSON.stringify(both ?? await state()));
+  check("and the page was not held up", await b.run(() => gap) < 250, `${(await b.run(() => gap)).toFixed(0)} ms`);
+  await b.run(() => { const s = document.getElementById("sound"); s.play(); s.currentTime = s.duration - 0.3; });
+  check("when it is over the next begins", await until((s) => s.name === "one" && !s.paused && s.at > 0, 6000));
+  await row(3, "pick");
+  check("a song is heard when it is pressed", await until((s) => s.name === "two" && !s.paused && s.same, 4000));
+  await click("again");
+  check("a song that was put away is opened again for another take", (await until((s) => s.name === "two" && s.take === 2 && !s.busy))?.same);
+  for (let i = 0; i < 3; i++) await b.run(() => (document.querySelector("#songs:not([hidden]) .off") ?? { click() { lantern.queue.songs.length && document.querySelectorAll("#songs .off")[0].click(); } }).click());
+  check("songs that are taken off are gone", (await until((s) => s.state === "empty" && s.songs === 0, 2000)) !== null);
   await give("one.wav", long); await until((s) => s.state === "working", 2000); await wait(900); await click("cancel");
   await wait(1500);
   check("what is called off stays off", (await state()).state === "empty");
