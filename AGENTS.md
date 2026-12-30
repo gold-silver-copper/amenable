@@ -1,4 +1,4 @@
-# Working on lantern breakcore
+# Working on amenable
 
 One page that does one thing: an MP3 or a WAV in, a breakcore remix out. It borrows from
 dubstep, trap and witch house, but there is no genre to choose, and there are no knobs. No runtime dependency, no build step, no framework, no WASM, no server that is sent anything.

@@ -48,7 +48,7 @@ const queue = new Queue({ post: (message, hand = []) => worker.postMessage(messa
 } });
 worker.onmessage = ({ data }) => queue.hear(data);
 worker.onerror = (e) => { e.preventDefault(); dead = true; for (const song of [...queue.songs]) if (!song.remix) queue.remove(song); say(DEAD, true); view(); };
-globalThis.lantern = { queue, get shown() { return shown; } };
+globalThis.amenable = { queue, get shown() { return shown; } };
 
 /** Takes songs, as `chosen` and `dropped` find them, in the order of the record they are of. */
 async function open(finding) {
@@ -93,7 +93,7 @@ function present(song) {
   const { remix, track, name } = shown = queue.near = song;
   if (awaited === song) awaited = null;
   sound.src = remix.url;
-  Object.assign(by("save"), { href: remix.url, download: `${plain(name)} (breakcore ${remix.take}).wav` });
+  Object.assign(by("save"), { href: remix.url, download: `${plain(name)} (amenable ${remix.take}).wav` });
   by("facts").textContent = `${song.artist ? `${song.artist}. ` : ""}${Math.round(track.bpm)} to ${remix.tempo} BPM, ${track.key}, take ${remix.take}${track.cut ? ". Only the first eight minutes of it were used." : ""}`;
   view();
   picture.show(remix, track);
@@ -202,7 +202,7 @@ by("zip").addEventListener("click", () => {
   const done = queue.songs.map((song, i) => ({ song, n: i + 1 })).filter(({ song }) => song.remix), wide = Math.max(2, String(queue.songs.length).length);
   if (done.reduce((n, { song }) => n + song.remix.blob.size + 400, 0) > MOST) return say("That is more than one archive can hold. Download the songs one at a time.", true);
   const url = URL.createObjectURL(zipOf(done.map(({ song: { name, remix }, n }) => ({ name: `${String(n).padStart(wide, "0")} ${plain(name)}.wav`, blob: remix.blob, crc: remix.crc }))));
-  Object.assign(document.createElement("a"), { href: url, download: `${plain(record.title ?? "Your record")} (breakcore).zip` }).click();
+  Object.assign(document.createElement("a"), { href: url, download: `${plain(record.title ?? "Your record")} (amenable).zip` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 600000);
 });
 by("play").addEventListener("click", () => (sound.paused ? play() : sound.pause()));

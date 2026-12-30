@@ -1,6 +1,6 @@
-# lantern breakcore
+# amenable
 
-Drop an MP3 or a WAV and get it back as breakcore. Play it, go anywhere in it, have it
+Any song is. Drop an MP3 or a WAV and get it back as breakcore. Play it, go anywhere in it, have it
 remixed again, save it as a WAV. Drop several, or a folder, and they are a
 record: in its order, by the names written on them, under a sleeve that is cut once more with every song that is done. They
 are remixed one after another while you listen; press one that is not done and it is next. All of them are one archive. It does nothing else, and no file ever leaves the device.
@@ -8,7 +8,7 @@ are remixed one after another while you listen; press one that is not done and i
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
-There is nothing to install and nothing is built. It began as a copy of Lantern
+There is nothing to install and nothing is built. It began as a copy of [Lantern](https://github.com/gold-silver-copper/lantern)
 (`db3aba6`), whose drums and DSP it plays; all the other genres are gone from it.
 
 ## What becomes of a track
