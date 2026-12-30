@@ -1,0 +1,287 @@
+// The page's side of the sound: it opens versions of a song in the sandbox,
+// hands their ports to the worklet, and lets a new one take over on a bar.
+
+import { RATE, barOf } from "../engine/bars.js";
+import { MENU } from "../songs/index.js";
+
+/** What a song's thread begins with, and all there is in the menu: a song may import whatever these do. */
+const ROOTS = ["engine/worker.js", "music/index.js", "players/index.js", ...MENU.map(({ file }) => `songs/${file}.js`)];
+
+const load = async (path) => {
+  const answer = await fetch(path);
+  if (!answer.ok) throw new Error(`${path} did not load (${answer.status})`);
+  return answer.text();
+};
+/** Those files and all they need, by their paths; `read` gives a file's text. */
+export async function sources(read = load) {
+  const files = {};
+  const fetched = async (path) => {
+    if (path in files) return;
+    files[path] = "";
+    files[path] = await read(path);
+    const needs = [...files[path].matchAll(/^\s*(?:import|export)\b[^"';]*?\bfrom\s*["'](\.[^"']+)["']/gm)].map((m) => new URL(m[1], `http://x/${path}`).pathname.slice(1));
+    await Promise.all(needs.map(fetched));
+  };
+  await Promise.all(ROOTS.map(fetched));
+  return files;
+}
+/** Seconds a version may go without a word before it is ended, and those in which it has to be done, however much it says. */
+const PATIENCE = 5, AT_MOST = 30;
+/** How many ms of work a second of sound may cost before a machine is slow; and the seconds played unheard before a place that is gone to, on a quick one and on that. */
+const SLOW = 300, BEFORE = { quick: 3, slow: 1 };
+/** The most characters a song may have that is written out. */
+const LONGEST = 400000;
+/** Seconds before a bar that a version is asked to be ready for it. */
+const MARGIN = 0.6;
+
+const text = (x, most) => String(x ?? "").slice(0, most);
+const number = (x, a, b) => (typeof x === "number" && x >= a && x <= b ? x : a);
+/** Whether something may be shown as it is: a text with nothing in it that cannot be seen. */
+const readable = (x) => typeof x === "string" && x.length <= LONGEST && !/[^\n -~\u00a0-\u{10ffff}]/u.test(x);
+const list = (x, most) => (Array.isArray(x) ? x : []).slice(0, most);
+
+/** A score as it came out of the sandbox, held to what a page can bear. */
+function checked(v) {
+  const frames = number(v.frames, RATE, RATE * 3600), at = list(v.at, 514);
+  if (at.length < 2 || at.length > 513 || at[0] !== 0 || at.some((f, i) => !(typeof f === "number" && f <= frames && (!i || f > at[i - 1])))) throw new TypeError("a score without its bars");
+  return {
+    title: text(v.title, 80), kind: text(v.kind, 24), bpm: number(v.bpm, 40, 320), key: text(v.key, 24), frames, at,
+    players: list(v.players, 16).map((p) => text(p, 24)), tapes: list(v.tapes, 16).filter(Number.isInteger),
+    texts: list(v.texts, 2000).map((t) => text(t, 4000)), by: list(v.by, 2000).map((t) => text(t, 12)), lit: list(v.lit, 400000).filter((r) => Array.isArray(r) && r.length === 8),
+    sections: list(v.sections, 128).map((s) => ({ name: text(s.name, 40), bar: number(s.bar, 0, 512), bars: number(s.bars, 1, 512), heat: number(s.heat, 0, 1) })),
+  };
+}
+
+/** Waits for somebody: until he has said nothing for `PATIENCE`, or has been at it for `AT_MOST`. `times` that long, if he has more to do. */
+class Watch {
+  begin(ended, times = 1) {
+    Object.assign(this, { ended, times, last: performance.now() + 1000 * times * AT_MOST });
+    this.word();
+  }
+  /** He is alive. */
+  word() {
+    if (!this.ended) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(this.ended, Math.min(1000 * this.times * PATIENCE, Math.max(0, this.last - performance.now())));
+  }
+  /** He is done. */
+  rest() { clearTimeout(this.timer); this.ended = null; }
+}
+
+export class Host {
+  /** `told` hears `{ written }`, `{ playing }`, `{ from }` (a bar), `{ fault, line }` and `{ ended }`. */
+  constructor(told) {
+    this.told = told;
+    this.next = 1;
+    /** The version that is heard, and the one that is to follow it. */
+    this.now = this.coming = null;
+    /** What the worklet said last. */
+    this.status = { id: 0, frame: 0, have: 0, ended: false, lost: 0, gaps: 0, bad: 0, peak: 0, time: 0 };
+    this.cost = null;
+    this.volume = 0.81;
+  }
+
+  async start() {
+    const all = sources(), frame = Object.assign(document.createElement("iframe"), { hidden: true, title: "where songs run", src: "studio/sandbox.html" });
+    frame.setAttribute("sandbox", "allow-scripts");
+    const open = new Promise((done) => frame.addEventListener("load", done, { once: true }));
+    document.body.append(frame);
+    const [files] = await Promise.all([all, open]);
+    this.sandbox = frame.contentWindow;
+    this.sandbox.postMessage({ files }, "*");
+  }
+
+  /** Sound has to be asked for by a hand: called from a click. */
+  async sound() {
+    if (this.out) return;
+    if (!globalThis.AudioWorkletNode) throw new Error("this page needs https (or localhost) to make sound");
+    this.context ??= new AudioContext({ sampleRate: RATE, latencyHint: "playback" });
+    await this.context.audioWorklet.addModule("engine/worklet.js");
+    this.gain = new GainNode(this.context, { gain: this.volume });
+    this.out = new AudioWorkletNode(this.context, "lantern-out", { numberOfInputs: 0, outputChannelCount: [2] });
+    this.out.connect(this.gain).connect(this.context.destination);
+    this.out.port.onmessage = ({ data }) => this.reported(data);
+    if (this.coming?.score) this.begin(this.coming);
+  }
+
+  /** A song in a worker of its own: `on` hears what it says until it is closed. It plays, or `writes` its texts; `rules` are a text too. */
+  run(name, code, seed, on, { writes = false, rules = "" } = {}) {
+    const id = this.next++, { port1: port, port2 } = new MessageChannel();
+    port.onmessage = ({ data }) => { if (data) on(data); };
+    this.sandbox.postMessage({ id, name, code, seed, writes, rules }, "*", [port2]);
+    return {
+      id,
+      begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]),
+      close: () => { port.onmessage = null; port.close(); this.sandbox.postMessage({ close: id }, "*"); },
+    };
+  }
+
+  /**
+   * The song that a program writes for a seed, as `{ text, rules }`: the text of a file of its own, and that of
+   * the rules it was written by, or "" where its genre has none to show. Given `rules` it goes by those. The texts come
+   * out of the sandbox: they are shown, and run there like any other.
+   */
+  async write(name, code, seed, rules) {
+    let song, timer;
+    try {
+      return await new Promise((done, no) => {
+        song = this.run(name, code, seed, (m) => {
+          if (m.alive) return;
+          if (m.fault !== undefined) no(Object.assign(new Error(text(m.fault, 500)), { line: Number.isInteger(m.line) ? m.line : null }));
+          else if (![m.text, m.rules].every(readable)) no(new Error("what it wrote is no text of a song"));
+          else done({ text: m.text, rules: m.rules });
+        }, { writes: true, rules });
+        // (Nobody waits for it: the song plays meanwhile.)
+        timer = setTimeout(() => no(new Error("it never finished writing")), 4 * PATIENCE * 1000);
+      });
+    } finally { clearTimeout(timer); song?.close(); }
+  }
+
+  /** What a page is told of a song, without a sound of it. */
+  async look(name, code, seed) {
+    let song, timer;
+    try {
+      return await new Promise((done, no) => {
+        song = this.run(name, code, seed, (m) => { if (m.score) try { done(checked(m.score)); } catch (e) { no(e); } else if (m.fault !== undefined) no(new Error(text(m.fault, 500))); });
+        timer = setTimeout(() => no(new Error("it never finished writing")), 4 * PATIENCE * 1000);
+      });
+    } finally { clearTimeout(timer); song?.close(); }
+  }
+
+  /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard; `rules` are those its genre is to go by. */
+  open(name, code, seed, { keep = false, bar = 0, rules = "", patience = 1 } = {}) {
+    if (this.coming) this.close(this.coming);
+    const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, watch: new Watch() };
+    v.song = this.run(name, code, seed, (m) => this.heard(v, m), { rules });
+    this.coming = v;
+    v.watch.begin(() => this.failed(v, "it never finished writing: is there a loop without an end?"), patience);
+    return v;
+  }
+
+  /** Ends a version that is no use. If it was the one being heard, there is silence. */
+  failed(v, fault, line = null) {
+    if (v === this.now) { this.now = null; this.out.port.postMessage({ stop: true }); }
+    this.close(v);
+    this.told({ fault, line });
+  }
+
+  close(v) {
+    v.watch.rest();
+    v.song.close();
+    if (v === this.coming) { this.coming = null; this.out?.port.postMessage({ drop: true }); }
+  }
+
+  /** What a version's worker says; none of it is trusted. */
+  heard(v, m) {
+    if (m.alive) { v.watch.word(); if (v === this.now) this.spoke = this.status.time; }
+    else if (m.fault !== undefined) this.failed(v, text(m.fault, 500), Number.isInteger(m.line) ? m.line : null);
+    else if (m.score) {
+      try { v.score = checked(m.score); } catch (e) { this.failed(v, e.message); return; }
+      v.watch.rest();
+      this.told({ written: v.score });
+      this.begin(v);
+    } else if (m.trace) {
+      const { f, scope, seen } = m.trace, many = v.score?.players.length;
+      if (!(scope instanceof Int8Array && seen instanceof Float32Array && scope.length === many * 240 && seen.length === many * 2 && Number.isFinite(f))) return;
+      // (Kept while it can still be drawn: some fourteen seconds.)
+      if (v.traces.push(m.trace) > 360) v.traces.shift();
+    } else if (m.ready && v === this.coming) {
+      v.watch.rest();
+      // (Too late for its bar: a later one, and more time.)
+      if (v.at !== null && this.status.frame > v.at - 2400 && v.tries++ < 4) { this.begin(v); return; }
+      this.out.port.postMessage({ play: v.song.id, at: v.at });
+      if (v.at !== null) this.told({ from: v.bar + 1 });
+    } else if (typeof m.cost === "number") this.cost = m.cost;
+  }
+
+  /** Has it render from the bar it is to take over at. */
+  begin(v) {
+    if (!this.out) return;
+    const { at } = v.score;
+    if (v.keep && this.now && !this.status.ended) {
+      const heard = this.now.score.at;
+      const bar = Math.ceil(barOf(heard, this.status.frame + MARGIN * 2 ** v.tries * RATE));
+      [v.bar, v.at] = bar < Math.min(at.length, heard.length) - 1 ? [bar, heard[bar]] : [0, null];
+    } else v.at = null;
+    v.traces = [];
+    const start = at[Math.min(v.bar, at.length - 2)], { port1, port2 } = new MessageChannel();
+    this.out.port.postMessage({ add: v.song.id, start, port: port1 }, [port1]);
+    v.song.begin(start, port2, true, this.cost > SLOW ? BEFORE.slow : BEFORE.quick);
+    v.watch.begin(() => this.failed(v, "it writes no sound: is one of its players stuck?"));
+  }
+
+  /** What the worklet says, some fifty times a second. */
+  reported(m) {
+    const was = this.status;
+    this.status = m;
+    if (this.coming && m.id === this.coming.song.id) {
+      const before = this.now;
+      [this.now, this.coming] = [this.coming, null];
+      if (before) this.close(before);
+      this.told({ playing: this.now.score });
+    }
+    if (!this.now) return;
+    if (m.have || m.ended || m.id !== was.id) this.sounded = this.spoke = m.time;
+    if (m.ended && !was.ended) this.told({ ended: true });
+    else if (m.time - this.spoke > PATIENCE || m.time - this.sounded > AT_MOST) this.failed(this.now, "the song has stopped writing sound");
+  }
+
+  /** The frame being heard, between two reports too. */
+  get frame() {
+    if (!this.now) return 0;
+    const { frame, time, ended } = this.status, { currentTime, baseLatency = 0 } = this.context;
+    return ended ? frame : Math.max(0, frame + (Math.min(0.1, currentTime - time) - baseLatency) * RATE);
+  }
+
+  /** What the players are at, at a frame of the song: `{ scope, seen }`, or nothing. */
+  trace(frame) {
+    const all = this.now?.traces ?? [], t = all.findLast((x) => x.f <= frame) ?? all[0];
+    return t && frame - t.f < 9600 && frame >= t.f - 4800 ? t : null;
+  }
+
+  get playing() { return this.context?.state === "running" && !!this.now; }
+
+  /** Glides to a loudness within a few hundredths of a second. */
+  fade(to) { this.gain.gain.setTargetAtTime(to, this.context.currentTime, 0.006); }
+  async pause() {
+    this.fade(0);
+    await new Promise((r) => setTimeout(r, 40));
+    await this.context.suspend();
+  }
+  async resume() {
+    await this.context.resume();
+    this.fade(this.volume);
+  }
+  loud(x) {
+    this.volume = x;
+    if (this.playing) this.fade(x);
+  }
+
+  /** The whole song as fast as it can be made: `{ chunks, score }`. */
+  async whole(name, code, seed, progress) {
+    const { port1: sound, port2 } = new MessageChannel();
+    const chunks = [];
+    const watch = new Watch();
+    let got = 0, score, song;
+    try {
+      return await new Promise((done, no) => {
+        const wait = () => watch.begin(() => no(new Error("the song stopped before its end")), 2);
+        song = this.run(name, code, seed, (m) => {
+          if (m.alive) watch.word();
+          else if (m.fault !== undefined) no(new Error(text(m.fault, 500)));
+          else if (m.score) try { score = checked(m.score); song.begin(0, port2, false); } catch (e) { no(e); }
+        });
+        sound.onmessage = ({ data }) => {
+          wait();
+          if (data?.end) { done({ chunks, score }); return; }
+          if (!(data?.l instanceof Float32Array && data.r instanceof Float32Array) || data.l.length !== data.r.length || got > RATE * 3600) { no(new Error("the song writes what is no sound")); return; }
+          chunks.push([data.l, data.r]);
+          got += data.l.length;
+          sound.postMessage(data.l.length);
+          progress?.(Math.min(1, got / score.frames));
+        };
+        wait();
+      });
+    } finally { watch.rest(); sound.close(); song.close(); }
+  }
+}

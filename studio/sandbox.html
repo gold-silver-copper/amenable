@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:">
+<script>
+// Songs are programs, and somebody else may have written one. They run here: a
+// frame with no origin of its own (sandbox="allow-scripts"), which may not
+// fetch anything, and in it a worker for each version, which can be ended.
+const urls = new Map(), workers = new Map();
+let files = {};
+
+/** One of the engine's files as a module's address. */
+const module = (path) => urls.get(path) ?? urls.set(path, link(path, files[path])).get(path);
+
+/** A module as a blob, each file it imports made one first. */
+const link = (path, text) => URL.createObjectURL(new Blob([text.replace(/^(\s*(?:import|export)\b[^"';]*?\bfrom\s*|\s*import\s*)(["'])([^"']+)\2/gm, (_, say, quote, to) => {
+  const at = /^\.\.?\//.test(to) ? new URL(to, `http://x/${path}`).pathname.slice(1) : "";
+  if (!(at in files)) throw new Error(`there is no "${to}" to import (there are ../music/index.js and ../players/index.js)`);
+  return say + quote + module(at) + quote;
+})], { type: "text/javascript" }));
+
+/**
+ * What a worker begins with: in a frame without an origin Chrome starts none that is a
+ * module, so it is a plain script that fetches one, and hands on what it was told.
+ */
+const start = URL.createObjectURL(new Blob([`addEventListener("message", async ({ data, ports }) => {
+  try { await import(data.engine); } catch (e) { ports[0].postMessage({ fault: e.message }); return; }
+  dispatchEvent(new MessageEvent("message", { data, ports }));
+}, { once: true });`], { type: "text/javascript" }));
+
+/** A worker for a song; from then on it and the page speak through `port`. */
+function open({ id, name, code, seed, writes, rules }, port) {
+  try {
+    const url = link(`songs/${name}.js`, code);
+    const worker = new Worker(start);
+    workers.set(id, worker);
+    worker.postMessage({ engine: module("engine/worker.js"), url, seed, writes, rules: rules && link(`songs/${name}.rules.js`, rules) }, [port]);
+  } catch (e) { port.postMessage({ fault: e.message }); }
+}
+
+addEventListener("message", ({ data, source, ports }) => {
+  if (source !== parent) return;
+  if (data.files) files = data.files;
+  else if (data.close) { workers.get(data.close)?.terminate(); workers.delete(data.close); }
+  else open(data, ports[0]);
+});
+</script>
