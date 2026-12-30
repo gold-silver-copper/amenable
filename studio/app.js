@@ -18,7 +18,9 @@ function show(state) {
 
 const worker = new Worker(new URL("../remix/worker.js", import.meta.url), { type: "module" });
 const ask = (does, more = {}, hand = []) => worker.postMessage({ id: now.id = ++now.asked, does, ...more }, hand);
-worker.onerror = (e) => { e.preventDefault(); failed("This browser could not start the remixer. It needs a newer one."); };
+const DEAD = "This browser could not start the remixer. It takes a newer one.";
+let dead = false;
+worker.onerror = (e) => { e.preventDefault(); dead = true; failed(DEAD); };
 worker.onmessage = ({ data }) => {
   if (data.id !== now.id) return;
   if (data.stage) return progress(data.stage, data.part);
@@ -42,6 +44,7 @@ function failed(why) {
 /** Takes a file. Whatever was there before is let go, and whatever is under way ends. */
 async function open(file) {
   if (!file) return;
+  if (dead) return failed(DEAD);
   forget();
   say(); show("working");
   now.name = file.name.replace(/\.(mp3|wav|wave)$/i, "");

@@ -175,7 +175,8 @@ function noteIn(heard, { hook, other, tour }, per) {
     const c = heard.cell(heard.within(place)), next = Math.min(c + 1, heard.loud.length - 1), chroma = heard.of("chroma", heard.within(place)), all = chroma.reduce((a, b) => a + b, 0);
     return (all ? Math.max(...chroma) / all : 0) + 0.8 * heard.of("pure", heard.within(place)) + 0.3 * Math.min(1, heard.loud[next] / (heard.loud[c] || 1)) + 0.3 * Math.min(1, heard.loud[c] / LEVEL) + 0.1 * Math.min(1, heard.struck[c]);
   };
-  const place = places.reduce((a, b) => (worth(b) > worth(a) ? b : a)), chroma = [...heard.of("chroma", heard.within(place))];
+  // (Played high it takes up track fast: there has to be half a second of it.)
+  const long = places.filter((p) => heard.frames - heard.at(heard.within(p)) > RATE / 2), place = (long.length ? long : places).reduce((a, b) => (worth(b) > worth(a) ? b : a)), chroma = [...heard.of("chroma", heard.within(place))];
   return { place, note: chroma.indexOf(Math.max(...chroma)) };
 }
 /** Four bars of a tune in the track's key, played on one slice of it: a motif, said, said again, answered and ended. */
@@ -310,7 +311,7 @@ const SCENES = {
   rise(d, s) {
     const { rand, casts: { hook }, twice, heard } = d, from = heard.within(hook.beat), per = 1 / twice, words = [];
     // (Beats that each turn of it lasts, bar by bar.)
-    [[4], [2, 2], [1, 1, 1, 1], [0.5, 0.5, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25]].forEach((turns, b) => { let t = 16 * b; for (const long of turns) { words.push({ at: t, len: 4 * long, kind: long >= 1 ? "flow" : "chop", from, semis: long < 0.5 ? 5 : 0, gain: long < 1 ? 0.85 : 1 }); t += 4 * long; } });
+    [[4], [2, 2], [1, 1, 1, 1], [0.5, 0.5, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25]].forEach((turns, b) => { let t = 16 * b; for (const long of turns) { for (let k = 0; k < long; k++) words.push({ at: t + 4 * k, len: 4 * Math.min(1, long), kind: long >= 1 ? "flow" : "chop", from: from + k * per, semis: long < 0.5 ? 5 : 0, gain: long < 1 ? 0.85 : 1 }); t += 4 * long; } });
     const bar = s.bar + s.bars - 4;
     d.say(bar, words, { gain: even(hook), room: 0.14, tone: 0.4 });
     d.sweeps.push({ bus: "source", bar, bars: 4, high: [60, 900] }, { bus: "drums", bar, bars: 4, high: [30, 420] });
@@ -405,7 +406,7 @@ export function write(heard, take = 1) {
     bar += bars;
   }
   const frame = (x) => Math.round(x * step), timed = ({ at, len, ...e }) => ({ ...e, f: frame(at), n: frame(at + len) - frame(at) });
-  const words = merged(d.words, twice).map(({ semis: own = 0, pace = 1, from, ...w }) => {
+  const words = merged(d.words, twice, heard).map(({ semis: own = 0, pace = 1, from, ...w }) => {
     const e = timed(w), rate = up(semis + own);
     if (w.kind === "flow") return { ...e, from, pace: pace / (4 * step * twice), rate };
     // (A piece turned round is the same piece: it ends where it would have begun.)
@@ -423,12 +424,12 @@ export function write(heard, take = 1) {
   };
 }
 
-/** Words that go on where the last one stopped are one word: nothing is cut there. */
-function merged(words, twice) {
+/** Words that go on where the last one stopped are one word: nothing is cut there. But where the track begins again it is cut, on the beat. */
+export function merged(words, twice, heard) {
   const out = [], same = (a, b) => ["gain", "tone", "room", "echo", "semis", "pace", "pan"].every((k) => a[k] === b[k]);
   for (const w of [...words].sort((a, b) => a.at - b.at)) {
     const goes = (o) => o.kind === "flow" && Math.abs(o.at + o.len - w.at) < 1e-6 && same(o, w) && Math.abs(o.from + (o.len * (o.pace ?? 1)) / (4 * twice) - w.from) < 1e-6;
-    const o = w.kind === "flow" ? out.findLast(goes) : null;
+    const o = w.kind === "flow" && heard.within(w.from + 1e-7) > 1e-6 ? out.findLast(goes) : null;
     if (o) o.len += w.len; else out.push({ ...w });
   }
   return out;

@@ -24,6 +24,10 @@ test("every event has a time, a length and a place", () => each((score, heard, w
   for (const e of score.notes) assert.ok(e.hz > 40 && e.hz < 170);
   assert.ok(score.words.length < 6000 && score.frames < 48000 * 240);
 }));
+test("where the track begins again it is cut, on the beat, and no word runs over it", () => each((score, heard, what) => {
+  const n = heard.count < 4 ? heard.count : 4 * heard.bars;
+  for (const w of score.words) if (w.kind === "flow") assert.ok(heard.within(w.from + 1e-7) + w.n * w.pace <= n + 1e-3, `${what}: ${JSON.stringify(w)}`);
+}));
 test("the knife holds one piece of tape at a time", () => each((score, _, what) => { score.cuts.forEach((e, i, all) => { if (i) assert.ok(all[i - 1].f + all[i - 1].n <= e.f + 2, `${what} at ${e.f}`); }); }));
 test("the hook is said plainly before it is torn, and in every drop it can be known again", () => each((score, _, what) => {
   const [drop] = of(score, "hook"), said = score.words.filter((w) => inside(w, drop) && w.kind === "flow").reduce((n, w) => n + w.n, 0) / drop.n;

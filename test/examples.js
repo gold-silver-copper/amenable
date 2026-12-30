@@ -7,17 +7,17 @@ import { basename } from "node:path";
 import { readWav } from "../remix/file.js";
 import { cleaned, listen } from "../remix/listen.js";
 import { render, wavOf } from "../remix/render.js";
-import { struckIn, write } from "../remix/write.js";
+import { merged, struckIn, write } from "../remix/write.js";
 import { head, measure } from "./measure.js";
 import { alone, loop, song, weather, whole } from "./tracks.js";
 
 /** The track from its hook on and a break, and nobody listens to the other. */
-function overlaid(score) {
+function overlaid(score, heard) {
   const { step, casts, loops: [loop], scenes, twice } = score, scene = { ...scenes.find((s) => s.name === "hook"), f: 0, n: Math.round(32 * 16 * step) }, frame = (x) => Math.round(x * step);
   const cuts = Array.from({ length: 16 }, (_, k) => ({ at: 32 * k, len: 32, cell: 0 }));
   return {
     ...score, frames: scene.n, scenes: [scene], sweeps: [], notes: [],
-    words: [{ kind: "flow", f: 0, n: scene.n, from: casts.hook.beat, pace: 1 / (4 * step * twice), rate: 2 ** (score.semis / 12), gain: 1, tone: 0 }],
+    words: merged(Array.from({ length: 128 }, (_, b) => ({ at: 4 * b, len: 4, kind: "flow", from: casts.hook.beat + b / twice, gain: 1, tone: 0 })), twice, heard).map(({ at, len, ...w }) => ({ ...w, f: frame(at), n: frame(at + len) - frame(at), pace: 1 / (4 * step * twice), rate: 2 ** (score.semis / 12) })),
     cuts: cuts.map(({ at, len }) => ({ f: frame(at), n: frame(at + len) - frame(at), cell: 0, rate: 1, gain: 1, tape: 0 })),
     strokes: struckIn(loop, cuts).map((e) => ({ ...e, kit: "near", f: frame(e.at), n: Math.round(step) })).sort((a, b) => a.f - b.f),
   };
@@ -32,7 +32,7 @@ for (const [name, track] of tracks) {
   const keep = (what, l, r) => { writeFileSync(`${at}/${what}.wav`, new Uint8Array(wavOf(l, r))); const m = measure(l, r); rows.push(`${`${name}/${what}`.padEnd(26)} ${m.bands.map((x) => x.toFixed(0).padStart(4)).join("")} | ${m.wide.map((x) => x.toFixed(0).padStart(4)).join("")} | ${[m.level, m.punch, m.moved, m.range].map((x) => x.toFixed(1).padStart(6)).join("")}`); };
   console.log(`\n${name}: ${heard.bpm.toFixed(2)} BPM (${heard.sure.toFixed(2)}), key ${heard.key.tonic} ${heard.key.mode}, ${heard.bars} bars, heard in ${((performance.now() - t) / 1000).toFixed(1)} s`);
   keep("0 the track", clean.l, clean.r);
-  const plain = overlaid(write(heard, 1)), laid = whole(render(plain, heard, clean));
+  const plain = overlaid(write(heard, 1), heard), laid = whole(render(plain, heard, clean));
   keep("1 only laid over", laid.l, laid.r);
   for (const take of [1, 2, 3]) {
     const t = performance.now(), score = write(heard, take), { l, r, meters } = whole(render(score, heard, clean));

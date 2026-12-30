@@ -48,7 +48,7 @@ function made({ make, d, gain, down = 72 }, vel, take, rate, midi) {
 }
 
 /** Takes kept for the next song, the longest unheard first; and how many samples of them, past which those are let go. */
-const kept = new Map(), MOST = 6e7;
+const kept = new Map(), MOST = 1.5e7;
 function sound(kit, hit, vel, take, rate, midi) {
   const key = [kit, hit, vel, take, rate, midi].join("/"), s = kept.get(key) ?? made(drumOf(kit, hit), vel, take, rate, midi);
   if (!kept.delete(key)) {

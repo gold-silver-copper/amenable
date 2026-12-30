@@ -199,7 +199,11 @@ function attackNear(x, at, reach) {
     const now = Math.max(e[k], e[k + 1], e[k + 2], e[k + 3]), was = (e[k - 1] + e[k - 2] + e[k - 3] + e[k - 4]) / 4, rise = Math.log((now + least) / (was + least)) * now;
     if (rise > top) { top = rise; who = k; }
   }
-  return who < 0 ? null : { at: from + who * step, rise: top };
+  if (who < 0) return null;
+  // (It was looked for a little ahead: on to where it is.)
+  const loud = Math.max(e[who], e[who + 1], e[who + 2], e[who + 3]);
+  while (e[who] < 0.3 * loud) who++;
+  return { at: from + who * step, rise: top };
 }
 
 /** Beats as samples: put where things are struck, drawn straight if whoever played it was a machine, and gone on with to both ends. */
@@ -223,12 +227,12 @@ function gridOf(x, looks, period) {
 }
 
 /** A loop is so many beats and no more: which, if it is one. */
-function loopOf(frames, bpm) {
-  const beats = (frames / RATE / 60) * bpm, seconds = frames / RATE, near = Math.round(beats);
+function loopOf(frames, grid) {
+  const beats = (frames * (grid.length - 1)) / (grid.at(-1) - grid[0]), seconds = frames / RATE, near = Math.round(beats);
   if (seconds > 34) return 0;
   if (seconds < 2.5) return seconds < 1.6 ? 2 : 4;
-  // (A bar or several, to a fiftieth: nobody cuts a song like that by chance.)
-  return near >= 4 && near % 4 === 0 && Math.abs(beats / near - 1) < 0.02 ? near : 0;
+  // (Whole bars, to a twelfth of a beat: hardly anybody cuts a song like that by chance.)
+  return near >= 4 && near % 4 === 0 && Math.abs(beats - near) < 0.08 ? near : 0;
 }
 
 // ---- Its notes ----
@@ -299,13 +303,12 @@ function keyOf(chroma) {
 // ---- All of it ----
 
 /** Which of four beats is the first: something low falls on it, and the notes change. */
-function firstOf(seen, chroma, beats, loop) {
+function firstOf(seen, chroma, beats) {
   const said = [0, 0, 0, 0];
   for (let b = 0; b < beats.length - 1; b++) {
     const t = Math.round(beats[b] / HOP), low = Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.low[t + d] ?? 0));
     said[b % 4] += (Math.min(3, low) + (b ? 3 * (1 - like(chroma[b], chroma[b - 1])) : 0)) / Math.ceil((beats.length - 1) / 4);
   }
-  if (loop) said[0] += 0.8;
   return said.indexOf(Math.max(...said));
 }
 
@@ -336,10 +339,9 @@ export class Heard {
 export function* listen({ l, r }) {
   const x = yield* single({ l, r }), seen = yield* looked(x, 0, 0.35);
   const period = yield* paced(seen.struck, 0.35, 0.55), found = yield* beaten(seen.struck, period, 0.55, 0.65);
-  const loop = loopOf(x.length, (60 * LOOKS) / middle(period));
-  const beats = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : gridOf(x, found, period);
+  const grid = gridOf(x, found, period), loop = loopOf(x.length, grid), beats = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
   const { chroma, bass, pure, tuning } = yield* sung(x, beats, 0.65, 0.95);
-  const first = beats.length > 8 ? firstOf(seen, chroma, beats, loop) : 0, cells = (beats.length - 1) * CELLS;
+  const first = !loop && beats.length > 8 ? firstOf(seen, chroma, beats) : 0, cells = (beats.length - 1) * CELLS;
   const [attacks, struck, loud, bright] = [new Float64Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells)];
   for (let c = 0; c < cells; c++) {
     const b = Math.floor(c / CELLS), long = (beats[b + 1] - beats[b]) / CELLS, at = beats[b] + (c % CELLS) * long, t = Math.round(at / HOP);

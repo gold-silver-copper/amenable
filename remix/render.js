@@ -91,10 +91,11 @@ class Flow extends Piece {
       return x / Math.sqrt(y);
     };
     const middle = Math.round(want);
-    let [best, top] = [middle, -Infinity];
+    // (Where nothing is more like it than its own place, as in silence, it is that place.)
+    let [best, top] = [middle, like(middle, 5)];
     for (let d = -REACH; d <= REACH; d += 6) { const x = like(middle + d, 5); if (x > top) { top = x; best = middle + d; } }
     const about = best;
-    top = -Infinity;
+    top = like(about, 2);
     for (let d = -6; d <= 6; d++) { const x = like(about + d, 2); if (x > top) { top = x; best = about + d; } }
     this.q = this.p; this.p = best; this.mix = 0;
   }

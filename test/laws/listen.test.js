@@ -9,11 +9,11 @@ import { alone, loop, only, song, tone, weather, whole } from "../tracks.js";
 const hear = (track) => whole(listen(whole(cleaned({ l: track.l.slice(), r: track.r.slice() }))));
 /** Twice and half as fast are the same beat to a remix. */
 const octave = (bpm, to) => Math.min(...[0.5, 1, 2].map((k) => Math.abs((bpm * k) / to - 1)));
-/** Seconds each true beat, or half of one, lies from the nearest of a grid. */
-const off = (heard, beats, late) => beats.slice(8, -8).map((b) => { let least = 9; for (let k = 0; k < heard.beats.length - 1; k++) for (const x of [heard.beats[k], (heard.beats[k] + heard.beats[k + 1]) / 2]) least = Math.min(least, Math.abs(x / RATE + late - b)); return least; }).sort((a, b) => a - b);
+/** Seconds each true beat lies from the nearest of a grid; or from half a beat of it, if it was heard half as fast. */
+const off = (heard, beats, late) => beats.slice(8, -8).map((b) => { let least = 9; for (let k = 0; k < heard.beats.length - 1; k++) for (const x of heard.bpm > (45 * (beats.length - 1)) / (beats.at(-1) - beats[0]) ? [heard.beats[k]] : [heard.beats[k], (heard.beats[k] + heard.beats[k + 1]) / 2]) least = Math.min(least, Math.abs(x / RATE + late - b)); return least; }).sort((a, b) => a - b);
 
-for (const bpm of [84, 100, 124, 139, 172]) test(`the beat of a song at ${bpm}`, () => {
-  const track = song({ bpm, bars: 24 }), heard = hear(track);
+for (const [bpm, bars] of [[84, 24], [100, 24], [124, 24], [139, 24], [172, 24], [124, 16], [124, 13], [90, 11]]) test(`the beat of ${bars} bars at ${bpm}, to their end`, () => {
+  const track = song({ bpm, bars }), heard = hear(track);
   assert.ok(octave(heard.bpm, bpm) < 0.01, `${heard.bpm}`);
   // (It is cut to where it begins to sound.)
   const late = track.l.findIndex((x) => Math.abs(x) > 1e-3) / RATE - 0.005, far = off(heard, track.beats, late);
@@ -34,7 +34,7 @@ test("what keeps no time has a grid all the same, and every place on it is on th
     const heard = hear(track);
     assert.ok(heard.bpm > 60 && heard.bpm < 180);
     for (let k = 1; k < heard.beats.length; k++) assert.ok(heard.beats[k] > heard.beats[k - 1]);
-    for (let b = -20; b < 900; b += 0.37) { const at = heard.at(heard.within(b)); assert.ok(at > -RATE / 2 && at < heard.frames + RATE / 2, `${b} is at ${at}`); assert.ok(Number.isFinite(heard.attack(heard.within(b)))); }
+    for (let b = -20; b < 900; b += 0.37) { const at = heard.at(heard.within(b)), one = (60 * RATE) / heard.bpm; assert.ok(at > -one && at < heard.frames + one, `${b} is at ${at}`); assert.ok(Number.isFinite(heard.attack(heard.within(b)))); }
   }
 });
 test("soft, loud, crooked and broken tracks all come out as loud, and whole", () => {
