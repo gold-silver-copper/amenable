@@ -51,7 +51,8 @@ export class Breeder {
   *next({ kept = [], thrown = [], locked = [], many = 4, tell } = {}) {
     const { rand, taste, bench } = this, before = [...this.known.values()].slice(-24), weigh = taste.weigh;
     if (!this.archive) yield* this.begin();
-    if (kept.length) this.pace = kept[0].tree[1];
+    // (Whoever kept nothing is given another pace.)
+    if (kept.length) this.pace = kept[0].tree[1]; else if (this.known.size) this.pace = { near: "over", over: "far", far: "near" }[this.pace];
     let line;
     if (!kept.length) line = chosen(this.archive.all, many * 3, weigh, before).map((x) => this.stranger(x));
     else {

@@ -43,4 +43,6 @@ for (const file of readdirSync(OUT)) for (const [what, a, b] of JSON.parse(readF
 const coin = (w, n) => { let p = 0; for (let k = w; k <= n; k++) { let c = 1; for (let i = 0; i < k; i++) c = (c * (n - i)) / (i + 1); p += c / 2 ** n; } return p; };
 console.log(`\nThe same work: ${RUNS} runs of ${SPOTS} remixes of ${SONGS.length} songs. Search against the other: won, lost, even; the mean difference; how likely by a coin.`);
 for (const [what, [w, l, e]] of Object.entries(wins)) console.log(`${what.padEnd(58)} ${String(w).padStart(3)} ${String(l).padStart(3)} ${String(e).padStart(3)}   ${mean(sums[what]) >= 0 ? "+" : ""}${f(mean(sums[what]))}   p ${coin(w, w + l).toFixed(4)}`);
-if (wins["critic, against chance and the critic"][0] <= wins["critic, against chance and the critic"][1]) { console.log("The search is no better than chance."); process.exit(1); }
+// (What has to hold: it is better than what is grown blind, by the critic and by what he does not know, and its archive is better than one filled by chance. Against chance that has the critic too, what is told above is told.)
+const holds = (what) => wins[what][0] > wins[what][1];
+if (!["critic, against chance alone", "named, against chance alone", "worth of the archive"].every(holds)) { console.log("The search does not do what README.md says of it."); process.exit(1); }

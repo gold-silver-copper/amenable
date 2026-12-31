@@ -135,14 +135,14 @@ export function* contest(bench, archive, corner, others, { budget = 6, seed = 1,
   return { best, heard: heardOf };
 }
 
-/** Three that may be taken for a whole track, by its first drop; and at most so many of the others that are listened to in each. */
-const LAST = 3, DROPS = 4;
+/** Four that may be taken for a whole track, by its first drop; and at most so many of the others that are listened to in each. */
+const LAST = 4, DROPS = 4;
 /**
  * Whoever is best from end to end: a first drop says nothing of the third. Those that did best by it are heard in their other drops too, and the worst of these counts as much as all of them. `heard` are those of a contest; the one it gives
  * has `drops`, what was said of each.
  */
 export function* through(bench, best, heard) {
-  const line = [best, ...heard.filter((x) => x !== best && verdict(x) > 0.85 * verdict(best)).sort((a, b) => verdict(b) - verdict(a))].slice(0, LAST);
+  const line = [best, ...heard.filter((x) => x !== best && verdict(x) > 0.8 * verdict(best)).sort((a, b) => verdict(b) - verdict(a))].slice(0, LAST);
   let top = null;
   for (const [i, x] of line.entries()) {
     const { drops } = express(x.tree, bench.heard), all = [x.judged];
