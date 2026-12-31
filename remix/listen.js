@@ -384,9 +384,11 @@ export function* listen({ l, r }) {
   };
   // A break that is cut up strikes hardest where no beat is. So each quarter is asked whether it would make the better beat: by what stands under the bars it would give.
   let best = null;
+  const tried = [];
   for (const from of loop || there.length < 26 ? [0] : [0, 1, 2, 3]) {
     const it = laid(from, 4), bars = loop || it.beats.length <= 8 ? { meter: 4, first: 0, much: 0 } : barsOf(seen, it.chroma, it.beats), hit = mean(Array.from(it.beats, (b) => Math.min(3, Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)))));
     const much = bars.much + 0.4 * hit + (from ? 0 : 0.25);
+    tried.push({ from, hit, ...bars });
     if (!best || much > best.much) best = { ...bars, from, much };
   }
   // (A bar of three is laid over four beats: so every bar of it is one of ours, and it goes three against four.)
@@ -406,5 +408,5 @@ export function* listen({ l, r }) {
   const on = Array.from(beats, (b) => Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)));
   const bpm = (60 * RATE * (beats.length - 1)) / (beats.at(-1) - beats[0]);
   // How much the beat can be heard: with none this is about what any other look has.
-  return new Heard({ frames: x.length, beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
+  return new Heard({ frames: x.length, beats, first, meter, tried, from: best.from, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
 }

@@ -18,7 +18,7 @@ const PIECE = 48000 * 4, OVER = 4;
  * How a singer is told from his band: between which two values of being in the middle, and of not being there in the bars most like
  * this one, he comes in; how much is let in of what the band does have; and between which pitches he is.
  */
-export const TOLD = { middle: [0.6, 0.95], alone: [0.1, 0.5], shared: 0, range: [150, 230, 9000, 12000] };
+export const TOLD = { middle: [0, 0.6], alone: [0.1, 0.5], shared: 0.3, range: [150, 230, 9000, 12000] };
 /** The middle one of each and its `HALF` neighbours either way: `n` numbers from `at`, `by` apart. */
 export function medians(x, at, by, n, half, out, to, step) {
   const size = 2 * half + 1, s = new Float32Array(size), value = (i) => x[at + clamp(i, 0, n - 1) * by];
