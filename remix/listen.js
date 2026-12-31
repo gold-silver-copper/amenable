@@ -358,7 +358,8 @@ function barsOf(seen, chroma, beats) {
     return on / all;
   };
   const about = (all, meter, first) => { let [on, n, off, m] = [0, 0, 0, 0]; all.forEach((x, b) => { if ((b - first + meter) % meter === 0) { on += x; n++; } else { off += x; m++; } }); return on / Math.max(1, n) - off / Math.max(1, m); };
-  const best = (meter) => { const all = Array.from({ length: meter }, (_, first) => about(low, meter, first) + 5 * about(turns, meter, first) + (meter === 4 ? 0.4 * (about(crack, 4, (first + 1) % 4) + about(crack, 4, (first + 3) % 4)) : 0) + PARTS * parts(meter, first)), first = all.indexOf(Math.max(...all)); return { meter, first, much: all[first] }; };
+  // (Its parts say which beat is the first, but not how many there are: of three beats each has more of them by chance than of four.)
+  const best = (meter) => { const all = Array.from({ length: meter }, (_, first) => about(low, meter, first) + 5 * about(turns, meter, first) + (meter === 4 ? 0.4 * (about(crack, 4, (first + 1) % 4) + about(crack, 4, (first + 3) % 4)) : 0)), whole = all.map((x, i) => x + PARTS * parts(meter, i)), first = whole.indexOf(Math.max(...whole)); return { meter, first, much: Math.max(...all) }; };
   const four = best(4), three = best(3);
   return many > 24 && three.much > 0.35 && three.much > 1.5 * four.much ? three : four;
 }
