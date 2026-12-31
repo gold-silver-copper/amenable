@@ -300,7 +300,7 @@ class Desk {
       if (x.how === "plain") whole = false; else if (x.words.length || x.how !== last) whole = b >= 14 || (b === 13 && !beats[14].words.length && beats[14].how === x.how) || rand.chance(grabs);
       last = x.how;
       this.say(bar, x.words.map((w) => ({ ...w, at: 4 * b + w.at, ...(!whole && { voice: "bed", ...(w.kind === "flow" && { sinks: more.sinks }) }) })), { ...more, sinks: undefined });
-      if (!whole && !alone) this.say(bar, [{ at: 4 * b, len: 4, kind: "flow", from: phrase.beat + b / twice, voice: "lead", gain: 1.2 }], { ...more, sinks: undefined, room: (more.room ?? 0) + 0.06 });
+      if (!whole && !alone) this.say(bar, [{ at: 4 * b, len: 4, kind: "flow", from: phrase.beat + b / twice, voice: "lead", gain: 1.45 }], { ...more, sinks: undefined, room: (more.room ?? 0) + 0.06 });
     });
   }
   block(bar, beats, more) { beats.forEach(({ words }, b) => this.say(bar, words.map((w) => ({ ...w, at: 4 * b + w.at })), more)); }
@@ -361,8 +361,13 @@ Object.assign(Desk.prototype, {
   chant(bar, phrase, may = (at, len) => len) {
     const words = this.wordsOf(phrase), { rand } = this;
     if (words.length < 2) return false;
-    const [a, b, c = a] = rand.shuffle(words), beat = this.deal("chants", CHANTS), said = [[a, a, b], [a, a, c], [a, a, b], [b, c, b]];
-    said.forEach((who, k) => beat.forEach((at, i) => { const len = may(16 * k + at, Math.min(3.5, (beat[i + 1] ?? 16) - at)), w = who[i % 3]; if (len >= 0.5) this.say(bar + k, [{ at, len, kind: "chop", from: w.place, voice: "lead", semis: k === 3 && i === beat.length - 1 ? 12 : 0, pan: i % 2 ? 0.3 : -0.3 }], { gain: 1.2 * even({ loud: w.sung }), room: 0.1, echo: 0.18 }); }));
+    const [a, b, c = a] = rand.shuffle(words), beat = this.deal("chants", CHANTS), said = [[a, a, b], [a, c, a], [a, a, b], [b, c, b]], { tonic, mode } = this.heard.key;
+    // (It is a tune and not a bell: from bar to bar a word goes elsewhere, as far as the key has its note there.)
+    const steps = (w) => { const chroma = this.heard.of("chroma", this.heard.within(w.place)), note = chroma.indexOf(Math.max(...chroma)); return [-5, -4, -3, -2, 2, 3, 4, 5, 7].filter((s) => SCALES[mode].includes(mod(note + s - tonic, 12))); };
+    said.forEach((who, k) => {
+      const goes = [0, 0, rand.pick([0, ...steps(a)])], last = rand.pick([0, ...steps(b)]);
+      beat.forEach((at, i) => { const len = may(16 * k + at, Math.min(3.5, (beat[i + 1] ?? 16) - at)), w = who[i % 3], ends = i === beat.length - 1; if (len >= 0.5) this.say(bar + k, [{ at, len, kind: "chop", from: w.place, voice: "lead", semis: ends ? (k === 3 ? 12 : last) : k % 2 ? goes[i % 3] : 0, gain: i % 2 ? 0.8 : 1, pan: i % 2 ? 0.3 : -0.3 }], { gain: 0.9 * even({ loud: w.sung }), room: 0.1, echo: 0.18 }); });
+    });
     return true;
   },
   /** How loud each beat of a bar of a phrase is against its loudest, 0 to 1. */

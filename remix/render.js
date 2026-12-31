@@ -30,7 +30,7 @@ export const FEEL = { falls: 0.9, within: 0.07, beats: 0.9, ring: 1.6 };
 /** How many dB a scene without any heat stands under the hottest. (With all of them alike a drop is no drop; records swing 7 to 14 dB, and this by itself brought 4 to 7.) */
 const ARC = 6.5;
 /** What is wanted there: the track against the drums as an ear has them (over 200 Hz), and the bass against all of the drums. */
-export const WANTED = { source: db(-1), bass: db(-4), low: db(-1) };
+export const WANTED = { source: db(0.5), bass: db(-4), low: db(-1) };
 
 // ---- Pieces of sound ----
 

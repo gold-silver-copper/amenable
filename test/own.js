@@ -13,8 +13,8 @@ import { write } from "../remix/write.js";
 import { measure } from "./measure.js";
 import { whole } from "./tracks.js";
 
-// (With "hear" as the first word they are only listened to.)
-const only = process.argv[2] === "hear", [out, ...files] = process.argv.slice(only ? 3 : 2), NOTES = "C C# D Eb E F F# G Ab A Bb B".split(" "), mean = (all) => all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
+// (With "hear" as the first word they are only listened to; with "check" they are remixed and nothing is kept but what is said of them.)
+const only = process.argv[2] === "hear", check = process.argv[2] === "check", [out, ...files] = process.argv.slice(only || check ? 3 : 2), NOTES = "C C# D Eb E F F# G Ab A Bb B".split(" "), mean = (all) => all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
 const rms = (x, a, b) => { let e = 0; for (let i = Math.max(0, Math.floor(a)); i < Math.min(x.length, b); i++) e += x[i] * x[i]; return Math.sqrt(e / Math.max(1, b - a)); }, db = (x) => 20 * Math.log10(Math.max(x, 1e-6));
 for (const file of files) {
   const name = basename(file).replace(/\.\w+$/, "").replace(/[^\p{L}\p{N} -]+/gu, "_").slice(0, 60), at = join(out, name), t0 = performance.now();
@@ -40,7 +40,7 @@ for (const file of files) {
     if (only) { const s = write(heard, 1); console.log(`  way ${s.tempo} sped ${s.speed.toFixed(2)}: ${s.scenes.map((x) => `${x.name}${x.bars}@${x.from}`).join(" ")}`); rmSync(at, { recursive: true, force: true }); }
     for (const take of only ? [] : [1]) {
       const t2 = performance.now(), s = write(heard, take), { l, r, meters, lift } = whole(render(s, heard, clean, { kept })), m = measure(l, r);
-      writeFileSync(join(at, `take ${take}.wav`), new Uint8Array(wavOf(l, r)));
+      if (!check) writeFileSync(join(at, `take ${take}.wav`), new Uint8Array(wavOf(l, r)));
       const holes = []; for (let k = 0; k + RATE < l.length - 3 * RATE; k += RATE / 2) if (rms(l, k, k + RATE) < 0.01) holes.push((k / RATE).toFixed(0));
       const parts = s.scenes.map((x) => ({ ...x, was: db(rms(clean.l, heard.at(4 * x.from), heard.at(4 * x.from + 16))) })), top = Math.max(...parts.map((p) => p.was));
       console.log(`  take ${take}: ${s.tempo} BPM, sped ${s.speed.toFixed(2)}, up ${s.semis.toFixed(1)}, ${(l.length / RATE).toFixed(0)} s in ${((performance.now() - t2) / 1000).toFixed(0)} s; bands ${m.bands.map((x) => x.toFixed(0)).join(" ")} | punch ${m.punch.toFixed(1)} moved ${m.moved.toFixed(1)} range ${m.range.toFixed(1)}; lifted ${lift.toFixed(1)}; holes ${holes.join(" ") || "none"}`);
@@ -48,4 +48,5 @@ for (const file of files) {
     }
   } catch (error) { console.log(`SONG ${name}: FAILS ${error.stack}`); }
   rmSync(wav, { force: true });
+  if (check) rmSync(at, { recursive: true, force: true });
 }
