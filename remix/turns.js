@@ -101,8 +101,6 @@ export const MOODS = {
   machine: { tape: 3, near: 0.6, low: "808", hats: true, hands: true },
   // Torn as far as it goes; the bass keeps out of it.
   torn: { tape: 2, near: 1, low: null, eases: -0.35, plate: true },
-  // Half as fast all of a sudden.
-  halved: { tape: 1, near: 0, soft: 0.45, low: "reese", feet: [0, 6], wall: true },
-  // Somebody growls into every hole.
-  growls: { tape: 3, near: 0.9, low: "reese", growl: true, hands: true },
+  // As many feet as a machine gun has.
+  blasts: { tape: 3, near: 1, low: "reese", feet: [0, 2, 4, 6, 8, 10, 12, 14], eases: -0.2 },
 };

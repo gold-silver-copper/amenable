@@ -15,6 +15,6 @@ for (const track of [song(), song({ bpm: 98, to: 112 }), alone()]) {
     for (const s of [{ name: "whole", f: 0, n: l.length }, ...score.scenes]) { const m = measure(l.subarray(s.f, s.f + s.n), r.subarray(s.f, s.f + s.n)); ((sums[name] ??= {})[s.name] ??= []).push([m.moved, m.punch]); }
   }
 }
-const scenes = ["whole", "hook", "other", "all", "cut", "wub", "trap", "witch"], mean = (all, k) => all.reduce((s, x) => s + x[k], 0) / all.length;
+const scenes = ["whole", "hook", "other", "all", "cut", "knife", "trap", "witch"], mean = (all, k) => all.reduce((s, x) => s + x[k], 0) / all.length;
 console.log("moved / punch".padEnd(36), scenes.map((s) => s.padStart(11)).join(""));
 for (const [name, by] of Object.entries(sums)) console.log(name.padEnd(36), scenes.map((s) => (by[s] ? `${mean(by[s], 0).toFixed(2)}/${mean(by[s], 1).toFixed(1)}` : "-").padStart(11)).join(""));

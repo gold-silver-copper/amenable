@@ -1,7 +1,7 @@
 # Working on amenable
 
-One page that does one thing: an MP3 or a WAV in, a breakcore remix out. It borrows from
-dubstep, trap and witch house, but there is no genre to choose, and there are no knobs. No runtime dependency, no build step, no framework, no WASM, no server that is sent anything.
+One page that does one thing: an MP3 or a WAV in, a breakcore remix out. It borrows a little from
+trap and witch house (no dubstep: the owner had it taken out), but there is no genre to choose, and there are no knobs. No runtime dependency, no build step, no framework, no WASM, no server that is sent anything.
 
 - The track somebody drops is the only recording there ever is. Drums and bass are
   mathematics (`players/`). No break of anybody's is copied, by ear or otherwise.

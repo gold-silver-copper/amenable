@@ -2,9 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { random } from "../../music/random.js";
-import { GROWLS, copied, hats, under808 } from "../../remix/borrowed.js";
+import { copied, hats, under808 } from "../../remix/borrowed.js";
 import { breakbeat } from "../../remix/breaks.js";
 import { cleaned, listen } from "../../remix/listen.js";
+import { TRICKS } from "../../remix/tricks.js";
 import { agreed, fit, struckIn, write } from "../../remix/write.js";
 import { alone, loop, song, tone, weather, whole } from "../tracks.js";
 
@@ -28,27 +29,36 @@ test("feet of a break go where the track has its own", () => {
   const leans = Array.from({ length: 32 }, (_, i) => ([0, 7, 10].includes(i % 16) ? 1 : 0)), hit = (leaning) => { let [on, all] = [0, 0]; for (let i = 0; i < 40; i++) for (const e of breakbeat(random(i), "break", leaning).strokes) if (e.hit === "kick") { all++; on += leans[e.at]; } return on / all; };
   assert.ok(hit(leans) > hit([]) + 0.15, `${hit(leans)} and ${hit([])}`);
 });
-test("something is borrowed from each neighbour, and none of them speaks over himself", () => each((score, _, what) => {
-  assert.ok(score.scenes.some((s) => s.name === "wub"), what); assert.ok(score.scenes.some((s) => /trap|witch/.test(s.name)), what);
-  // (A mouth that turns more than twelve times a second is a buzz.)
-  for (const e of score.growls) if (e.n > 3 * score.step) assert.ok((e.wob * score.tempo) / 60 < 12, `${what}: ${JSON.stringify(e)}`);
-  const growled = score.growls.reduce((n, e) => n + e.n, 0) / score.step;
-  assert.ok(growled > 40 && score.lows.length > 3, `${what}: ${growled}, ${score.lows.length}`);
-  for (const line of [score.growls, score.lows]) line.forEach((e, i) => {
+test("it is taken apart somewhere, no trick twice before all have been, and an 808 never speaks over himself", () => each((score, _, what) => {
+  const tricks = score.scenes.flatMap((s) => s.tricks ?? []);
+  assert.ok(tricks.length, what); assert.equal(new Set(tricks.slice(0, 8)).size, Math.min(8, tricks.length), `${what}: ${tricks}`);
+  assert.ok(score.scenes.some((s) => /trap|witch/.test(s.name)) && score.lows.length > 3, what);
+  score.lows.forEach((e, i, line) => {
     assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames && e.midi > 20 && e.midi < 60 && e.vel > 0 && e.vel <= 1, `${what}: ${JSON.stringify(e)}`);
     if (i) assert.ok(line[i - 1].f + line[i - 1].n <= e.f + 2, `${what} at ${e.f}`);
   });
 }));
-test("every way of growling is four bars of one voice, and leaves the last beat free; a tape gets no better by being copied", () => {
+test("every trick is three bars of track and three of tape, without a hole or two at once, and does what it is called", () => {
+  const does = {
+    stairs: (x) => new Set(x.words.map((e) => e.semis)).size > 5 && x.cuts.some((e) => e.semis), staggers: (x) => x.cuts.some((e) => (e.at % 16) % 4 && e.len > 1), mirrors: (x) => x.words.some((e) => e.rev) && x.cuts.some((e) => e.rev),
+    thumbs: (x) => x.words.some((e) => e.glide < 1) && x.words.some((e) => e.glide > 1) && x.cuts.some((e) => e.glide), zooms: (x) => new Set(x.words.map((e) => e.len)).size > 5, deals: (x) => x.words.some((e, i) => i && e.from < x.words[i - 1].from),
+    threes: (x) => x.words.some((e) => Math.abs(e.len - 8 / 3) < 1e-6) && x.cuts.every((e) => e.len === 4), sprints: (x) => x.cuts.filter((e) => e.semis === 12).length > 5,
+  };
+  assert.deepEqual(Object.keys(does).sort(), Object.keys(TRICKS).sort());
+  for (let i = 0; i < 60; i++) for (const [name, trick] of Object.entries(TRICKS)) {
+    const made = trick({ rand: random(i), place: (step) => step / 4, scale: [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17] });
+    for (const line of [made.words, made.cuts]) {
+      let at = 16;
+      for (const e of line) { assert.ok(Math.abs(e.at - at) < 1e-6 && e.len > 0, `${name}: ${JSON.stringify(e)} and not ${at}`); at = e.at + e.len; }
+      assert.ok(Math.abs(at - 64) < 1e-6, `${name} ends at ${at}`);
+    }
+    assert.ok(made.words.every((e) => e.from >= 0 && e.from < 16) && made.cuts.every((e) => e.cell >= 0 && e.cell < 32), name);
+    assert.ok(does[name](made), `${name} does not do what it is called`);
+  }
+});
+test("a tape gets no better by being copied; an 808 leaves the clap alone; hats are in their bars", () => {
   for (let i = 0; i < 200; i++) {
     const rand = random(i);
-    for (const [name, growl] of Object.entries(GROWLS)) {
-      const all = growl(rand, { leap: (...x) => rand.pick(x), tune: Array.from({ length: 16 }, () => rand.int(0, 11)) });
-      all.forEach((e, k) => { assert.ok(e.len > 0 && e.at + e.len <= 60 + 1e-6 && (e.m === 0 || e.m === 1), `${name}: ${JSON.stringify(e)}`); if (k) assert.ok(all[k - 1].at + all[k - 1].len <= e.at + 1e-6, `${name}: ${JSON.stringify([all[k - 1], e])}`); });
-      // (Its four bars are not one bar four times.)
-      const bars = [0, 1, 2, 3].map((b) => JSON.stringify(all.filter((e) => Math.floor(e.at / 16) === b).map((e) => [e.at % 16, e.len, e.up, e.wob, e.m])));
-      assert.ok(new Set(bars).size >= 2, name);
-    }
     const copies = copied(rand, 5), same = copies.map((x) => x.filter((e, b) => e && e.place === b && !e.rev && !e.sinks).length);
     assert.equal(same[0], 16); assert.ok(copies.every((x) => x.length === 16)); assert.ok(same[4] < 16, same.join(" "));
     assert.ok(under808(rand).every((e) => e.at !== 8 && e.at + e.len <= 16)); assert.ok(hats(rand).every((e) => e.at >= 0 && e.at < 64 && e.vel > 0 && e.vel <= 1));
@@ -71,11 +81,11 @@ test("where the track begins again it is cut, on the beat, and no word runs over
 }));
 test("the knife holds one piece of tape at a time", () => each((score, _, what) => { score.cuts.forEach((e, i, all) => { if (i) assert.ok(all[i - 1].f + all[i - 1].n <= e.f + 2, `${what} at ${e.f}`); }); }));
 test("the hook is said plainly before it is torn, and in every drop it can be known again", () => each((score, _, what) => {
-  const [drop] = of(score, "hook"), said = filled(score.words.filter((w) => inside(w, drop) && w.kind === "flow" && w.voice !== "lead" && !w.mouth), drop);
+  const [drop] = of(score, "hook"), said = filled(score.words.filter((w) => inside(w, drop) && w.kind === "flow" && w.voice !== "lead"), drop);
   assert.ok(said > 0.45 && said < 0.97, `${what}: ${said}`);
   const begins = score.words.filter((w) => Math.abs(w.f - drop.f) < 2 && w.kind === "flow" && w.voice !== "lead");
   assert.ok(begins.length === 1 && begins[0].n > score.step * 3.9 && Math.abs(begins[0].from - score.casts.hook.beat) < 1e-6, what);
-  const last = of(score, "all").at(-1), again = filled(score.words.filter((w) => inside(w, last) && w.kind === "flow" && w.voice !== "lead" && !w.mouth), last);
+  const last = of(score, "all").at(-1), again = filled(score.words.filter((w) => inside(w, last) && w.kind === "flow" && w.voice !== "lead"), last);
   assert.ok(again > 0.25, `${what}: ${again}`);
 }));
 test("whoever leads goes on through a drop, in his own time, and what is under him is cut", () => each((score, _, what) => {
@@ -103,7 +113,7 @@ test("no two drops are wound up to, or come into, alike; and no four bars are th
   assert.ok(rises.length && [...rises, ...entries].every(Boolean), what);
   assert.equal(new Set(rises).size, rises.length, `${what}: ${rises}`); entries.forEach((way, i) => { assert.notEqual(way, entries[i - 1], what); assert.equal(new Set(entries.slice(0, 5)).size, Math.min(5, entries.length), `${what}: ${entries}`); });
   assert.equal(new Set(score.loops.map((l) => l.kit)).size, 4, what);
-  for (const s of score.scenes.filter((s) => /hook|other|all|wub/.test(s.name))) for (let b = 4; b < s.bars; b += 4) assert.notEqual(face(s.f + 16 * b * score.step, 4, [...score.strokes, ...score.cuts]), face(s.f + 16 * (b - 4) * score.step, 4, [...score.strokes, ...score.cuts]), `${what}, ${s.name}`);
+  for (const s of score.scenes.filter((s) => /hook|other|all|knife/.test(s.name))) for (let b = 4; b < s.bars; b += 4) assert.notEqual(face(s.f + 16 * b * score.step, 4, [...score.strokes, ...score.cuts]), face(s.f + 16 * (b - 4) * score.step, 4, [...score.strokes, ...score.cuts]), `${what}, ${s.name}`);
 }));
 test("before a drop nothing is struck", () => each((score, _, what) => {
   for (const s of of(score, "rise")) { const end = s.f + s.n; assert.ok(![...score.cuts, ...score.strokes].some((e) => e.f < end - 2 && e.f > end - 3.9 * score.step), what); }

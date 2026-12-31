@@ -27,9 +27,10 @@ There is nothing to install and nothing is built. It began as a copy of [Lantern
    first drop is played unheard, and the track is made as loud against the breaks as it should be. What
    is heard on the page and what is saved are one file.
 
-It is breakcore, and it borrows (`remix/borrowed.js`): from dubstep growls over half
-time, with the band heard through the mouth that growls; from trap an 808 that slides and hats that roll; from witch house a tape that is copied from its copy until there
-are holes in it. How it winds up to a drop, comes into it and goes through it is dealt from a bag (`remix/turns.js`): nothing
+It is breakcore. The knife is the instrument (`remix/tricks.js`): stairs, staggers, mirrors, a thumb on the reel, zooms, eighths
+dealt anew, threes against four, sprints; each is done to the track and to the break at once. It borrows a little
+(`remix/borrowed.js`): from trap an 808 that slides and hats that roll, from witch house a tape that is copied from its copy until
+there are holes in it. How it winds up to a drop, comes into it and goes through it is dealt from a bag (`remix/turns.js`): nothing
 comes again before everything else has been. Each has a scene of its own, and something of each is in the others.
 
 The only recording in it is the one that is dropped. Drums and bass are worked out as they

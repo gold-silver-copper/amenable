@@ -10,26 +10,6 @@ export const HOLE = 0.004;
 /** What a one-pole keeps each sample to be 63% there in `s` seconds. */
 export const keep = (s, rate) => Math.exp(-1 / Math.max(1, s * rate));
 
-/** The straight beat and pace at a score frame. `at` moves and returns this cursor. */
-export class Clock {
-  constructor({ rate, bpm, clock = [] }) {
-    this.perBeat = (60 / bpm) * rate; this.clock = clock; this.i = 0;
-  }
-  at(frame) {
-    const { clock, perBeat } = this;
-    while (this.i && clock[this.i].f > frame) this.i--;
-    while (clock[this.i + 1]?.f <= frame) this.i++;
-    const m = clock[this.i];
-    if (!m) { this.beat = frame / perBeat; this.pace = 1; return this; }
-    // Seconds per beat are linear in beats. Invert the integral without subtracting nearly equal roots.
-    const t = (frame - m.f) / perBeat, a = 1 / m.from, b = 1 / m.to, end = (a + b) * m.beats / 2;
-    const x = clamp(t, 0, end), period = Math.sqrt(a * a + 2 * x * (b - a) / m.beats);
-    this.beat = m.beat + 2 * x / (a + period) + (t - x) / period;
-    this.pace = 1 / period;
-    return this;
-  }
-}
-
 const SIZE = 4096;
 const SINE = Float64Array.from({ length: SIZE + 1 }, (_, i) => Math.sin((TAU * i) / SIZE));
 /** A sine of turns (1 is once round), of a phase that is not negative. */
@@ -69,8 +49,6 @@ export const saw = (phase, step) => 2 * phase - 1 - blep(phase, step);
 export const square = (phase, step) => (phase < 0.5 ? 1 : -1) + blep(phase, step) - blep(phase < 0.5 ? phase + 0.5 : phase - 0.5, step);
 /** A phase one step on. */
 export const on = (phase, step) => { const p = phase + step; return p >= 1 ? p - 1 : p; };
-/** What a bend of so many semitones does to a pitch `x` of the way through its note: it begins at `from` and takes `over`. */
-export const bent = (semis, x, from = 0, over = 1) => (semis ? 2 ** ((semis / 12) * clamp((x - from) / over, 0, 1)) : 1);
 
 /** Low, band and high at once (Zavalishin's state variable filter). */
 export class Svf {
@@ -115,21 +93,6 @@ export class Biquad {
     this.x = this.b1 * x - this.a1 * y + this.y + 1e-20;
     this.y = this.b2 * x - this.a2 * y;
     return y;
-  }
-}
-
-/** Two samples in, one out: what lies over half the rate is taken out first. */
-export class Half {
-  constructor() { this.z = new Float64Array(16); this.i = 0; }
-  run(a, b) {
-    const z = this.z;
-    let i = this.i;
-    z[i] = a; z[(i + 1) & 15] = b;
-    i = (i + 2) & 15;
-    this.i = i;
-    // (Eleven taps of a half-band; every other one is nothing.)
-    const at = (k) => z[(i - 1 - k) & 15];
-    return 0.5 * at(5) + 0.2991 * (at(4) + at(6)) - 0.0615 * (at(2) + at(8)) + 0.0124 * (at(0) + at(10));
   }
 }
 

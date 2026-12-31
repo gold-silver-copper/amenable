@@ -94,7 +94,7 @@ export function journey(rand, found, long, bars) {
   const top = Math.max(...parts.map((p) => p.loud)), under = parts.map((p) => 20 * Math.log10((p.loud + 1e-5) / top)), most = (from, to, worth) => { let who = from; for (let i = from; i <= to; i++) if (worth(i) > worth(who)) who = i; return who; };
   const last = most(Math.max(2, n >> 1), n - 1, (i) => under[i] + 0.3 * i), loud = under.findIndex((x, i) => x > -2.5 && i > 0 && i <= last - 2);
   const first = loud >= 0 ? loud : most(0, last - 2, (i) => under[i]), still = most(first + 1, last - 1, (i) => 0.4 * i - under[i]);
-  const strong = rand.pick(["wub", "other", "cut", "other"], ["other", "wub", "other", "cut"], ["cut", "wub", "other", "other"]), soft = rand.pick(["trap", "witch", "verse", "cut"], ["witch", "verse", "trap", "cut"], ["trap", "verse", "witch", "cut"]);
+  const strong = rand.pick(["knife", "other", "cut", "other"], ["other", "knife", "other", "cut"], ["cut", "knife", "other", "other"]), soft = rand.pick(["trap", "witch", "verse", "cut"], ["witch", "verse", "trap", "cut"], ["trap", "verse", "witch", "cut"]);
   let [a, b] = [0, 0];
   const scenes = parts.map(({ phrases }, i) => {
     const name = i === first ? "hook" : i === last ? "all" : i === still ? "still" : i === 0 ? "intro" : i === n - 1 ? "end" : i < first ? "verse" : under[i] > -2.5 ? strong[a++ % 4] : soft[b++ % 4];
@@ -102,10 +102,10 @@ export function journey(rand, found, long, bars) {
     if (name === "still" || name === "intro" || name === "end") return { name, phrases: phrases.slice(0, 2) };
     return { name, phrases: name === "all" ? Array.from({ length: Math.max(4, phrases.length) }, (_, k) => phrases[k % phrases.length]) : phrases };
   });
-  // (Somewhere on the way it growls, and somewhere it slows down, if there is any way between the drops.)
+  // (Somewhere on the way it is taken apart, and somewhere it slows down, if there is any way between the drops.)
   const between = scenes.map((s, i) => i).filter((i) => i > first && i < last && i !== still), is = (name) => scenes.some((s) => s.name === name);
-  if (between.length && !is("wub")) scenes[between.reduce((a, i) => (under[i] > under[a] ? i : a))].name = "wub";
-  if (between.length > 1 && !is("trap") && !is("witch")) scenes[between.filter((i) => scenes[i].name !== "wub").reduce((a, i) => (under[i] < under[a] ? i : a))].name = rand.pick("trap", "witch");
+  if (between.length && !is("knife")) scenes[between.reduce((a, i) => (under[i] > under[a] ? i : a))].name = "knife";
+  if (between.length > 1 && !is("trap") && !is("witch")) scenes[between.filter((i) => scenes[i].name !== "knife").reduce((a, i) => (under[i] < under[a] ? i : a))].name = rand.pick("trap", "witch");
   if (last === n - 1) scenes.push({ name: "end", phrases: scenes[last].phrases.slice(-1) });
   // What comes next winds up out of the end of what was.
   for (const i of [last, first]) {
@@ -116,7 +116,7 @@ export function journey(rand, found, long, bars) {
   }
   // (Where there was no room for them on the way, a scene is made for them out of what stands beside it.)
   const where = (name) => scenes.findIndex((s) => s.name === name);
-  if (where("wub") < 0) scenes.splice(where("hook") + 1, 0, { name: "wub", phrases: scenes[where("hook")].phrases.slice(-2) });
+  if (where("knife") < 0) scenes.splice(where("hook") + 1, 0, { name: "knife", phrases: scenes[where("hook")].phrases.slice(-2) });
   if (where("trap") < 0 && where("witch") < 0) scenes.splice(where("still"), 0, { name: rand.pick("trap", "witch"), phrases: scenes[where("still")].phrases.slice(0, 2) });
   return scenes;
 }
