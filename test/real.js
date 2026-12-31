@@ -55,13 +55,20 @@ if (alone) {
 }
 // ---- And the net ----
 if (process.argv.includes("net")) {
-  const t = performance.now(), parts = await partsOf(clean, await net()), seconds = (performance.now() - t) / 1000, kept = new Map();
+  const t = performance.now(), parts = await partsOf(clean, await net()), seconds = (performance.now() - t) / 1000, kept = new Map(), pure = { vl: parts.vl.slice(), vr: parts.vr.slice() };
   whole(told(clean, heard, kept, parts));
   const beaters = score.players.map((name, p) => p).filter((p) => made.players[score.players[p]].drums), drums = beaters.length ? beaters.map((p) => heardOf(p)).reduce((a, b) => ({ l: a.l.map((x, i) => x + b.l[i]), r: a.r.map((x, i) => x + b.r[i]) })) : null;
   const old = new Map(); whole(struckOf(clean, [[0, clean.l.length]], heard, old));
   const like = (x, y) => { let [xy, xx, yy] = [0, 0, 0]; for (let i = 0; i < x.length; i += 3) { xy += x[i] * y[i]; xx += x[i] * x[i]; yy += y[i] * y[i]; } return (xy / Math.sqrt(xx * yy || 1)).toFixed(2); };
   const mid = (t, o = 0) => Float32Array.from({ length: clean.l.length }, (_, i) => 0.5 * (t.l[i + o] + t.r[i + o])), side = (m, a, b) => Float32Array.from({ length: clean.l.length }, (_, i) => { const r = m.get(Math.floor(i / 192000)), k = i - r.from; return 0.5 * r.grain * (r[a][k] + r[b][k]); }), song = mid(clean);
   if (alone) { const he = mid(alone, off); console.log(`NET ${name} "${score.players[sung]}": like him: the song ${like(song, he)}, guessed ${like(side(old, "vl", "vr"), he)}, told by the net ${like(side(kept, "vl", "vr"), he)}`); }
+  // (And only where he is heard at all, half a second at a time: where he is silent, somebody else is meant to lead.)
+  if (alone) {
+    const he = mid(alone, off), half = RATE / 2, loud = (x, k) => { let e = 0; for (let i = k; i < Math.min(x.length, k + half); i++) e += x[i] * x[i]; return e; }, spans = [];
+    for (let k = 0; k < he.length; k += half) if (loud(he, k) > 0.01 * loud(song, k) && loud(he, k) > 1e-3) spans.push(k);
+    const there = (x) => { const out = new Float32Array(spans.length * half); spans.forEach((k, j) => out.set(x.subarray(k, k + half), j * half)); return out; }, own = there(he);
+    console.log(`NET ${name} "${score.players[sung]}" where he sounds, ${((100 * spans.length * half) / he.length).toFixed(0)}% of it: the song ${like(there(song), own)}, guessed ${like(there(side(old, "vl", "vr")), own)}, the net alone ${like(there(song.map((_, i) => 0.5 * parts.grain * (pure.vl[i] + pure.vr[i]))), own)}, both ${like(there(side(kept, "vl", "vr")), own)}`);
+  }
   if (drums) { const they = mid(drums, off); console.log(`NET ${name} drums: like them: the song ${like(song, they)}, guessed ${like(side(old, "l", "r"), they)}, told by the net ${like(side(kept, "l", "r"), they)}`); }
   console.log(`NET ${name}: ${seconds.toFixed(0)} s for ${(clean.l.length / RATE).toFixed(0)} s of song`);
 }

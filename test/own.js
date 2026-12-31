@@ -11,11 +11,14 @@ import { render, wavOf } from "../remix/render.js";
 import { told } from "../remix/stems.js";
 import { write } from "../remix/write.js";
 import { measure } from "./measure.js";
+import { net, partsOf } from "./net.js";
 import { whole } from "./tracks.js";
 
 // (With "hear" as the first word they are only listened to; with "check" they are remixed and nothing is kept but what is said of them.)
 const only = process.argv[2] === "hear", check = process.argv[2] === "check", [out, ...files] = process.argv.slice(only || check ? 3 : 2), NOTES = "C C# D Eb E F F# G Ab A Bb B".split(" "), mean = (all) => all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
 const rms = (x, a, b) => { let e = 0; for (let i = Math.max(0, Math.floor(a)); i < Math.min(x.length, b); i++) e += x[i] * x[i]; return Math.sqrt(e / Math.max(1, b - a)); }, db = (x) => 20 * Math.log10(Math.max(x, 1e-6));
+// (With GUESS=1 the band is taken apart without the net, as where that cannot be had.)
+const run = only || process.env.GUESS ? null : await net();
 for (const file of files) {
   const name = basename(file).replace(/\.\w+$/, "").replace(/[^\p{L}\p{N} -]+/gu, "_").slice(0, 60), at = join(out, name), t0 = performance.now();
   mkdirSync(at, { recursive: true });
@@ -23,7 +26,7 @@ for (const file of files) {
   if (status) { console.log(`SONG ${name}: cannot be decoded: ${stderr}`); continue; }
   try {
     const clean = whole(cleaned(await readWav(await openAsBlob(wav)))), kept = new Map(), heard = whole(listen(clean)), t1 = performance.now();
-    if (only) heard.sung = heard.loud; else whole(told(clean, heard, kept));
+    if (only) heard.sung = heard.loud; else whole(told(clean, heard, kept, run && await partsOf(clean, run)));
     const { beats } = heard, gaps = Array.from({ length: beats.length - 1 }, (_, i) => beats[i + 1] - beats[i]), pace = [...gaps].sort((a, b) => a - b), usual = pace[pace.length >> 1], astray = gaps.filter((g) => Math.abs(g / usual - 1) > 0.06).length / gaps.length;
     const on = mean(Array.from(heard.struck).filter((_, c) => c % 4 === 0)), off = mean(Array.from(heard.struck).filter((_, c) => c % 4 !== 0)), sung = mean(Array.from(heard.sung, (x) => x * x)) / mean(Array.from(heard.loud, (x) => x * x));
     console.log(`\nSONG ${name}: ${(heard.frames / RATE).toFixed(0)} s, ${heard.bpm.toFixed(2)} BPM in ${heard.meter}, sure ${heard.sure.toFixed(2)}, ${(100 * astray).toFixed(0)}% of beats astray, on the beat ${on.toFixed(2)} and off it ${off.toFixed(2)}; ${NOTES[heard.key.tonic]} ${heard.key.mode} (${heard.key.sure.toFixed(2)}), tuned ${heard.tuning.toFixed(2)}; deep ${heard.deep.toFixed(1)}; sung ${db(Math.sqrt(sung)).toFixed(1)} dB; heard in ${((t1 - t0) / 1000).toFixed(0)} s`);
@@ -50,3 +53,4 @@ for (const file of files) {
   rmSync(wav, { force: true });
   if (check) rmSync(at, { recursive: true, force: true });
 }
+process.exit(0);
