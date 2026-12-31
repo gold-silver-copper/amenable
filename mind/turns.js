@@ -16,7 +16,7 @@ export const TURNS = {
       for (const { at } of shorter(from, len, luck.pick(1, 2))) bar.hit(at, "snare", 0.3 + (0.65 * (at - from)) / len, { kit: luck.pick("break", "metal"), semis: (luck.pick(0, 5) * (at - from)) / len, gain: 0.85 });
       bar.desk("songFloor", 500, from, len); return "a snare from far away";
     } },
-    hole: { does(bar, S, luck) { const len = luck.pick(2, 4, 4, S / 2); bar.silence(S - len, len, luck.chance(0.5) ? ["voice"] : []); return "a hole"; } },
+    hole: { does(bar, S, luck) { const len = luck.pick(2, 4, 4, 6); bar.silence(S - len, len, luck.chance(0.5) ? ["voice"] : []); return "a hole"; } },
     suck: { does(bar, S, luck, next) { const len = luck.pick(4, S / 2); bar.silence(S - len, len); sucked(bar, S, len, next); return "it breathes in"; } },
     zoom: { does(bar, S, luck) {
       const len = luck.pick(S / 2, S), from = S - len, up = luck.pick(0, 7, 12);

@@ -28,11 +28,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && npm install --no-save --ignore-scripts onnxruntime-web@1.31.1
       - run: |
           mkdir -p out/told
-          printf '%s\n' "none song waltz" "parts trap/2" "parts trap/7" "parts black-metal/3" "none baroque/4" "parts witch-house/1" "none dungeon-synth/2" "none black-metal/1" "parts breakcore/2" "none thall/1" "parts dubstep/1" |
-            xargs -P 4 -I{} sh -c 'set -- {}; how=$1; shift; node --max-old-space-size=3500 test/render.js /tmp/lantern 2 $how "$@" > "out/told/$(echo $1 | tr / -).txt" 2>&1 || echo "FAILED $@"'
+          printf '%s\n' "none song waltz" "parts trap/2" "parts trap/7" "parts black-metal/3" "none baroque/4" "parts witch-house/1" "none dungeon-synth/2" "none black-metal/1" "parts breakcore/2" "none thall/1" "parts dubstep/1" "net trap/7" |
+            xargs -P 4 -I{} sh -c 'set -- {}; how=$1; shift; node --max-old-space-size=3500 test/render.js /tmp/lantern 2 $how "$@" > "out/told/$(echo $1-$how | tr / -).txt" 2>&1 || echo "FAILED $@"'
           cat out/told/*.txt
           ! grep -l "Error\|^FAILED" out/told/*.txt
       - if: always()

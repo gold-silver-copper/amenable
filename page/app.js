@@ -69,7 +69,11 @@ async function open(song, seed = 1) {
     tell({ does: "open", l, r, seed, cut }, [l.buffer, r.buffer]);
   } catch (e) { if (id === live.id) wrong(e instanceof Unfit ? e.message : e instanceof RangeError ? "There is not enough memory for this song here. A shorter one may do." : "That song could not be read. Drop it again, or try another."); }
 }
-function wrong(text) { live.songs = live.songs.filter((s) => s !== live.now); live.now = null; live.ready = false; live.bars = []; body.dataset.state = "empty"; by("name").textContent = "amenable"; by("facts").textContent = ""; note(text, true); listed(); }
+/** The song is no longer wanted: whatever is done with it stops, the net too. */
+function away(text = "", bad = false) {
+  release(); live.id++; tell({ does: "close" }); live.songs = live.songs.filter((s) => s !== live.now); live.now = null; live.ready = live.over = false; live.bars = []; live.facts = {}; by("save").disabled = false; body.dataset.state = "empty"; by("name").textContent = "amenable"; by("facts").textContent = ""; note(text, bad); listed();
+}
+const wrong = (text) => away(text, true);
 function listed() {
   const list = by("songs"); list.hidden = live.songs.length < 2;
   list.replaceChildren(...live.songs.map((song) => { const li = document.createElement("li"), b = document.createElement("button"); b.textContent = song.name; if (song === live.now) b.setAttribute("aria-current", "true"); b.onclick = () => { context?.resume(); open(song); }; li.append(b); return li; }));
@@ -152,6 +156,7 @@ by("seek").onkeydown = (e) => { const by_ = { ArrowLeft: -1, ArrowDown: -1, Arro
 const barNow = () => { const f = frame(); let i = live.bars.findIndex((b) => b.f + b.n > f); if (i < 0) i = live.bars.length - 1; return i; };
 by("branch").onclick = () => { const i = barNow(); if (i < 0 || !live.bars[i] || live.bars[i].rings) return; live.over = false; live.said = ""; tell({ does: "branch", bar: i, salt: Math.floor(performance.now()) }); says("from here on, otherwise"); context?.resume(); };
 by("another").onclick = () => { if (!live.now) return; live.seed++; Object.assign(live, { bars: [], ready: false, over: false, said: "" }); live.heard = { ...live.heard, heard: 0, over: false }; tell({ does: "another", seed: live.seed }); says("another evening"); context?.resume(); };
+by("away").onclick = () => away();
 by("save").onclick = () => { if (!live.now) return; by("save").disabled = true; tell({ does: "save" }); };
 
 by("file").onchange = (e) => { given(e.target.files); e.target.value = ""; };

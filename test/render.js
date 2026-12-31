@@ -30,7 +30,7 @@ for (const named of names) {
     console.log(`  ${s.tempo.toFixed(1)} BPM (x${s.per}), ${s.semis.toFixed(1)} st, "${s.course}" | ${took.toFixed(1)} s for ${seconds.toFixed(0)} s of song | notes like their place ${like.same.toFixed(2)}, like another ${like.other.toFixed(2)} | ${bus} | ${k.sings ? `sings ${k.lines.length} lines, ${k.syllables.length} syllables` : "no singer"}`);
     console.log(`  ${concert.bars.filter((b, i, all) => b.scene && (b.scene !== all[i - 1]?.scene || b.says)).map((b) => `${(b.f / 48000).toFixed(0)}:${b.scene}:${b.says}`).join(" | ").slice(0, 1500)}`);
     if (took > seconds) bad++;
-    const wav = `out/${name}-${seed}${parts ? "-parts" : ""}.wav`; writeFileSync(wav, new Uint8Array(concert.file()));
+    const wav = `out/${name}-${seed}${how === "none" ? "" : `-${how}`}.wav`; writeFileSync(wav, new Uint8Array(concert.file()));
     try { execFileSync("ffmpeg", ["-v", "error", "-y", "-i", wav, "-b:a", "160k", wav.replace(".wav", ".mp3")]); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", wav, "-lavfi", "showspectrumpic=s=1800x500:legend=0:scale=log:fscale=log:drange=70", wav.replace(".wav", ".png")]); execFileSync("rm", [wav]); } catch { /* (Then it stays a WAV.) */ }
   }
   for (let a = 0; a < seen.length; a++) for (let b = a + 1; b < seen.length; b++) console.log(`LIKE ${name} ${a + 1} and ${b + 1}: ${likeness(seen[a], seen[b]).toFixed(2)}`);

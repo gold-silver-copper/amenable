@@ -66,6 +66,8 @@ try {
   // Two at once, and the second is called for while the first is still being looked at.
   await give(["one.wav", whole], ["two.wav", await wav(song({ bpm: 88, bars: 16 }))]); await wait(500); await b.run(() => { [...document.querySelectorAll("#songs button")].at(-2).click(); [...document.querySelectorAll("#songs button")].at(-1).click(); });
   check("a song that is no longer wanted is let go", (await until((s) => s.name === "two" && s.ready && s.playing, 30000)) !== null, (await state()).facts);
+  await click("#away"); await wait(400); const gone = await state(); await wait(1500); const still = await state(); check("a song that is put away is quiet, and all work on it stops", gone.state === "empty" && gone.at === still.at && still.bars === 0);
+  await give(["one.wav", whole]); await wait(120); await click("#away"); await wait(2500); check("it can be put away in the middle of listening to it", (await state()).state === "empty" && !(await state()).ready);
   if (mp3) { await give(["song.mp3", readFileSync(mp3)]); const s = await until((s) => s.name === "song" && s.first !== null && s.ready, 60000); check("an MP3 is played", s?.playing === true, `first sound after ${((s?.first ?? 0) / 1000).toFixed(2)} s`); }
   const asked = await b.run(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => !n.startsWith(location.origin) && !/^(blob|data):/.test(n))); check("it asks nobody for anything", asked.length === 0, asked.join(" "));
   const bad = b.log.filter((x) => x.startsWith("error")); check("no error is in the log", bad.length === 0, bad.join("; ").slice(0, 700));

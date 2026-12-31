@@ -189,7 +189,7 @@ function lateness(x, beats) {
   let who = half; for (let k = 2; k < 2 * half - 1; k++) if (smooth[k] > smooth[who]) who = k;
   if (!(smooth[who] > 0)) return 0;
   // (What is plucked or bowed goes on rising for a while: it began where that began.)
-  let from = who; while (from > 3 && who - from < 30 && Math.max(smooth[from - 1], smooth[from - 2]) > 0.5 * smooth[who]) from--;
+  let from = who; while (from > 3 && who - from < 30 && Math.max(smooth[from - 1], smooth[from - 2]) > 0.6 * smooth[who]) from--;
   return (from - half) * step;
 }
 

@@ -6,7 +6,7 @@ import { glance, whole } from "../../ears/glance.js";
 import { study } from "../../ears/study.js";
 import { Concert } from "../../show/concert.js";
 import { BLOCK, Stage } from "../../stage/stage.js";
-import { only, song, waltz } from "../tracks.js";
+import { alone, loop, only, song, waltz, weather } from "../tracks.js";
 
 const s = song({ bars: 40 }), first = () => whole(glance(s)), all = (known) => Object.assign(known, whole(study(s, known))), until = (c, f) => { while (c.head < f && !c.over) c.block(); }, same = (a, b, to) => { for (let i = 0; i < to; i++) if (a.l[i] !== b.l[i] || a.r[i] !== b.r[i]) return i; return -1; };
 
@@ -46,3 +46,10 @@ test("it learns while it plays, and never stops for it", () => {
   c.push("hook", 10 * 48000); until(c, Infinity); assert.ok(c.events.some((e) => e.t === "bass"));
 });
 test("no two seeds go the same way", () => { const known = all(first()), ways = [1, 2, 3, 4, 5, 6].map((seed) => { const c = new Concert(s, known, { seed, seconds: 60 }); while (c.frames === null) c.write(); return c.bars.map((b) => b.scene).join(" "); }); assert.equal(new Set(ways).size, 6); });
+test("whatever is dropped becomes a remix: a scrap that goes round, somebody without a beat, weather, a jingle, and a song of nine minutes, which takes less time than it lasts", async () => {
+  for (const [name, track] of [["loop", loop()], ["alone", alone()], ["weather", weather()], ["jingle", song({ bpm: 101, bars: 16 })], ["short bars", waltz(178, 30)], ["long", song({ bpm: 118, bars: 270 })]]) {
+    const t = performance.now(), { l } = await remix(track, { parts: null, seed: 2 }), took = (performance.now() - t) / 1000, n = l.length / 48000; let e = 0; for (const x of l) { if (!(Math.abs(x) <= 1)) assert.fail(`${name}: a sample is ${x}`); e += x * x; }
+    assert.ok(n >= 60 && n <= 240, `${name}: ${n} s`); assert.ok(Math.sqrt(e / l.length) > 0.05, `${name} is nearly silent`); if (name === "long") assert.ok(took < track.l.length / 48000, `it took ${took} s`);
+  }
+});
+test("one side of nothing, or two that are opposites, are songs too", async () => { const { l, r } = song({ bars: 12 }), none = new Float32Array(l.length); for (const track of [{ l, r: none }, { l, r: l.map((x) => -x) }]) { const y = await remix(track, { seed: 1 }); assert.ok(y.l.some((x) => Math.abs(x) > 0.2)); } });

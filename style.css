@@ -48,14 +48,14 @@ footer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .6
 :focus-visible, #file:focus-visible ~ main label.big { outline: 3px solid var(--ink); outline-offset: 3px; }
 #hands :focus-visible { outline-offset: -6px; } #hands button:is(:active, .on):focus-visible { outline-color: var(--ground); }
 
-[data-state="empty"] :is(#hands, #says, #hint, #play, #line, #time, #more), [data-state="works"] :is(#hint, #branch, #another, #save) { display: none; }
+[data-state="empty"] :is(#hands, #says, #hint, #play, #line, #time, #more), [data-state="works"] :is(#hands, #play, #line, #time, #hint, #branch, #another, #save) { display: none; }
 :not([data-state="empty"]) > main > #door { display: none; }
 [data-state="empty"] #skin { pointer-events: none; }
 body.over { box-shadow: inset 0 0 0 10px var(--ink); }
 
 @media (max-width: 760px) {
   header { padding: .7rem .9rem .3rem; gap: .8rem; font-size: .92rem; }
-  #says { left: .9rem; right: .9rem; } #hint { left: .9rem; font-size: .92rem; } #door { padding: .9rem; }
+  #says { left: .9rem; right: .9rem; } #hint { left: .9rem; font-size: .8rem; } #door { padding: .9rem; }
   #hands { grid-template-columns: repeat(4, 1fr); }
   #hands button { min-height: 4rem; padding: .5rem .55rem; } #hands button:nth-child(5) { border-left: 0; } #hands button:nth-child(n + 5) { border-top: 2px solid var(--ink); } #hands button:last-child { border-right: 2px solid var(--ink); }
   #hands b { font-size: 1rem; } #hands small { right: .5rem; }

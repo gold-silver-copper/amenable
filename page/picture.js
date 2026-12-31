@@ -42,7 +42,7 @@ export class Picture {
       g.globalAlpha = 1; for (const [a, hit] of b.drawn.hits) { const size = hit === "kick" ? 1 : /snare|clap/.test(hit) ? 0.75 : 0.35; g.fillRect(at(a), floor + room - room * size, 3, room * size); }
       for (const [a, n, midi] of b.drawn.bass) { const X = at(Math.max(a, b.first)); g.fillRect(X, h - 6 - ((midi - 28) / 20) * (h - low) * 0.25, Math.max(2, at(a + n) - X - 1.5), 5); }
     }
-    g.globalAlpha = 1; g.fillRect(x0 - 1.5, 0, 3, h);
+    g.globalAlpha = 1; g.fillRect(x0 - 1.5, high * 0.62, 3, h - high * 0.62);
   }
   /** The evening from its beginning: how hot each bar was; and, thinner, how it is meant to go on. */
   way({ bars, frame, total }) {
