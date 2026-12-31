@@ -50,7 +50,28 @@ export function* mapped(atoms) {
     }
     if (!(round & 3)) yield 0.7 + (0.3 * round) / ROUNDS;
   }
-  // Into the frame, a few that ran far away pulled back to its edge.
-  for (const [p, out] of [[px, x], [py, y]]) { const s = Float64Array.from(p).sort(), a = s[Math.floor(0.004 * length)], b = s[Math.ceil(0.996 * (length - 1))]; for (let i = 0; i < length; i++) out[i] = Math.min(1, Math.max(0, (p[i] - a) / (b - a || 1))); }
+  // Into the frame: half by how far they are and half by how many lie between, so that no crowd is a blot and none is lost at the edge.
+  for (const [p, out] of [[px, x], [py, y]]) {
+    const row = Array.from(p, (_, i) => i).sort((a, b) => p[a] - p[b] || a - b), a = p[row[Math.floor(0.004 * length)]], b = p[row[Math.ceil(0.996 * (length - 1))]];
+    row.forEach((i, k) => { out[i] = 0.5 * Math.min(1, Math.max(0, (p[i] - a) / (b - a || 1))) + (0.5 * k) / (length - 1); });
+  }
+  // And each takes its place: who stands on another steps aside. (The sheet is wider than it is high.)
+  const apart = 0.62 / Math.sqrt(length), WIDER = 1.6, cells = Math.max(1, Math.floor(1 / apart));
+  for (let round = 0; round < 24; round++) {
+    const at = new Map(), cell = (i) => [Math.min(cells * 2, Math.floor((x[i] * WIDER) / apart)), Math.min(cells, Math.floor(y[i] / apart))];
+    for (let i = 0; i < length; i++) { const [a, b] = cell(i), key = a * 4096 + b; if (!at.has(key)) at.set(key, []); at.get(key).push(i); }
+    for (let i = 0; i < length; i++) {
+      const [a, b] = cell(i);
+      for (let u = a - 1; u <= a + 1; u++) for (let v = b - 1; v <= b + 1; v++) for (const j of at.get(u * 4096 + v) ?? []) {
+        if (j <= i) continue;
+        let dx = (x[j] - x[i]) * WIDER, dy = y[j] - y[i], d = Math.hypot(dx, dy);
+        if (d >= apart) continue;
+        if (d < 1e-6) { dx = die() - 0.5; dy = die() - 0.5; d = Math.hypot(dx, dy) || 1; }
+        const g = (0.45 * (apart - Math.min(d, apart))) / d;
+        x[i] = Math.min(1, Math.max(0, x[i] - (dx * g) / WIDER)); x[j] = Math.min(1, Math.max(0, x[j] + (dx * g) / WIDER)); y[i] = Math.min(1, Math.max(0, y[i] - dy * g)); y[j] = Math.min(1, Math.max(0, y[j] + dy * g));
+      }
+    }
+    yield 0.98;
+  }
   return { x, y };
 }

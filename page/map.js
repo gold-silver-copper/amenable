@@ -77,7 +77,7 @@ export class Atlas {
     for (const [i, heat] of burning) {
       const [x, y] = this.place(i), z = this.size(i) * (1.5 + (this.calm.matches ? 0.4 : 1.3 * heat));
       c.fillStyle = GROUND; c.globalAlpha = 0.85; c.beginPath(); c.arc(x, y, z * 1.7, 0, 7); c.fill();
-      c.globalAlpha = 0.35 + 0.65 * heat; c.fillStyle = COLOURS[atoms.part[i]]; sign(c, atoms.kind[i], x, y, z, this.wide(i)); c.fill(); c.globalAlpha = 1;
+      c.globalAlpha = 0.6 + 0.4 * heat; c.fillStyle = COLOURS[atoms.part[i]]; sign(c, atoms.kind[i], x, y, z, this.wide(i)); c.fill(); c.globalAlpha = 1;
     }
     if (chosen >= 0) { const [x, y] = this.place(chosen), z = this.size(chosen) + 8; c.strokeStyle = COLOURS[1]; c.lineWidth = 2; c.beginPath(); c.arc(x, y, z, 0, 7); c.stroke(); }
   }

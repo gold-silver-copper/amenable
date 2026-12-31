@@ -47,6 +47,8 @@ test("what is banned is not heard, and what is favoured is heard more", () => {
   const plain = write(heard, 3), many = new Map(); for (const [, n, id] of plain.lights) many.set(id, (many.get(id) ?? 0) + n);
   const ban = [...many].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([id]) => id), without = write(heard, 3, { ban });
   assert.ok(without.lights.every(([, , id]) => !ban.includes(id)));
-  const love = heard.atoms.filter((a) => a.midi !== null && a.part === "voice" && !many.has(a.id)).slice(0, 3).map((a) => a.id), fond = write(heard, 3, { favour: love });
-  if (love.length) assert.ok(fond.lights.some(([, , id]) => love.includes(id)), "a favourite is not heard");
+  // Those that are heard least, though they could be.
+  const heardFor = (score, ids) => score.lights.reduce((n, [, long, id]) => n + (ids.includes(id) ? long : 0), 0), love = heard.atoms.filter((a) => a.midi !== null && a.part === "voice" && a.n > 7000).sort((a, b) => (many.get(a.id) ?? 0) - (many.get(b.id) ?? 0)).slice(0, 3).map((a) => a.id), fond = write(heard, 3, { favour: love });
+  console.log(`  favourites are heard ${(heardFor(fond, love) / 48000).toFixed(1)} s, and ${(heardFor(plain, love) / 48000).toFixed(1)} s if they are none`);
+  assert.equal(love.length, 3); assert.ok(heardFor(fond, love) > heardFor(plain, love) + 24000);
 });

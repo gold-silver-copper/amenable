@@ -32,7 +32,7 @@ jobs:
       # (Two at once: a song and its parts are large.)
       - run: |
           mkdir -p out/songs
-          printf '%s\n' "trap 2 1,2 told" "black-metal 3 1,2,3 guessed" "baroque 4 1,2 told" "witch-house 1 2,3 told" "breakcore 5 1,2 guessed" "dungeon-synth 2 1,2 guessed" |
+          printf '%s\n' "trap 2 1,2 told" "black-metal 3 1,2,3 guessed" "baroque 4 1,2 told" "witch-house 1 2,3 told" "breakcore 5 1,2 guessed" "breakcore 2 1,2 told" "dungeon-synth 2 1,2 guessed" "thall 1 1,2 told" |
             xargs -P 2 -I{} sh -c 'set -- {}; node --max-old-space-size=6000 test/songs.js /tmp/lantern "$1" "$2" "$3" "$4" > "out/songs/$1-$2.txt" 2>&1 || { echo "FAILED $1 $2" >> "out/songs/$1-$2.txt"; touch out/failed; }'
           cat out/songs/*.txt
           test ! -e out/failed

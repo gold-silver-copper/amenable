@@ -20,7 +20,7 @@ const SILENT = { voice: -34, bed: -46, drums: -46, bass: -46, fx: -60 }, MOST = 
 
 /** How loud a stretch is to an ear, dB: its lows for less, its top for more, and only while there is something (after ITU-R BS.1770). */
 export function loud(l, r, n) {
-  const block = Math.round(0.2 * RATE), a = 1 - keep(1 / (2 * Math.PI * 70), RATE), b = 1 - keep(1 / (2 * Math.PI * 1500), RATE), all = [];
+  const block = Math.round(0.2 * RATE), a = 1 - keep(1 / (2 * Math.PI * 40), RATE), b = 1 - keep(1 / (2 * Math.PI * 1500), RATE), all = [];
   let [x, y, u, v, e] = [0, 0, 0, 0, 0];
   for (let i = 0; i < n; i++) {
     x += (l[i] - x) * a; y += (r[i] - y) * a;

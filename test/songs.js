@@ -28,7 +28,7 @@ const heard = whole(listen(track, parts)), listening = (performance.now() - t) /
 const beats = [];
 for (let b = 0; b < score.bars; b++) for (let k = 0; k < score.meter; k++) beats.push({ f: score.at[b] + ((score.at[b + 1] - score.at[b]) * k) / score.meter, one: k === 0 });
 const off = (all, x) => { let [a, z] = [0, all.length - 1]; while (z - a > 1) { const m = (a + z) >> 1; if (all[m] <= x) a = m; else z = m; } return Math.min(Math.abs(all[a] - x), Math.abs(all[z] - x)); };
-const errors = beats.map(({ f }) => (1000 * off(heard.beats, f)) / RATE).sort((a, b) => a - b), ones = heard.ones.map((b) => heard.beats[b]), right = beats.filter((b) => b.one).map(({ f }) => off(ones, f) < 0.05 * RATE), kinds = {};
+const halves = [...heard.beats].flatMap((b, i, all) => [b, (b + (all[i + 1] ?? b + 24000)) / 2]), grid = heard.bpm < 0.7 * score.bpm ? halves : heard.beats, errors = beats.map(({ f }) => (1000 * off(grid, f)) / RATE).sort((a, b) => a - b), ones = heard.ones.map((b) => heard.beats[b]), right = beats.filter((b) => b.one).map(({ f }) => off(ones, f) < 0.05 * RATE), kinds = {};
 for (const a of heard.atoms) kinds[a.kind] = (kinds[a.kind] ?? 0) + 1;
 console.log(`HEARD ${name} (${how}): ${score.bpm} BPM in ${score.meter}, ${made.key}, ${seconds.toFixed(0)} s, players ${score.players.join(" ")}`);
 console.log(`  heard ${heard.bpm.toFixed(2)} BPM in ${heard.meter} (x${(heard.bpm / score.bpm).toFixed(3)}), ${heard.keys.name}; beats half within ${errors[errors.length >> 1].toFixed(0)} ms, 90% within ${errors[Math.floor(0.9 * errors.length)].toFixed(0)}; ones right ${((100 * right.filter(Boolean).length) / right.length).toFixed(0)}%; sung ${heard.sung}; in ${listening.toFixed(1)} s`);

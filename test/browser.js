@@ -73,14 +73,15 @@ try {
   const walked = await b.run(() => splice.map.chosen);
   check("the arrow keys go from piece to piece", walked !== atom.chosen && walked >= 0);
   // The pieces that were heard longest are banned, by hand, and one that was not heard is favoured.
-  const picked = await b.run(() => { const m = new Map(), l = splice.shown.lights; for (let i = 0; i < l.length; i += 3) m.set(l[i + 2], (m.get(l[i + 2]) ?? 0) + l[i + 1]); const best = [...m].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => id), kind = splice.map.atoms.kind, not = kind.findIndex((k, i) => k < 2 && !m.has(i)); for (const id of best) { splice.map.choose(id, "look"); document.getElementById("ban").click(); } if (not >= 0) { splice.map.choose(not, "look"); document.getElementById("favour").click(); } return { best, not }; });
+  const picked = await b.run(() => { const m = new Map(), l = splice.shown.lights; for (let i = 0; i < l.length; i += 3) m.set(l[i + 2], (m.get(l[i + 2]) ?? 0) + l[i + 1]); const best = [...m].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => id), kind = splice.map.atoms.kind, sings = kind.some((k) => k < 2) ? [0, 1] : [8, 9], not = [...kind.keys()].filter((i) => sings.includes(kind[i]) && splice.map.atoms.long[i] > 0.1 && !best.includes(i)).sort((a, b) => (m.get(a) ?? 0) - (m.get(b) ?? 0))[0] ?? -1; for (const id of best) { splice.map.choose(id, "look"); document.getElementById("ban").click(); } if (not >= 0) { splice.map.choose(not, "look"); document.getElementById("favour").click(); } return { best, not }; });
   await picture("chosen"); await picture("chosen-phone", 375, 812);
+  check("nothing hangs over the side on a telephone when one has chosen", await b.run(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("footer .key, #atom .key")].every((x) => x.getBoundingClientRect().right <= innerWidth)));
   t = Date.now(); await press("n");
   check("another is asked for by a key, and says how far it is", (await until((s) => s.busy && /Cancel/.test(s.again), 3000)) !== null);
   const two = await until((s) => s.seed === 2 && !s.busy);
   check("another remix comes, faster", two?.same, `${((Date.now() - t) / 1000).toFixed(0)} s, ${two?.facts}`);
   const obeyed = await b.run((best, not) => { const l = splice.shown.lights; let bad = 0, good = 0; for (let i = 2; i < l.length; i += 3) { if (best.includes(l[i])) bad++; if (l[i] === not) good++; } return { bad, good }; }, picked.best, picked.not);
-  check("it obeys: what was banned is not in it, what is favoured is", obeyed.bad === 0 && (picked.not < 0 || obeyed.good > 0), JSON.stringify(obeyed));
+  check("it obeys: what was banned is not in it, what is favoured is", obeyed.bad === 0 && picked.not >= 0 && obeyed.good > 0, JSON.stringify({ ...picked, ...obeyed }));
   await click("again"); await wait(400); await click("again");
   const off = await until((s) => !s.busy, 2000); await wait(1500);
   check("a remix that is called off stays off, and the last one stays", off?.seed === 2 && (await state()).seed === 2 && !(await state()).busy);

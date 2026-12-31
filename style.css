@@ -45,6 +45,7 @@ main { position: relative; flex: 1; min-height: 300px; overflow: hidden; border-
 #work p + p { margin: .3rem 0 .8rem; color: var(--soft); min-height: 1.4em; }
 #part { color: var(--red); font-variant-numeric: tabular-nums; }
 #atom { position: absolute; right: 1rem; top: 1rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; max-width: min(27rem, calc(100% - 2rem)); padding: .8rem; background: var(--sheet); border: 2px solid var(--ink); }
+#atom.low { top: auto; bottom: 4rem; }
 #about { flex: 1 0 100%; }
 #kinds { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 0 .2rem; margin: 0; padding: .3rem 1rem; list-style: none; overflow-x: auto; background: linear-gradient(transparent, var(--ground) 40%); scrollbar-width: none; }
 [data-busy] #kinds { visibility: hidden; }
@@ -79,9 +80,9 @@ footer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto aut
   #invite { padding: .9rem; } #work { padding: .8rem .9rem 1rem; }
   #atom { left: .5rem; right: .5rem; top: .5rem; max-width: none; padding: .6rem; } #atom .key { flex: 1; padding: .3rem .5rem; } #atom #close { flex: 0 0 44px; }
   #kinds { padding: .2rem .4rem; }
-  footer { grid-template-columns: auto 1fr 1fr; padding: .6rem .9rem; }
+  footer { grid-template-columns: 1fr 1fr; padding: .6rem .9rem; } #again { grid-column: 1 / -1; grid-row: 3; }
   #way { grid-column: 1 / -1; grid-row: 1; }
-  #takes { grid-column: 1 / -1; grid-row: 3; overflow-x: auto; }
+  #takes { grid-column: 1 / -1; grid-row: 4; overflow-x: auto; }
   .big { min-width: 5.4rem; } footer .key { padding: .3rem .6rem; }
   #told { padding: 0 .9rem .8rem; }
 }

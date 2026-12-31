@@ -39,5 +39,6 @@ test("the map is the same each time, and lays together what is alike", () => {
   let [near, wide] = [0, 0];
   for (let k = 0; k < 200; k++) { near += far(hats[k % hats.length], hats[(k * 7 + 3) % hats.length]); wide += far(hats[k % hats.length], others[(k * 11) % others.length]); }
   console.log(`  hats lie ${(near / 200).toFixed(3)} apart, ${(wide / 200).toFixed(3)} from what is no drum`);
+  assert.ok(x.every((v) => v >= 0 && v <= 1) && y.every((v) => v >= 0 && v <= 1));
   assert.ok(hats.length > 20 && near < 0.8 * wide);
 });

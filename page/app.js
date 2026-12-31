@@ -158,6 +158,8 @@ function chosen(i, how) {
   const song = open, box = by("atom");
   box.hidden = i < 0;
   if (i < 0 || !song?.atoms) return;
+  // (It stands where the piece is not.)
+  box.classList.toggle("low", map.place(i)[1] < map.h / 2);
   const { kind, midi, long, bar } = song.atoms, note = Number.isNaN(midi[i]) ? "" : ` on ${NOTES[((Math.round(midi[i]) % 12) + 12) % 12]}${Math.floor(Math.round(midi[i]) / 12) - 1}`, name = CALLED[kind[i]];
   by("about").textContent = `${name[0].toUpperCase()}${name.slice(1)}${note}, ${long[i].toFixed(2)} s, from bar ${bar[i]}${song.ban.has(i) ? ". Banned" : song.favour.has(i) ? ". A favourite" : ""}`;
   by("ban").setAttribute("aria-pressed", song.ban.has(i)); by("favour").setAttribute("aria-pressed", song.favour.has(i));
@@ -167,6 +169,8 @@ function chosen(i, how) {
 function judge(which) {
   const i = map.chosen, song = open;
   if (i < 0 || !song?.atoms) return;
+  // (It stands where the piece is not.)
+  box.classList.toggle("low", map.place(i)[1] < map.h / 2);
   const mine = song[which], other = song[which === "ban" ? "favour" : "ban"];
   if (!mine.delete(i)) { mine.add(i); other.delete(i); }
   song.dirty = true; map.draw(true); chosen(i, "look"); paint();
