@@ -1,7 +1,7 @@
 // How a remix goes: which scenes there are, what each player is asked for in them, and in what order they may come. Nothing here
 // knows of a note. A scene has halves; in a half each seat has a word for how it plays (arrange.js knows what the word means).
 //
-//   voice   whole | cut | torn | far | chops       record  whole | lid | phone | worn | torn | glimpse     rest  whole | torn
+//   voice   whole | cut | torn | far | chops       record  light | lid | phone | worn | torn     rest  whole | torn
 //   tune    plain | octaves | thirds | picked | short | slow     hush  the same, softly     bed  held | stabs | pulse
 //   low, deep  long | dig | run | gallop | off | trap            riff  tremolo | chug | powers
 //   counter  guide | answer | canon      arp  up | broken | quick     amen, other  polite | wild | torn | half | blast | march     stomp, tops

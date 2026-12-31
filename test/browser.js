@@ -56,6 +56,17 @@ async function goes(name, server, net) {
     await fox.run(() => document.getElementById("stop").click()); await wait(1500);
     check(/^Stopped/.test((await fox.run(page.state)).says), "it stops when asked");
     await fox.run(() => dispatchEvent(new KeyboardEvent("keydown", { key: "n" }))); await until(fox, (s) => !s.save, "a key brings the next", 240);
+    // Two at once; and if there is a net, nobody has to wait for it.
+    await fox.run(drop, [["one.mp3", mp3], ["two.mp3", mp3]]);
+    if (net) { for (let i = 0; i < 60 && (await fox.run(() => document.getElementById("skip").hidden)); i++) await wait(250); await wait(1500); await fox.run(() => document.getElementById("skip").click()); }
+    const two = await until(fox, (s) => s.play === "pause" && /singer guessed/.test(s.notes) && !s.save, "one of two songs plays without waiting for the net", 240);
+    check(await fox.run(() => document.querySelectorAll("#songs button").length === 4 && document.querySelector('#songs [aria-current="true"]').textContent === "one"), "both are there"); void two;
+    await fox.run(() => { const s = document.getElementById("seek"); s.value = Number(s.max) - 1.5; s.dispatchEvent(new Event("input")); });
+    await until(fox, () => true, "it comes to its end", 5);
+    let went = false; for (let i = 0; i < 40 && !went; i++) { await wait(250); went = await fox.run(() => document.querySelector('#songs [aria-current="true"]').textContent === "two"); }
+    check(went, "after one the other");
+    if (net) { for (let i = 0; i < 60 && (await fox.run(() => document.getElementById("skip").hidden)); i++) await wait(250); await fox.run(() => document.getElementById("skip").click()); }
+    await until(fox, (s) => s.play === "pause" && !s.save, "and it plays too", 240);
     await fox.viewport(375, 740); await wait(600);
     const small = await fox.run(page.state); check(small.wide <= 375, `at 375 wide nothing hangs over: ${small.wide}`);
     const reach = await fox.run(() => [...document.querySelectorAll("button, select, summary, input")].filter((x) => x.offsetParent && x.getBoundingClientRect().width > 0 && (x.getBoundingClientRect().right > 376 || x.getBoundingClientRect().left < -1)).map((x) => x.id || x.textContent.slice(0, 20)));

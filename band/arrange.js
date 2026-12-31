@@ -33,7 +33,7 @@ export function paceOf(bpm, rand) {
   for (const double of [1, 2]) for (let tempo = SLOWEST; tempo <= FASTEST; tempo++) {
     const faster = tempo / (double * bpm), all = 12 * Math.log2(faster);
     for (let up = -4; up <= 5; up++) {
-      const cost = 11 * Math.abs(Math.log(faster / 2 ** (up / 12))) + 0.13 * Math.abs(up - shy) + 0.11 * Math.abs(all) + Math.abs(tempo - want) / 30 + (up < -2 ? 0.4 : 0);
+      const cost = 11 * Math.abs(Math.log(faster / 2 ** (up / 12))) + 0.13 * Math.abs(up - shy) + 0.17 * Math.abs(all) + Math.abs(tempo - want) / 36 + (up < -2 ? 0.4 : 0) + 0.45 * Math.max(0, up - 3);
       if (!best || cost < best.cost) best = { tempo, double, up, faster, cost };
     }
   }
@@ -156,7 +156,8 @@ export function arrange(heard, seed = 1, { cast = {}, mute = [] } = {}) {
   for (const want of ["m", "q", "l", "m", "q", "l", "l"]) { if (total() <= aim) break; const k = plan.findLastIndex((x, i) => x.kind === want && i > 0 && (want !== "l" || plan.filter((y) => y.kind === "l").length > 1)); if (k > 0) plan.splice(k, 1); }
   if (total() > aim + 8) for (const x of plan) if (total() > aim + 8 && x.len === whole && x.kind !== "f") x.len = whole / 2;
   while (total() < 50) plan.splice(plan.length - 1, 0, { ...next.l(), kind: "l", len: whole });
-  const lift = rand.pick(1, 2, 2, 3), sections = [], scenes = [];
+  // (A singer who is high already is not lifted out of his voice.)
+  const lift = Math.min(rand.pick(1, 2, 2, 3), Math.max(1, 5 - up)), sections = [], scenes = [];
   let louds = 0;
   plan.forEach((scene, i) => {
     const part = partFor(scene.of, scene.needs), by = scene.kind === "f" ? lift : 0, own = rand.fork(`scene ${i}`), alone = !scene.halves.some((h) => h.record || h.rest);
