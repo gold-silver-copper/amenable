@@ -9,9 +9,10 @@
 import { random } from "../music/random.js";
 import { clamp } from "../players/dsp.js";
 import { copied, hats, under808 } from "./borrowed.js";
-import { PAIRS, best, breakbeat } from "./breaks.js";
+import { best, breakbeat } from "./breaks.js";
 import { RATE } from "./file.js";
 import { LEVEL, SCALES, like } from "./listen.js";
+import { MAKERS, makerOf } from "./makers.js";
 import { cast, journey, phrasesOf } from "./phrases.js";
 import { TRICKS, asItWas } from "./tricks.js";
 import { ENTRIES, MOODS, RISES } from "./turns.js";
@@ -28,15 +29,15 @@ function weighed(rand, all) {
 // ---- How fast ----
 
 /**
- * A pace the track can be brought to without being bent far: `tempo`, whether a beat of the track is
+ * A pace the track can be brought to without being bent far, and as near as may be to the one that is wished for: `tempo`, whether a beat of the track is
  * one of the remix's or `twice` that, and `semis`, how much of it is a record turned faster. (The rest is
  * stretched. Turned alone it is as clean as it was, so as much as an ear forgives is done that way.)
  */
-export function fit(bpm, rand, first = true) {
+export function fit(bpm, rand, first = true, pace = 178) {
   let top = null;
   for (const twice of [1, 2]) for (let tempo = 160; tempo <= 206; tempo++) {
     const speed = tempo / (twice * bpm), far = Math.log2(speed);
-    const cost = 4 * Math.abs(far) * (far < 0 ? 1.25 : 1) + Math.abs(tempo - 178) / 55 + (first ? 0 : 0.18 * rand());
+    const cost = 4 * Math.abs(far) * (far < 0 ? 1.25 : 1) + Math.abs(tempo - pace) / 55 + (first ? 0 : 0.18 * rand());
     if (!top || cost < top.cost) top = { cost, tempo, twice, speed };
   }
   const { tempo, twice, speed } = top;
@@ -421,7 +422,7 @@ const SCENES = {
   other(d, s) { d.drop(s, s.phrases, { wild: 0.55, heat: 0.78 }); },
   // The drums lead. Whatever they strike, it is the track that is struck.
   cut(d, s) {
-    const { rand, loops, twice, heard } = d, tour = s.phrases.length > 1 && s.follows ? s.phrases : d.casts.tour, tape = d.deal("tapes", [0, 1, 2, 3]), riff = riffed(rand, d);
+    const { rand, loops, twice, heard } = d, tour = s.phrases.length > 1 && s.follows ? s.phrases : d.casts.tour, tape = d.deal("tapes", d.tapes), riff = riffed(rand, d);
     for (let k = 0; k < s.bars / 4; k++) {
       const bar = s.bar + 4 * k, last = k === s.bars / 4 - 1, tags = Array.from({ length: 16 }, (_, b) => ({ says: last && b > 13 ? (b === 14 ? "roll" : "out") : "free" }));
       const drums = drummed(rand, loops[tape], { beats: tags, wild: 1, heat: 0.9 });
@@ -445,7 +446,7 @@ const SCENES = {
   knife(d, s) {
     const { twice, rand, heard } = d, { tonic, mode } = heard.key;
     s.phrases.forEach((phrase, k, { length }) => {
-      const bar = s.bar + 4 * k, last = k === length - 1, tape = d.deal("tapes", [0, 1, 2, 3]), root = d.roots(phrase)[0], scale = Array.from({ length: 25 }, (_, i) => i).filter((i) => !i || SCALES[mode].includes(mod(root + i - tonic, 12)));
+      const bar = s.bar + 4 * k, last = k === length - 1, tape = d.deal("tapes", d.tapes), root = d.roots(phrase)[0], scale = Array.from({ length: 25 }, (_, i) => i).filter((i) => !i || SCALES[mode].includes(mod(root + i - tonic, 12)));
       const how = { rand, scale, place: (step) => phrase.beat + step / 4 / twice }, name = d.deal("tricks", Object.keys(TRICKS)), first = asItWas(how), trick = TRICKS[name](how);
       (s.tricks ??= []).push(name);
       // (A scene ends with its last half bar torn off the reel.)
@@ -543,10 +544,12 @@ const SCENES = {
 
 /** Blocks of a drop, each in a mood of its own (turns.js), and come into in another way than the last drop was. What is said again is known by its first bar, and goes on otherwise. */
 Desk.prototype.drop = function drop(s, phrases, { wild, heat }) {
-  const { rand } = this, seen = new Map(), names = Object.keys(MOODS);
-  const fits = (name) => { const mood = MOODS[name]; return s.name === "verse" ? /rolling|machine|full/.test(name) : (s.name !== "hook" || mood.hands) && (s.name !== "all" || !/rolling|machine/.test(name)); };
+  const { rand } = this, seen = new Map(), names = this.maker.moods;
+  const fits = (name) => (s.name === "verse" ? /rolling|machine|full/.test(name) : (s.name !== "hook" || MOODS[name].hands) && (s.name !== "all" || !/rolling|machine/.test(name)));
+  // (Who has nothing that fits, or one thing only, does what he can.)
+  const fitting = names.filter(fits), can = fitting.length > 1 || (s.name === "hook" && fitting.length) ? fitting : names, square = this.loops.some((l) => l.square);
   phrases.slice(0, s.bars / 4).forEach((phrase, k, { length }) => {
-    const bar = s.bar + 4 * k, last = k === length - 1, mood = MOODS[this.deal("moods", names, fits)], { tape } = mood, more = clamp(wild + 0.15 + 0.08 * k - (mood.eases ?? 0), 0.1, 1), old = seen.get(phrase);
+    const bar = s.bar + 4 * k, last = k === length - 1, mood = MOODS[this.deal("moods", names, (name) => can.includes(name))], tape = this.deal("tapes", this.tapes, (i) => s.name !== "hook" || !square || this.loops[i].square), more = clamp(wild + this.maker.wild + 0.15 + 0.08 * k - (mood.eases ?? 0), 0.1, 1), old = seen.get(phrase);
     const next = spoken(rand, this, { phrase, wild: more, heat, end: last || k % 2 === 1 }), beats = old ? withEnd(old, next, 1) : next;
     seen.set(phrase, beats);
     let drums = drummed(rand, this.loops[tape], { beats, wild: more, heat }), till = 64, from = 0;
@@ -577,11 +580,12 @@ export const NAMES = { intro: "Out of the dark", cold: "On its own", hook: "The 
  */
 export function write(heard, take = 1) {
   const track = random(`${heard.frames}/${heard.bpm.toFixed(3)}/${heard.key.tonic}${heard.key.mode}`), rand = track.fork(`take ${take}`), first = take === 1;
-  const { tempo, twice, speed, semis } = fit(heard.bpm, rand.fork("pace"), first), long = 4 / twice, found = phrasesOf(heard, long);
-  const own = cast(rand.fork("cast"), found, long, heard.bars, first), way = journey(rand.fork("way"), found, long, heard.bars), casts = way ? { ...own, hook: way.find((s) => s.name === "hook").phrases[0] } : own;
-  // (Four breaks, on four kits: two would be known by heart before it is over.)
-  const kits = rand.fork("kits"), first2 = kits.pick(PAIRS), pair = [...first2, ...kits.pick(PAIRS.filter((p) => !p.some((kit) => first2.includes(kit))))], leans = leaning(heard, way ? way.filter((s) => /hook|all/.test(s.name)).flatMap((s) => s.phrases) : [casts.hook, casts.reply], twice), loops = pair.map((kit, i) => breakbeat(rand.fork(`break ${i}`), kit, leans));
-  const d = new Desk({ rand: rand.fork("scenes"), heard, twice, casts, loops, slice: noteIn(heard, casts, 1 / twice) });
+  const name = makerOf(track, take), maker = MAKERS[name], { tempo, twice, speed, semis: turned } = fit(heard.bpm, rand.fork("pace"), first, maker.pace), semis = clamp(turned + maker.pitch, -4, 4), long = 4 / twice, found = phrasesOf(heard, long);
+  const own = cast(rand.fork("cast"), found, long, heard.bars, first), way = journey(rand.fork("way"), found, long, heard.bars, maker), casts = way ? { ...own, hook: way.find((s) => s.name === "hook").phrases[0] } : own;
+  // (Six breaks, each another way of playing, on as many kits as there are: two would be known by heart before it is over.)
+  const chance = rand.fork("breaks"), kits = chance.shuffle(maker.kits), beats = chance.shuffle(maker.beats), leans = leaning(heard, way ? way.filter((s) => /hook|all/.test(s.name)).flatMap((s) => s.phrases) : [casts.hook, casts.reply], twice);
+  const loops = Array.from({ length: 6 }, (_, i) => breakbeat(rand.fork(`break ${i}`), kits[i % kits.length], leans, beats[i % beats.length], chance.pick(maker.treats)));
+  const d = new Desk({ rand: rand.fork("scenes"), maker, tapes: loops.map((_, i) => i), heard, twice, casts, loops, slice: noteIn(heard, casts, 1 / twice) });
   const forms = FORMS[heard.frames < 14 * RATE ? "short" : "long"], scenes = way ?? formed(forms[(track.fork("form").int(0, 2) + take) % forms.length], casts), step = ((60 / tempo) * RATE) / 4;
   let bar = 0;
   const met = {};
@@ -604,7 +608,7 @@ export function write(heard, take = 1) {
   // The lowest note of the bass: an E a small loudspeaker can still say; or, of a song that lives under that, the B flat below it.
   const floor = heard.deep > -4.5 ? 22 : 28;
   return {
-    take, tempo, twice, speed, semis, bars: bar, step, frames: frame(16 * (bar + RINGS)), casts, loops, near: rand.fork("near").pick("press", "tight", "tight-heavy"), far: "heavy", trap: rand.fork("machine").pick("machine", "wide", "tight", "dusty"), witch: rand.fork("hall").pick("hall", "wide", "cellar"),
+    take, tempo, twice, speed, semis, bars: bar, step, frames: frame(16 * (bar + RINGS)), casts, loops, maker: name, called: maker.called, near: rand.fork("near").pick(maker.near), far: "heavy", trap: rand.fork("machine").pick("machine", "wide", "tight", "dusty"), witch: rand.fork("hall").pick("hall", "wide", "cellar"),
     words: sorted(words), cuts: sorted(d.cuts.map((c) => { const e = timed(c); return { ...e, cell: mod(c.cell, 32), rate: up(c.semis ?? 0) }; })),
     strokes: once(sorted(d.strokes.map((e) => timed({ len: 1, ...e })))),
     notes: sorted(d.notes.map(({ note, up: more, ...e }) => { const midi = note + heard.tuning + semis; const { heat } = d.scenes.findLast((s) => 16 * s.bar <= e.at); return { bite: clamp((heat - 0.55) / 0.45, 0, 1), ...timed(e), hz: 440 * up(floor + mod(midi - floor, 12) + more - 69) }; })),

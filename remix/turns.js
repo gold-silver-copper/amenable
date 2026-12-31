@@ -87,20 +87,20 @@ export const ENTRIES = {
 };
 
 /**
- * How four bars of a drop go: which of the breaks is on (`tape`), how far in front its strokes are played again (`near`),
+ * How four bars of a drop go: how far in front the strokes of its break are played again (`near`),
  * whose `low` it is, and what comes with it. Where it `chants`, whoever leads is cut into words. `hands` says that the hands stay on two and four.
  */
 export const MOODS = {
   // The break as it was cut, with everything behind it.
-  full: { tape: 0, near: 1, low: "reese", hands: true },
+  full: { near: 1, low: "reese", hands: true },
   // Hardly touched, rolling, with an 808 under it.
-  rolling: { tape: 1, near: 0.4, low: "808", eases: 0.35, hands: true },
+  rolling: { near: 0.4, low: "808", eases: 0.35, hands: true },
   // A foot on every beat, and his own words for an instrument.
-  stomps: { tape: 2, near: 0.75, low: "reese", chants: true, feet: [0, 4, 8, 12], hands: true },
+  stomps: { near: 0.75, low: "reese", chants: true, feet: [0, 4, 8, 12], hands: true },
   // A machine sits in.
-  machine: { tape: 3, near: 0.6, low: "808", hats: true, hands: true },
+  machine: { near: 0.6, low: "808", hats: true, hands: true },
   // Torn as far as it goes; the bass keeps out of it.
-  torn: { tape: 2, near: 1, low: null, eases: -0.35, plate: true, chants: true },
+  torn: { near: 1, low: null, eases: -0.35, plate: true, chants: true },
   // As many feet as a machine gun has.
-  blasts: { tape: 3, near: 1, low: "reese", feet: [0, 2, 4, 6, 8, 10, 12, 14], eases: -0.2 },
+  blasts: { near: 1, low: "reese", feet: [0, 2, 4, 6, 8, 10, 12, 14], eases: -0.2 },
 };

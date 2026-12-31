@@ -93,8 +93,8 @@ function present(song) {
   const { remix, track, name } = shown = queue.near = song;
   if (awaited === song) awaited = null;
   sound.src = remix.url;
-  Object.assign(by("save"), { href: remix.url, download: `${plain(name)} (amenable ${remix.take}).wav` });
-  by("facts").textContent = `${song.artist ? `${song.artist}. ` : ""}${Math.round(track.bpm)} to ${remix.tempo} BPM, ${track.key}, take ${remix.take}${track.cut ? ". Only the first eight minutes of it were used." : ""}`;
+  Object.assign(by("save"), { href: remix.url, download: `${plain(name)} (amenable ${remix.take}, ${plain(remix.called)}).wav` });
+  by("facts").textContent = `${song.artist ? `${song.artist}. ` : ""}${Math.round(track.bpm)} to ${remix.tempo} BPM, ${track.key}, take ${remix.take}: ${remix.called}${track.cut ? ". Only the first eight minutes of it were used." : ""}`;
   view();
   picture.show(remix, track);
   tick();

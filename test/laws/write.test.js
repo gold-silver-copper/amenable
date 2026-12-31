@@ -3,9 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { random } from "../../music/random.js";
 import { copied, hats, under808 } from "../../remix/borrowed.js";
-import { breakbeat } from "../../remix/breaks.js";
+import { BEATS, KITS, SQUARE, TREATS, breakbeat } from "../../remix/breaks.js";
 import { cleaned, listen } from "../../remix/listen.js";
+import { MAKERS, makerOf } from "../../remix/makers.js";
 import { told } from "../../remix/stems.js";
+import { KITS as DRUMS } from "../../players/drums-kits.js";
+import { MOODS } from "../../remix/turns.js";
 import { TRICKS } from "../../remix/tricks.js";
 import { agreed, fit, struckIn, write } from "../../remix/write.js";
 import { alone, loop, song, tone, weather, whole } from "../tracks.js";
@@ -48,7 +51,7 @@ test("who knows where somebody sings cuts where he takes breath, and makes an in
 test("it is taken apart somewhere, no trick twice before all have been, and an 808 never speaks over himself", () => each((score, _, what) => {
   const tricks = score.scenes.flatMap((s) => s.tricks ?? []);
   assert.ok(tricks.length, what); assert.equal(new Set(tricks.slice(0, 8)).size, Math.min(8, tricks.length), `${what}: ${tricks}`);
-  assert.ok(score.scenes.some((s) => /trap|witch/.test(s.name)) && score.lows.length > 3, what);
+  if (score.scenes.some((s) => /trap|witch/.test(s.name))) assert.ok(score.lows.length > 3, what);
   score.lows.forEach((e, i, line) => {
     assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames && e.midi > 16 && e.midi < 60 && e.vel > 0 && e.vel <= 1, `${what}: ${JSON.stringify(e)}`);
     if (i) assert.ok(line[i - 1].f + line[i - 1].n <= e.f + 2, `${what} at ${e.f}`);
@@ -128,7 +131,7 @@ test("no two drops are wound up to, or come into, alike; and no four bars are th
   const rises = of(score, "rise").map((s) => s.way), entries = score.scenes.filter((s) => /hook|other|all/.test(s.name)).map((s) => s.way);
   assert.ok(rises.length && [...rises, ...entries].every(Boolean), what);
   assert.equal(new Set(rises).size, rises.length, `${what}: ${rises}`); entries.forEach((way, i) => { assert.notEqual(way, entries[i - 1], what); assert.equal(new Set(entries.slice(0, 5)).size, Math.min(5, entries.length), `${what}: ${entries}`); });
-  assert.equal(new Set(score.loops.map((l) => l.kit)).size, 4, what);
+  assert.equal(score.loops.length, 6); assert.ok(new Set(score.loops.map((l) => l.kit)).size >= 4 && new Set(score.loops.map((l) => l.beat)).size >= 3, what);
   for (const s of score.scenes.filter((s) => /hook|other|all|knife/.test(s.name))) for (let b = 4; b < s.bars; b += 4) assert.notEqual(face(s.f + 16 * b * score.step, 4, [...score.strokes, ...score.cuts]), face(s.f + 16 * (b - 4) * score.step, 4, [...score.strokes, ...score.cuts]), `${what}, ${s.name}`);
 }));
 test("before a drop nothing is struck", () => each((score, _, what) => {
@@ -149,6 +152,32 @@ test("a tune over a phrase takes its notes from it", () => {
   const heard = { key: { tonic: 0, mode: "major" }, within: (b) => b, of: () => Float32Array.from({ length: 12 }, (_, i) => (i === 0 || i === 4 || i === 7 ? 1 : 0)) };
   const notes = agreed({ heard, slice: { note: 0 }, twice: 1 }, [0, 2, 5, 9, 12, -1].map((semis, at) => ({ at, semis })), { beat: 0 }).map((w) => (((w.semis) % 12) + 12) % 12);
   assert.ok(notes.every((n) => [0, 4, 7].includes(n)), notes.join(" "));
+});
+test("nine make a remix: a little of all first, and then nobody twice before all have had a turn", () => {
+  for (const seed of ["a", "b", "c"]) {
+    const track = random(seed), all = Array.from({ length: 25 }, (_, i) => makerOf(track, i + 1)), many = Object.keys(MAKERS).length;
+    assert.equal(all[0], "everybody"); assert.equal(new Set(all.slice(0, many)).size, many); assert.equal(new Set(all.slice(many, 2 * many - 1)).size, many - 1);
+    all.forEach((name, i) => { if (i) assert.notEqual(name, all[i - 1]); });
+  }
+  assert.notDeepEqual(Array.from({ length: 8 }, (_, i) => makerOf(random("a"), i + 2)), Array.from({ length: 8 }, (_, i) => makerOf(random("b"), i + 2)));
+  for (const [name, m] of Object.entries(MAKERS)) {
+    assert.ok(m.beats.every((x) => BEATS[x]) && m.kits.every((x) => KITS[x]) && m.treats.every((x) => TREATS[x]), name);
+    assert.ok(m.beats.some((x) => SQUARE.includes(x)) && m.moods.some((x) => MOODS[x].hands) && m.moods.every((x) => MOODS[x]), name);
+  }
+});
+test("what two of them make of a song is not alike", () => {
+  const scores = Array.from({ length: 9 }, (_, i) => write(TRACKS.song, i + 1)), told = new Set(scores.map((s) => s.scenes.map((x) => x.name).join()));
+  assert.equal(new Set(scores.map((s) => s.maker)).size, 9); assert.ok(told.size > 5, `${told.size}`); assert.ok(new Set(scores.map((s) => s.tempo)).size > 3);
+  assert.ok(new Set(scores.flatMap((s) => s.loops.map((l) => l.kit))).size > 12);
+});
+test("every way of drumming is one: hard hands, feet that are not under them, each stroke once; and each kit has all of it", () => {
+  for (const beat of Object.keys(BEATS)) for (let i = 0; i < 40; i++) {
+    const kit = Object.keys(KITS)[i % Object.keys(KITS).length], { strokes, late } = breakbeat(random(`${beat}${i}`), kit, [], beat, Object.keys(TREATS)[i % Object.keys(TREATS).length]), hands = strokes.filter((e) => e.hit === "snare" && e.vel === 1), feet = strokes.filter((e) => e.hit === "kick" && e.vel >= 0.7);
+    assert.ok(hands.length > 1 && feet.length > 1, `${beat}: ${hands.length} and ${feet.length}`); assert.ok(strokes.every((e) => Number.isInteger(e.at) && e.at >= 0 && e.at < 32 && e.vel > 0 && e.vel <= 1), beat);
+    assert.equal(new Set(strokes.map((e) => `${e.at}${e.hit}`)).size, strokes.length, beat); assert.ok(late.every((x) => x >= 0 && x < 0.06));
+    const { as = {} } = KITS[kit]; for (const { hit } of strokes) assert.ok(DRUMS[kit].hits[as[hit] ?? hit], `the ${kit} kit has no ${as[hit] ?? hit}`);
+    if (SQUARE.includes(beat)) assert.ok(hands.filter((e) => e.at % 8 === 4).length >= 3, beat);
+  }
 });
 test("breaks are breaks: a foot on the one, hands apart from feet, ghosts between, and no two the same", () => {
   const all = Array.from({ length: 60 }, (_, i) => breakbeat(random(i), ["break", "studio", "room", "wood", "steel", "cellar", "tight-heavy"][i % 7]));

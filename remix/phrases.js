@@ -77,9 +77,9 @@ function partsOf({ all, kin }, long, bars) {
 
 /**
  * The track's own way as scenes of a remix, in its own order: `{ name, phrases }` each. Its first loud part is the first
- * drop, its loudest late one the last, and between them it breathes where it is quietest itself. Nothing for a track too short to have a way.
+ * drop, its loudest late one the last, and between them it breathes where it is quietest itself. What becomes of the others is `maker`'s to say (makers.js). Nothing for a track too short to have a way.
  */
-export function journey(rand, found, long, bars) {
+export function journey(rand, found, long, bars, maker) {
   if (bars < 7 * long) return null;
   const parts = partsOf(found, long, bars).map((phrases) => ({ phrases, loud: Math.sqrt(phrases.reduce((s, p) => s + p.loud ** 2, 0) / phrases.length) }));
   const total = () => parts.reduce((n, p) => n + p.phrases.length, 0);
@@ -94,7 +94,7 @@ export function journey(rand, found, long, bars) {
   const top = Math.max(...parts.map((p) => p.loud)), under = parts.map((p) => 20 * Math.log10((p.loud + 1e-5) / top)), most = (from, to, worth) => { let who = from; for (let i = from; i <= to; i++) if (worth(i) > worth(who)) who = i; return who; };
   const last = most(Math.max(2, n >> 1), n - 1, (i) => under[i] + 0.3 * i), loud = under.findIndex((x, i) => x > -2.5 && i > 0 && i <= last - 2);
   const first = loud >= 0 ? loud : most(0, last - 2, (i) => under[i]), still = most(first + 1, last - 1, (i) => 0.4 * i - under[i]);
-  const strong = rand.pick(["knife", "other", "cut", "other"], ["other", "knife", "other", "cut"], ["cut", "knife", "other", "other"]), soft = rand.pick(["trap", "witch", "verse", "cut"], ["witch", "verse", "trap", "cut"], ["trap", "verse", "witch", "cut"]);
+  const from = (all) => { const k = rand.int(0, all.length - 1); return [...all.slice(k), ...all.slice(0, k)]; }, strong = from(maker.strong), soft = from(maker.soft), slows = maker.soft.some((x) => x === "trap" || x === "witch");
   let [a, b] = [0, 0];
   const scenes = parts.map(({ phrases }, i) => {
     const name = i === first ? "hook" : i === last ? "all" : i === still ? "still" : i === 0 ? "intro" : i === n - 1 ? "end" : i < first ? "verse" : under[i] > -2.5 ? strong[a++ % 4] : soft[b++ % 4];
@@ -108,7 +108,7 @@ export function journey(rand, found, long, bars) {
   // (Somewhere on the way it is taken apart, and somewhere it slows down, if there is any way between the drops.)
   const between = scenes.map((s, i) => i).filter((i) => i > first && i < last && i !== still), is = (name) => scenes.some((s) => s.name === name);
   if (between.length && !is("knife")) scenes[between.reduce((a, i) => (under[i] > under[a] ? i : a))].name = "knife";
-  if (between.length > 1 && !is("trap") && !is("witch")) scenes[between.filter((i) => scenes[i].name !== "knife").reduce((a, i) => (under[i] < under[a] ? i : a))].name = rand.pick("trap", "witch");
+  if (slows && between.length > 1 && !is("trap") && !is("witch")) scenes[between.filter((i) => scenes[i].name !== "knife").reduce((a, i) => (under[i] < under[a] ? i : a))].name = rand.pick("trap", "witch");
   if (last === n - 1) scenes.push({ name: "end", phrases: scenes[last].phrases.slice(-1) });
   // What comes next winds up out of the end of what was.
   for (const i of [last, first]) {
@@ -120,6 +120,6 @@ export function journey(rand, found, long, bars) {
   // (Where there was no room for them on the way, a scene is made for them out of what stands beside it.)
   const where = (name) => scenes.findIndex((s) => s.name === name);
   if (where("knife") < 0) scenes.splice(where("hook") + 1, 0, { name: "knife", phrases: scenes[where("hook")].phrases.slice(-2) });
-  if (where("trap") < 0 && where("witch") < 0) scenes.splice(where("still"), 0, { name: rand.pick("trap", "witch"), phrases: scenes[where("still")].phrases.slice(0, 2) });
+  if (slows && where("trap") < 0 && where("witch") < 0) scenes.splice(where("still"), 0, { name: rand.pick("trap", "witch"), phrases: scenes[where("still")].phrases.slice(0, 2) });
   return scenes;
 }

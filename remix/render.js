@@ -221,7 +221,7 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
   const strokes = only.includes("source") ? yield* within(struckOf(track, [...asked(score, heard)], heard, kept), 0, 0.3) : NOTHING;
   // (A track that is all strokes keeps them: there would be nothing left of it.)
   const spare = 1 - clamp((strokes.share - 0.35) / 0.4, 0, 0.85), tapes = [];
-  for (const [i, loop] of score.loops.entries()) tapes.push(yield* within(taped(loop), 0.3 + 0.015 * i, 0.315 + 0.015 * i));
+  for (const [i, loop] of score.loops.entries()) tapes.push(yield* within(taped(loop), 0.3 + (0.06 * i) / score.loops.length, 0.3 + (0.06 * (i + 1)) / score.loops.length));
 
   // Tracks differ, and so do breaks: eight bars of the first drop are played unheard, to see who is in whose way.
   const all = { heard, track, strokes, spare, tapes, only }, drop = score.scenes.find((s) => s.name === "hook"), trims = { source: 1, bass: 1, low: {} }, usual = { ...trims };

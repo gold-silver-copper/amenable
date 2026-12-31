@@ -38,12 +38,12 @@ for (const file of files) {
     const m0 = measure(clean.l, clean.r);
     console.log(`  song   bands ${m0.bands.map((x) => x.toFixed(0)).join(" ")} | punch ${m0.punch.toFixed(1)} moved ${m0.moved.toFixed(1)} range ${m0.range.toFixed(1)}`);
     if (only) { const s = write(heard, 1); console.log(`  way ${s.tempo} sped ${s.speed.toFixed(2)}: ${s.scenes.map((x) => `${x.name}${x.bars}@${x.from}`).join(" ")}`); rmSync(at, { recursive: true, force: true }); }
-    for (const take of only ? [] : [1]) {
+    for (const take of only ? [] : (process.env.TAKES ?? "1").split(" ").map(Number)) {
       const t2 = performance.now(), s = write(heard, take), { l, r, meters, lift } = whole(render(s, heard, clean, { kept })), m = measure(l, r);
-      if (!check) writeFileSync(join(at, `take ${take}.wav`), new Uint8Array(wavOf(l, r)));
+      if (!check) writeFileSync(join(at, `take ${take} ${s.called}.wav`), new Uint8Array(wavOf(l, r)));
       const holes = []; for (let k = 0; k + RATE < l.length - 3 * RATE; k += RATE / 2) if (rms(l, k, k + RATE) < 0.01) holes.push((k / RATE).toFixed(0));
       const parts = s.scenes.map((x) => ({ ...x, was: db(rms(clean.l, heard.at(4 * x.from), heard.at(4 * x.from + 16))) })), top = Math.max(...parts.map((p) => p.was));
-      console.log(`  take ${take}: ${s.tempo} BPM, sped ${s.speed.toFixed(2)}, up ${s.semis.toFixed(1)}, ${(l.length / RATE).toFixed(0)} s in ${((performance.now() - t2) / 1000).toFixed(0)} s; bands ${m.bands.map((x) => x.toFixed(0)).join(" ")} | punch ${m.punch.toFixed(1)} moved ${m.moved.toFixed(1)} range ${m.range.toFixed(1)}; lifted ${lift.toFixed(1)}; holes ${holes.join(" ") || "none"}`);
+      console.log(`  take ${take}: ${s.called}, ${s.tempo} BPM, sped ${s.speed.toFixed(2)}, up ${s.semis.toFixed(1)}, ${(l.length / RATE).toFixed(0)} s in ${((performance.now() - t2) / 1000).toFixed(0)} s; bands ${m.bands.map((x) => x.toFixed(0)).join(" ")} | punch ${m.punch.toFixed(1)} moved ${m.moved.toFixed(1)} range ${m.range.toFixed(1)}; lifted ${lift.toFixed(1)}; holes ${holes.join(" ") || "none"}`);
       console.log(`    way: ${parts.map((p, i) => `${p.name}${p.bars}@${p.from}(${(p.was - top).toFixed(0)};${db(meters[i].source).toFixed(0)}/${db(meters[i].drums).toFixed(0)}/${db(Math.hypot(meters[i].bass, meters[i].low)).toFixed(0)})`).join(" ")}`);
     }
   } catch (error) { console.log(`SONG ${name}: FAILS ${error.stack}`); }
