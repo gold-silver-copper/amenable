@@ -2,13 +2,16 @@
 // It says what holds and what does not, and leaves pictures in out/.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { freemem } from "node:os";
 import { serve } from "../serve.js";
 import { firefox } from "./firefox.js";
 import { loop, song, wavFile } from "./tracks.js";
 
 const [which = "firefox", mp3] = process.argv.slice(2), server = await serve(0), site = `http://localhost:${server.address().port}/`;
 let failed = 0;
-const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`${holds ? "holds" : "FAILS"}  ${what}${seen === "" ? "" : `  (${seen})`}`); };
+const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`${holds ? "holds" : "FAILS"}  ${what}${seen === "" ? "" : `  (${seen})`}  [${(freemem() / 2 ** 30).toFixed(1)} GB free]`); };
+// (A machine that has no memory left answers nothing: how much there is, all the while.)
+let least = Infinity; setInterval(() => { const free = freemem() / 2 ** 30; if (free < least - 0.5) { least = free; console.log(`  ${free.toFixed(1)} GB free`); } }, 500).unref();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync("out", { recursive: true });
 
