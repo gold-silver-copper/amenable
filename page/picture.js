@@ -31,8 +31,8 @@ export class Picture {
       const b = bars[i], from = b.f - b.first * b.step, at = (k) => x(from + k * b.step), thick = Math.max(3, 4 + 7 * b.heat);
       g.globalAlpha = 0.28; for (let k = Math.ceil(b.first / 4) * 4; k < b.S; k += 4) g.fillRect(at(k), k ? low : high * 0.6, 1, k ? h - low : h - high * 0.6);
       for (const [row, alpha, fat] of [[b.drawn.song, 0.62, thick], [b.drawn.voice, 1, thick * 0.55]]) for (const [a, n, where, how] of row) {
-        // (A piece is drawn as steep as the song would go: twenty-four seconds from its bottom to its top, over and over.)
-        const page = (where * span) / 48000 / 24, y = low - (page - Math.floor(page)) * tall, rise = ((n * b.step) / 48000 / 24) * tall * (how & 1 ? -1 : how & 8 ? 0.35 : 1), X = at(Math.max(a, b.first)), Z = at(a + n) - 1.5;
+        // (A piece is drawn as steep as the song would go: twelve seconds from its bottom to its top, over and over.)
+        const page = (where * span) / 48000 / 12, y = low - (page - Math.floor(page)) * tall, rise = ((n * b.step) / 48000 / 12) * tall * (how & 1 ? -1 : how & 8 ? 0.35 : 1), X = at(Math.max(a, b.first)), Z = at(a + n) - 1.5;
         g.globalAlpha = alpha; g.lineWidth = how & 2 ? fat * 0.6 : how & 4 ? fat * 1.7 : fat;
         g.setLineDash(how & 16 ? [4, 4] : []); g.beginPath(); g.moveTo(X, y); g.lineTo(Math.max(X + 1.5, Z), Math.max(high * 0.7, y - rise)); g.stroke();
       }

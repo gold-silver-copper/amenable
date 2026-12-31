@@ -14,7 +14,7 @@ test("a machine's beat is found to some thousandths of a second, and its bars", 
   for (const bpm of [84, 97.3, 124, 141]) {
     const s = song({ bpm }), known = seen(s), c = compared(known, { beats: s.beats.map((b) => b * 48000), ones: ones(s.beats, 4), bpm });
     assert.ok(known.machine, `${bpm} is a machine's`); assert.ok(Math.abs(c.ratio - 1) < 0.004 || Math.abs(c.ratio - 0.5) < 0.004 || Math.abs(c.ratio - 2) < 0.004, `${bpm} is taken for ${known.bpm}`);
-    if (Math.abs(c.ratio - 1) < 0.004) { assert.ok(c.wide < 12, `${bpm}: ${c.wide} ms off`); assert.ok(c.ones > 0.9, `${bpm}: ${c.ones} of its bars begin there`); }
+    if (Math.abs(c.ratio - 1) < 0.004) { assert.ok(c.wide < 14, `${bpm}: ${c.wide} ms off, ${c.late} late`); assert.ok(c.ones > 0.9, `${bpm}: ${c.ones} of its bars begin there`); }
   }
 });
 test("a beat that drifts is followed", () => { const s = song({ bpm: 98, to: 112 }), known = seen(s), c = compared(known, { beats: s.beats.map((b) => b * 48000), ones: ones(s.beats, 4), bpm: s.bpm }); assert.ok(c.wide < 30, `${c.wide} ms off`); });

@@ -50,9 +50,15 @@ export function looks({ l, r }) {
     for (let i = 1; i < N / 2; i++) {
       const p = re[i] ** 2 + im[i] ** 2, f = (i * RATE) / N; now[i] = Math.log1p(10 * Math.sqrt(p)); if (now[i] > was[i]) struck[t] += now[i] - was[i];
       const k = EDGES.findIndex((e) => f < e) - 1; if (k >= 0) band[k] += p;
-      if (f > 250 && f < 2500) note[((Math.round(12 * Math.log2(f / 440)) % 12) + 21) % 12] += Math.sqrt(p) / f;
     }
     was = now; bands.push(band); notes.push(note);
+  }
+  // (Notes want a longer look, or those of a song that was moved by a semitone are not the same notes.)
+  const M = 16384, long = new Fft(M), v = hann(M), a = new Float64Array(M), b = new Float64Array(M);
+  for (let t = 0; t < many; t += 10) {
+    for (let i = 0; i < M; i++) { a[i] = (l[t * HOP + i - M / 2] ?? 0) * v[i]; b[i] = (r[t * HOP + i - M / 2] ?? 0) * v[i]; }
+    long.run(a, b); const note = notes[t]; let was = 0;
+    for (let i = 60; i < 850; i++) { const m = Math.hypot(a[i], b[i]); if (m > was && m > Math.hypot(a[i + 1], b[i + 1])) note[((Math.round(12 * Math.log2((i * RATE) / M / 440)) % 12) + 21) % 12] += Math.sqrt(m); was = m; }
   }
   return { struck, bands, notes };
 }

@@ -108,7 +108,7 @@ function* paced(on) {
     for (let k = 0; k < PACES.length; k++) {
       // (A pace may drift; that it jumps is dear.)
       let [high, who] = [-Infinity, k];
-      for (let j = 0; j < PACES.length; j++) { const d = Math.abs(j - k), x = best[j] - Math.min(1.2, d <= 2 ? 0.03 * d : 0.12 * d); if (x > high) { high = x; who = j; } }
+      for (let j = 0; j < PACES.length; j++) { const d = Math.abs(j - k), x = best[j] - Math.min(2.5, d <= 2 ? 0.03 * d : 0.12 * d); if (x > high) { high = x; who = j; } }
       next[k] = high + said[k] / top; back[k] = who;
     }
     best = next; came.push(back);
@@ -163,6 +163,8 @@ function* straight(on, near) {
   let best = [near, -1];
   // (A song that drifts is still told by its eighths: so sharpness is of the whole row and not of one wave.)
   for (let p = near * 0.985; p <= near * 1.015; p += fine) { const s = sharp(p); if (s > best[1]) best = [p, s]; if (Math.round(p / fine) % 40 === 0) yield 0; }
+  // (And once more, much finer: a hundredth of a beat a minute is a tenth of a second at the end of a song.)
+  for (let p = best[0] - 1.5 * fine, end = best[0] + 1.5 * fine; p <= end; p += fine / 10) { const s = sharp(p); if (s > best[1]) best = [p, s]; yield 0; }
   const [p] = best, own = folded(on, p), long = Math.max(8 * p, Math.min(n / 6, 24 * LOOKS));
   let [good, all] = [0, 1e-9];
   for (let from = 0; from + long <= n + 1; from += long) { const { by, much } = turnedBy(folded(on, p, Math.round(from), Math.round(from + long)), own), w = Math.max(0, much); all += w; if (Math.abs(by * p) / LOOKS < 0.018) good += w; }
@@ -175,17 +177,19 @@ function* straight(on, near) {
 
 /** How much later than the looks say things are struck, in samples: the mean rise of the sound about all beats at once, for one is told badly and three hundred well. (Of how it moves and not of how loud it is: a big drum is only loud some time after it is struck.) */
 function lateness(x, beats) {
-  const step = 32, half = 45, rise = new Float64Array(2 * half);
-  for (const b of beats) {
+  const step = 32, half = 45, all = beats.flatMap((b) => {
     const from = Math.round(b) - half * step;
-    if (from < 200 || from + (2 * half + 4) * step > x.length) continue;
-    const e = Array.from({ length: 2 * half + 4 }, (_, k) => { let s = 1e-9; for (let i = from + k * step; i < from + (k + 1) * step; i++) { const d = x[i] - x[i - 1]; s += d * d; } return s; }), loud = e.reduce((a, b) => a + b);
-    for (let k = 2; k < 2 * half; k++) rise[k] += Math.max(0, e[k] + e[k + 1] - e[k - 1] - e[k - 2]) / loud;
-  }
-  let top = 0;
-  for (let k = 2; k < 2 * half; k++) top = Math.max(top, rise[k] * (1 - (0.5 * Math.abs(k - half)) / half));
-  for (let k = 2; k < 2 * half; k++) if (rise[k] * (1 - (0.5 * Math.abs(k - half)) / half) > 0.5 * top) return (k - half) * step;
-  return 0;
+    if (from < 200 || from + (2 * half + 4) * step > x.length) return [];
+    const e = Float64Array.from({ length: 2 * half + 4 }, (_, k) => { let s = 1e-9; for (let i = from + k * step; i < from + (k + 1) * step; i++) { const d = x[i] - x[i - 1]; s += d * d; } return s; });
+    return [[e, e.reduce((a, b) => a + b)]];
+  }), usual = mean(all.map(([, loud]) => loud)) || 1, rise = new Float64Array(2 * half);
+  // (Where little is to be heard little is to be learnt.)
+  for (const [e, loud] of all) for (let k = 2; k < 2 * half; k++) rise[k] += Math.max(0, e[k] + e[k + 1] - e[k - 1] - e[k - 2]) / Math.sqrt(loud * (loud + usual));
+  const smooth = rise.map((y, k) => (y + 0.7 * ((rise[k - 1] ?? 0) + (rise[k + 1] ?? 0))) * (1 - (0.5 * Math.abs(k - half)) / half));
+  let who = half; for (let k = 2; k < 2 * half - 1; k++) if (smooth[k] > smooth[who]) who = k;
+  if (!(smooth[who] > 0)) return 0;
+  for (let k = Math.max(2, who - 5); k < who; k++) if (smooth[k] > 0.6 * smooth[who]) { who = k; break; }
+  return (who - half) * step;
 }
 
 // ---- Bars ----
@@ -211,11 +215,11 @@ export function barred({ low, high, struck, loud, count }, turns = null) {
   const jump = Float32Array.from({ length: count }, (_, b) => (b < 8 || b + 8 > count ? 0 : Math.abs(10 * Math.log10((power[b + 8] - power[b] + 1e-5) / (power[b] - power[b - 8] + 1e-5))))), jumps = [];
   for (let b = 8; b + 8 <= count; b++) if (jump[b] > 2 && jump.subarray(b - 7, b + 8).every((x) => x <= jump[b])) jumps.push([b, Math.min(8, jump[b])]);
   const rows = [[l, 1], [h, 1], [s, 1], ...(turns ? [[t, 1.5]] : [])], threes = comes(rows, 3) + comes(rows, 6) + comes(rows, 9), fours = comes(rows, 4) + comes(rows, 8) + comes(rows, 12);
-  const meter = count > 30 && threes > 0.45 && threes > fours + 0.25 ? 3 : 4;
+  const meter = count > 30 && threes > 0.45 && threes > fours + 0.3 ? 3 : 4;
   const about = (row, k) => { let [on, n] = [0, 0]; for (let b = k % meter; b < count; b += meter) { on += row[b]; n++; } return on / Math.max(1, n); };
   const jumped = (k) => { let [on, all] = [0, 10]; for (const [b, x] of jumps) { all += x; if (b % meter === k) on += x; } return on / all; };
   const all = Array.from({ length: meter }, (_, k) => 0.8 * about(l, k) + 1.6 * jumped(k) + (turns ? 1.5 * about(t, k) : 0) + (meter === 4 ? 0.3 * about(l, k + 2) - 0.5 * (about(l, k + 1) + about(l, k + 3)) * 0.5 + 0.35 * (about(h, k + 1) + about(h, k + 3) - about(h, k) - about(h, k + 2)) : 0));
-  return { meter, first: all.indexOf(Math.max(...all)) };
+  return { meter, threes, fours, first: all.indexOf(Math.max(...all)) };
 }
 
 /** What is known of a song. Places in it are its own beats, from the first beat of its first bar; `at` gives their samples. It learns more: `study.js` and `singer.js` add to it. */
@@ -245,7 +249,9 @@ export function* glance(song) {
   // Whoever plays by hand is followed, but not into each of his slips.
   else beats = found.map((_, i) => { const a = Math.max(0, i - 2), z = Math.min(found.length - 1, i + 2); let [n, sx, sy, sxy, sxx] = [0, 0, 0, 0, 0]; for (let k = a; k <= z; k++) { const u = k - i; n++; sx += u; sy += found[k]; sxy += u * found[k]; sxx += u * u; } const slope = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1); return ((sy - slope * sx) / n) * HOP; });
   if (beats.length < 2) beats = [0, usual * HOP];
-  const late = lateness(x, beats); beats = beats.map((b) => b + late);
+  // (A machine that is late by more at the end than at the beginning is a little slower than was thought.)
+  const half = beats.length >> 1, late = one && beats.length > 60 ? [lateness(x, beats.slice(0, half)), lateness(x, beats.slice(half))] : null, all = lateness(x, beats), by = late && Math.abs(late[1] - late[0]) < 0.03 * RATE ? (late[1] - late[0]) / half : 0;
+  beats = beats.map((b, i) => b + all + by * (i - half));
   // (What stands out between the beats more than on them is the beat.)
   let grid = ended(beats, frames);
   const [full, low] = [seen.all, seen.low].map((row) => cellsOf(row, grid)), sum = (k) => { let s = 0; for (let c = k; c < full.length; c += CELLS) s += full[c] * 0.5 + low[c]; return s; };

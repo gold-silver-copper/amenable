@@ -34,7 +34,7 @@ async function sound() {
   out.port.postMessage({ port: true }, [port1]); tell({ does: "sound" }, [port2]);
   out.port.onmessage = ({ data }) => {
     live.heard = data;
-    if (data.top > 0.001 && live.first === null && live.given) { live.first = performance.now() - live.given; }
+    if (data.top > 0.001 && data.heard > 0 && live.ready && live.first === null && live.given) { live.first = performance.now() - live.given; }
     if (data.over && !live.over && live.ready) { live.over = true; ended(); }
   };
 }
@@ -91,8 +91,8 @@ function heard(m) {
   if (m.answered) live.answers.push(m);
   if (m.saving !== undefined) note(`It plays to the end for the file: ${Math.round(100 * Math.min(1, m.saving))}%`);
   if (m.file) {
-    const a = document.createElement("a"), url = URL.createObjectURL(new Blob([m.file], { type: "audio/wav" }));
-    a.href = url; a.download = `${live.now?.name ?? "amenable"} (breakcore, live ${live.seed}).wav`; live.saved = { url, name: a.download, bytes: m.file.byteLength }; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); note(`Saved, ${clock((m.file.byteLength - 44) / 4 / RATE)} long.`); by("save").disabled = false;
+    const a = document.createElement("a"), blob = new Blob([m.file], { type: "audio/wav" }), url = URL.createObjectURL(blob);
+    a.href = url; a.download = `${live.now?.name ?? "amenable"} (breakcore, live ${live.seed}).wav`; live.saved = { blob, name: a.download }; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); note(`Saved, ${clock((m.file.byteLength - 44) / 4 / RATE)} long.`); by("save").disabled = false;
   }
 }
 function facts() {
