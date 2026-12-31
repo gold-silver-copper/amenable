@@ -22,7 +22,7 @@ jobs:
       - run: |
           mkdir -p out/real
           printf '%s\n' "dubstep 3" "trap 2" "trap 7" "baroque 4" "witch-house 1" "dungeon-synth 2" "black-metal 3" "thall 1" "breakstep 2" "breakcore 5" "breakcore 2" "dubstep 1" "black-metal 1" "witch-house 4" |
-            xargs -P 4 -I{} sh -c 'set -- {}; node --max-old-space-size=3500 test/real.js /tmp/lantern "$1" "$2" 0 > "out/real/$1-$2.txt" 2>&1 || echo "FAILED $1 $2"'
+            xargs -P 4 -I{} sh -c 'set -- {}; node --max-old-space-size=3500 test/real.js /tmp/lantern "$1" "$2" 1 > "out/real/$1-$2.txt" 2>&1 || echo "FAILED $1 $2"'
           cat out/real/*.txt
       # To be listened to, and to be looked at.
       - if: always()

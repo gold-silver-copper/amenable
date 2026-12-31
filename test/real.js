@@ -40,7 +40,6 @@ const ratio = heard.bpm / score.bpm, ones = inside.filter((b) => b.one), right =
 const key = readKey(made.key), pcs = (tonic, scale) => new Set(scale.map((s) => (tonic + s) % 12)), theirs = pcs(key.tonic, key.scale), mine = pcs(heard.key.tonic, SCALES[heard.key.mode]);
 console.log(`${name}: ${made.kind ?? ""} ${score.bpm} BPM in ${meter}, ${score.bars} bars, ${(full / RATE).toFixed(0)} s, ${made.key}; ${score.players.join(" ")}`);
 console.log(`BEAT ${name} found ${heard.bpm.toFixed(1)} (x${ratio.toFixed(2)}), off by ${(1000 * errors[errors.length >> 1]).toFixed(0)} ms, 90% within ${(1000 * errors[Math.floor(0.9 * errors.length)]).toFixed(0)} ms; ones right ${(100 * right).toFixed(0)}%; sure ${heard.sure.toFixed(2)}; loop ${heard.loop}; in ${heard.meter}, it is in ${meter}`);
-for (const t of heard.tried) console.log(`TRIED ${name} from ${t.from}: hit ${t.hit.toFixed(2)} bars ${t.much.toFixed(2)} in ${t.meter} first ${t.first}; its beats lie ${(1000 * [...Array.from(inside, ({ f }) => f)].slice(8, 200).map((f) => { let near = 9; for (let b = 0; b < own.length - 1; b++) near = Math.min(near, Math.abs(own[b] + ((own[b + 1] - own[b]) * (t.from - (heard.from ?? 0))) / 4 - f) / RATE); return near; }).sort((a, b) => a - b)[40]).toFixed(0)} ms from true ones`);
 console.log(`KEY ${name} ${made.key} heard as ${heard.key.tonic} ${heard.key.mode} (${heard.key.sure.toFixed(2)}), ${[...theirs].filter((x) => mine.has(x)).length} of ${theirs.size} notes shared; tuned ${heard.tuning.toFixed(2)}`);
 if (alone) {
   const usual = { ...TOLD };

@@ -317,7 +317,7 @@ function keyOf(chroma, bass) {
 /**
  * How many beats its bars have, four or three, and which is the first: something low falls on it, the notes change with it, and in
  * four what cracks does so one and three beats later. It is in three if every third beat stands out from the others much more
- * than every fourth does. `much` says how plain that is.
+ * than every fourth does.
  */
 function barsOf(seen, chroma, beats) {
   const many = beats.length - 1, low = [], crack = [], turns = [];
@@ -376,23 +376,15 @@ export function* listen({ l, r }) {
   const period = yield* paced(seen.struck, 0.35, 0.55), found = yield* beaten(seen.struck, period, 0.55, 0.65);
   const grid = gridOf(x, found, period), loop = loopOf(x.length, grid);
   const there = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
-  // Its notes are read a quarter of a beat at a time, so that they can be put together again for any other beat.
+  // Its notes are read a quarter of a beat at a time, so that they can be put together again for beats of another length.
   const quarters = Float64Array.from({ length: 4 * (there.length - 1) + 1 }, (_, i) => { const k = Math.min(there.length - 2, i >> 2); return there[k] + ((there[k + 1] - there[k]) * (i - 4 * k)) / 4; }), notes = yield* sung(x, quarters, 0.65, 0.95);
   const laid = (from, long) => {
     const many = Math.floor((quarters.length - 1 - from) / long), sum = (rows) => Array.from({ length: many }, (_, b) => { const out = new Float32Array(12); for (let q = 0; q < long; q++) for (let i = 0; i < 12; i++) out[i] += rows[from + b * long + q][i]; return out; });
     return { beats: Float64Array.from({ length: many + 1 }, (_, b) => quarters[from + b * long]), chroma: sum(notes.chroma), bass: sum(notes.bass), pure: Float32Array.from({ length: many }, (_, b) => { let p = 0; for (let q = 0; q < long; q++) p += notes.pure[from + b * long + q] / long; return p; }) };
   };
-  // A break that is cut up strikes hardest where no beat is. So each quarter is asked whether it would make the better beat: by what stands under the bars it would give.
-  let best = null;
-  const tried = [];
-  for (const from of loop || there.length < 26 ? [0] : [0, 1, 2, 3]) {
-    const it = laid(from, 4), bars = loop || it.beats.length <= 8 ? { meter: 4, first: 0, much: 0 } : barsOf(seen, it.chroma, it.beats), hit = mean(Array.from(it.beats, (b) => Math.min(3, Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)))));
-    const much = bars.much + 0.4 * hit + (from ? 0 : 0.25);
-    tried.push({ from, hit, ...bars });
-    if (!best || much > best.much) best = { ...bars, from, much };
-  }
   // (A bar of three is laid over four beats: so every bar of it is one of ours, and it goes three against four.)
-  const { meter } = best, first = meter === 3 ? 0 : best.first, { beats, chroma, bass, pure } = meter === 3 ? laid(best.from + 4 * best.first, 3) : laid(best.from, 4), { tuning } = notes;
+  const four = laid(0, 4), { meter, first: one } = !loop && four.beats.length > 8 ? barsOf(seen, four.chroma, four.beats) : { meter: 4, first: 0 };
+  const { beats, chroma, bass, pure } = meter === 3 ? laid(4 * one, 3) : four, first = meter === 3 ? 0 : one, { tuning } = notes;
   const cells = (beats.length - 1) * CELLS;
   const [attacks, struck, low, loud, bright] = [new Float64Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells)];
   for (let c = 0; c < cells; c++) {
@@ -408,5 +400,5 @@ export function* listen({ l, r }) {
   const on = Array.from(beats, (b) => Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)));
   const bpm = (60 * RATE * (beats.length - 1)) / (beats.at(-1) - beats[0]);
   // How much the beat can be heard: with none this is about what any other look has.
-  return new Heard({ frames: x.length, beats, first, meter, tried, from: best.from, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
+  return new Heard({ frames: x.length, beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
 }
