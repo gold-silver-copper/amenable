@@ -19,16 +19,21 @@ const breath = () => new Promise((done) => { waiting.push(done); door.port2.post
 let last = 0, track = null, heard = null;
 /** What was taken apart of this track, for its next take (stems.js). */
 let kept = new Map();
+/** How long the net may say nothing, in ms, before it is given up: far longer than it is over one piece. */
+const SILENT = 90000;
 /** Whoever takes it apart just now (band.js). */
 let band = null;
 /** Asks the net for the voice and the drums of a track; nothing if this browser cannot run it, or has not the memory: then they are guessed at (stems.js). */
 function partsOf(id, { l, r }) {
   return new Promise((done) => {
     band = new Worker(new URL("./band.js", import.meta.url), { type: "module" });
-    const over = (parts, why) => { band?.terminate(); band = null; if (why) console.warn(`The band was not taken apart by the net: ${why}`); done(parts); };
-    band.onmessage = ({ data }) => { if (data.part !== undefined) postMessage({ id, stage: "apart", part: data.part }); else over(data.wrong ? null : { ...data, grain: GRAIN }, data.wrong); };
+    let patience;
+    const wait = () => { clearTimeout(patience); patience = setTimeout(() => over(null, "it fell silent"), SILENT); };
+    const over = (parts, why) => { clearTimeout(patience); band?.terminate(); band = null; if (why) console.warn(`The band was not taken apart by the net: ${why}`); done(parts); };
+    band.onmessage = ({ data }) => { wait(); if (data.part !== undefined) postMessage({ id, stage: "apart", part: data.part }); else over(data.wrong ? null : { ...data, grain: GRAIN }, data.wrong); };
     band.onerror = (e) => { e.preventDefault(); over(null, e.message || "it did not start"); };
     band.onended = () => over(null);
+    wait();
     const [a, b] = [l.slice(), r.slice()];
     band.postMessage({ l: a, r: b }, [a.buffer, b.buffer]);
   });
