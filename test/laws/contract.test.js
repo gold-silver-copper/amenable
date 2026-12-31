@@ -27,3 +27,7 @@ test("parts from a net are used, though one of them be silent", async () => {
   right(await remix(s, { parts: { voice: nobody, drums: nobody }, seed: 4 }), "nobody");
 });
 test("what is no sound is refused in words", async () => { await assert.rejects(remix({ l: new Float32Array(48000), r: new Float32Array(48000) }, { parts: null, seed: 1 }), /no sound/i); });
+test("eight minutes are heard and played in less time than they last", async () => {
+  const s = song({ bpm: 132, bars: 280 }), begun = performance.now(), out = await remix(s, { parts: null, seed: 1 }), took = (performance.now() - begun) / 1000;
+  right(out, `${(s.l.length / 48000).toFixed(0)} s of song in ${took.toFixed(0)} s`); assert.ok(took < 150, `${took} s`);
+});

@@ -70,7 +70,7 @@ const of = (test) => Object.keys(INSTRUMENTS).filter((name) => test(INSTRUMENTS[
 const melodic = of((x) => !x.bass && !x.riff);
 /** The seats, by the names they have at the desk: what the page calls them, and who can sit there. */
 export const SEATS = {
-  tune: { says: "the tune", could: melodic }, hush: { says: "the tune, softly", could: melodic },
+  tune: { says: "the tune", could: melodic }, hush: { says: "soft tune", could: melodic },
   bed: { says: "chords", could: of((x) => !x.bass && !x.riff && x.low <= 56) }, arp: { says: "broken chords", could: of((x) => x.short) }, counter: { says: "the answer", could: melodic },
   low: { says: "bass", could: of((x) => x.bass) }, deep: { says: "second bass", could: of((x) => x.bass) }, riff: { says: "riff", could: of((x) => x.riff) },
   amen: { says: "breaks", could: real }, other: { says: "second breaks", could: real }, stomp: { says: "stomp", could: ["gabber", "heavy kit", "marching drums"] }, tops: { says: "hats and claps", could: ["drum machine", "tight machine", "dusty machine", "wide machine"] },

@@ -9,6 +9,7 @@ import { KINDS } from "../ear/chords.js";
 import { hear } from "../ear/hear.js";
 import { RATE } from "../ear/file.js";
 import { clicks, measured, row } from "./ears.js";
+import { Renderer as Mine } from "../engine/render.js";
 import { net, partsOf } from "./net.js";
 import { wavFile } from "./tracks.js";
 
@@ -61,7 +62,10 @@ for (const way of ways.filter((w) => ["guess", "net", "known"].includes(w))) {
     const a = arrange(h, seed), out = await play(a);
     console.log(`TIME ${name} ${way} take ${seed}: ${((performance.now() - t) / 1000).toFixed(1)} s`);
     console.log(row(`${name} ${way} ${seed}`, measured(out.l, out.r, a.tempo)));
-    { const sc = out.score, where = new Map(); for (const i of clicks(out.l)) { const k = sc.sections.findLastIndex((x) => x.f <= i), near = sc.events.filter((e) => Math.abs(e.f - i) < 60 || Math.abs(e.f + e.n - i) < 60).map((e) => sc.players[e.p] + (e.tape ? "*" : "")); const key = `${a.sections[k]?.kind}${a.sections[k]?.scene} ${[...new Set(near)].join("+") || "nobody"}`; where.set(key, (where.get(key) ?? 0) + 1); } if (where.size) console.log(`CLICKS ${name} ${way} ${seed}: ${[...where].map(([k, v]) => `${k} x${v}`).join(", ")}`); }
+    { const sc = out.score, where = new Map(); for (const i of clicks(out.l)) { const k = sc.sections.findLastIndex((x) => x.f <= i), near = sc.events.filter((e) => Math.abs(e.f - i) < 60 || Math.abs(e.f + e.n - i) < 60).map((e) => sc.players[e.p] + (e.tape ? "*" : "")); const key = `${a.sections[k]?.kind}${a.sections[k]?.scene} ${[...new Set(near)].join("+") || "nobody"}`; where.set(key, (where.get(key) ?? 0) + 1); } const many = [...where.values()].reduce((x, y) => x + y, 0), whose = [];
+      // (Who makes them: each by himself.)
+      if (many > 12) for (let p = 0; p < sc.players.length; p++) { const own = { ...sc, events: sc.events.filter((e) => e.p === p) }; if (!own.events.length) continue; const r = new Mine(own, a.made), x = new Float32Array(sc.frames), y = new Float32Array(sc.frames); for (let f = 0; f < x.length; f += RATE) r.fill(x.subarray(f, Math.min(x.length, f + RATE)), y.subarray(f, Math.min(x.length, f + RATE))); const k = clicks(x); if (k.length) whose.push(`${sc.players[p]} (${a.seats[sc.players[p]] ?? "tape"}) x${k.length} from ${(k[0] / RATE).toFixed(3)}`); }
+      if (where.size) console.log(`CLICKS ${name} ${way} ${seed} by: ${whose.join(", ")}; in the song itself ${clicks(track.l).length}`); if (where.size) console.log(`CLICKS ${name} ${way} ${seed}: ${[...where].map(([k, v]) => `${k} x${v}`).join(", ")}`); }
 
     const lv = out.score.sections.map((s, i) => { let e = 0; for (let k = s.f; k < Math.min(out.l.length, s.f + s.n); k++) e += out.l[k] ** 2 + out.r[k] ** 2; return `${a.sections[i].kind}${a.sections[i].scene}:${(10 * Math.log10(e / 2 / Math.max(1, s.n) + 1e-9)).toFixed(0)}`; });
     console.log(`SCENES ${name} ${way} ${seed}: ${lv.join(" ")}`);

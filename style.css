@@ -2,7 +2,7 @@
 @font-face { font-family: "Monomakh"; src: url("fonts/MonomakhUnicode.otf") format("opentype"); font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Regular-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Bold-latin.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-:root { --paper: #e6ebe4; --ink: #17263c; --soft: #51607a; --faint: #a9b7b4; --red: #c9182b; --tape: #7a3f8f; --row: 34px; --names: 268px; font: 400 14px/1.45 "JetBrains Mono", ui-monospace, "DejaVu Sans Mono", monospace; }
+:root { --paper: #e6ebe4; --ink: #17263c; --soft: #51607a; --faint: #a9b7b4; --red: #c9182b; --tape: #7a3f8f; --row: 34px; --names: 312px; font: 400 14px/1.45 "JetBrains Mono", ui-monospace, "DejaVu Sans Mono", monospace; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 [hidden] { display: none !important; }
@@ -23,15 +23,15 @@ h1 { font: 400 2rem/1 "Monomakh", serif; margin: 0; }
 #add { position: relative; } #add input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font-size: 0; } #add:focus-within { outline: 2px solid var(--red); outline-offset: 2px; }
 
 main { min-height: 0; overflow: auto; }
-#door { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 2rem max(1.4rem, 8vw); background: repeating-linear-gradient(transparent 0 11px, color-mix(in srgb, var(--faint) 55%, transparent) 11px 12px) 0 50% / 100% 60px no-repeat; }
+#door { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 2rem max(1.4rem, 8vw); --line: linear-gradient(var(--faint), var(--faint)); background: var(--line) 0 calc(50% - 60px), var(--line) 0 calc(50% - 42px), var(--line) 0 calc(50% - 24px), var(--line) 0 calc(50% - 6px), var(--line) 0 calc(50% + 12px); background-size: 100% 1px; background-repeat: no-repeat; }
 .big { font: 400 clamp(3.2rem, 13vw, 10rem)/.95 "Monomakh", serif; margin: 0 0 1.2rem; }
 #door p:last-child { max-width: 52ch; margin: 0; font-size: 1rem; background: var(--paper); }
-#sheet { padding: .7rem 0 0; }
+#sheet { padding: .7rem 0 0; min-height: 100%; display: flex; flex-direction: column; }
 #scene { margin: 0; padding: 0 1.4rem .6rem; min-height: 2.6rem; color: var(--soft); }
 #name { font: 400 1.5rem/1.2 "Monomakh", serif; color: var(--ink); margin-right: 1ch; }
-#stage { position: relative; border-top: 1px solid var(--faint); }
-#roster { list-style: none; margin: 0; padding: 0; width: var(--names); border-right: 1.5px solid var(--ink); }
-#roster li { height: var(--row); display: grid; grid-template-columns: 8.4em minmax(0, 1fr) 34px; align-items: center; gap: 4px; padding-left: 1.4rem; border-bottom: 1px solid var(--faint); }
+#stage { flex: 1; position: relative; display: flex; border-top: 1px solid var(--faint); }
+#roster { list-style: none; margin: 0; padding: 0; width: var(--names); display: grid; grid-auto-rows: minmax(var(--row), 58px); align-content: start; border-right: 1.5px solid var(--ink); }
+#roster li { display: grid; grid-template-columns: 7.9em minmax(0, 1fr) 34px; align-items: center; gap: 4px; padding-left: 1.4rem; border-bottom: 1px solid var(--faint); }
 #roster li.own { color: var(--tape); } #roster li.sounds > span { color: var(--red); font-weight: 700; } #roster li.muted > span { text-decoration: line-through; }
 #roster span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #roster select { font: 12px/1 "JetBrains Mono", monospace; color: var(--ink); background: transparent; border: 0; border-bottom: 1px dotted var(--soft); border-radius: 0; height: 26px; width: 100%; min-width: 0; cursor: pointer; }
