@@ -32,16 +32,14 @@ const give = (name, bytes) => b.run((name, text) => {
   all.items.add(new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], name));
   input.files = all.files; input.dispatchEvent(new Event("change"));
 }, name, Buffer.from(bytes).toString("base64"));
-/** What the page says of itself. (Firefox now and then never answers a question though the page goes on: then it is asked again. One that stands still answers none.) */
-let lost = 0;
+/** What the page says of itself. (Of the browser whose line was cut it is asked again: that is no fault of the page, and its own clock says so.) */
 const state = async () => {
-  for (let tries = 0; tries < 4; tries++) {
-    const answer = looked(), said = await Promise.race([answer, wait(15000)]);
-    if (said) return said;
-    answer.catch(() => {}); lost++;
-    console.log(`  no answer for 15 s; asked again; ${await Promise.race([b.run(() => `the page's own clock was never held up for more than ${Math.round(globalThis.gap ?? -1)} ms`), wait(15000).then(() => "and none to that")])}`);
+  for (;;) {
+    try { return await looked(); } catch (error) {
+      if (!/line to firefox was cut/.test(error.message)) throw error;
+      console.log(`  ${error.message}; since it was last looked at, the page was never held up for more than ${await b.run(() => Math.round(globalThis.gap ?? -1))} ms`);
+    }
   }
-  throw new Error("the page stands still");
 };
 const looked = () => b.run(() => { const by = (id) => document.getElementById(id), s = by("sound"); return { state: document.body.dataset.state, say: by("say").textContent, facts: by("facts").textContent, take: amenable.shown?.remix.take ?? 0, busy: !!amenable.queue.job, name: amenable.shown?.name ?? "", ready: amenable.queue.songs.filter((x) => x.remix).length, songs: amenable.queue.songs.length, long: s.duration || 0, seconds: amenable.shown?.remix.seconds ?? 0, at: s.currentTime, paused: s.paused, stage: by("stage").textContent, again: by("again").textContent, button: by("play").textContent, same: s.src === by("save").href && s.src !== "" }; });
 const until = async (test, ms = 300000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(50)) { const s = await state(); if (test(s)) return s; } return null; };
@@ -163,7 +161,6 @@ try {
   check("without the net a song is remixed all the same", (await until((s) => s.state === "ready", 60000))?.take === 1 && missed().length === 1, missed().join(" "));
   poor.closeAllConnections(); poor.close();
   const bad = clear;
-  console.log(`  ${lost} answers were lost`);
   check("no error is left in the log", bad.length === 0, bad.join("; ").slice(0, 600));
 } catch (error) { failed++; console.log(`FAILS  ${error.stack}\n${b.log.join("\n")}`); }
 await b.close(); server.close();

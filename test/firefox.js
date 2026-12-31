@@ -20,28 +20,44 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
     child.on("exit", () => no(new Error(`firefox ended: ${said.slice(-500)}`)));
     setTimeout(() => no(new Error(`firefox did not answer: ${said.slice(-500)}`)), 60000).unref();
   });
-  const socket = new WebSocket(`${url}/session`);
-  await new Promise((done, no) => { socket.onopen = done; socket.onerror = no; });
-  const waiting = new Map();
-  const log = [];
-  let id = 0;
-  socket.onmessage = ({ data }) => {
-    const m = JSON.parse(data);
-    if (m.type === "event") { if (m.method === "log.entryAdded") log.push(`${m.params.level}: ${m.params.text}`); return; }
-    const [done, no] = waiting.get(m.id) ?? [];
-    waiting.delete(m.id);
-    m.type === "error" ? no?.(new Error(`${m.error}: ${m.message}`)) : done?.(m.result);
+  const waiting = new Map(), log = [], drops = [];
+  let id = 0, socket = null, session = null, over = false;
+  /** Opens the line to it; or opens it again, to the same pages, when it is cut. Who waited for an answer then is told that there will be none. */
+  const connect = async () => {
+    const line = new WebSocket(`${url}/session${session ? `/${session}` : ""}`);
+    await new Promise((done, no) => { line.onopen = done; line.onerror = () => no(new Error("firefox takes no line")); });
+    line.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      if (m.type === "event") { if (m.method === "log.entryAdded") log.push(`${m.params.level}: ${m.params.text}`); return; }
+      const [done, no] = waiting.get(m.id) ?? [];
+      waiting.delete(m.id);
+      m.type === "error" ? no?.(new Error(`${m.error}: ${m.message}`)) : done?.(m.result);
+    };
+    line.onclose = ({ code, reason }) => {
+      if (over) return;
+      drops.push(`${code} ${reason}`.trim());
+      socket = connect(); socket.catch(() => {});
+      for (const [, no] of waiting.values()) no(new Error(`the line to firefox was cut: ${drops.at(-1)}`));
+      waiting.clear();
+    };
+    return line;
   };
-  // (A page that stands still answers nothing, and would be waited for for ever.)
-  const send = (method, params = {}) => new Promise((done, no) => {
-    const late = setTimeout(() => no(new Error(`firefox has not answered ${method} for a minute`)), 60000);
-    waiting.set(++id, [(x) => { clearTimeout(late); done(x); }, (x) => { clearTimeout(late); no(x); }]); socket.send(JSON.stringify({ id, method, params }));
-  });
-  await send("session.new", { capabilities: {} });
+  socket = connect();
+  const send = async (method, params = {}) => {
+    const line = await socket;
+    return new Promise((done, no) => {
+      const own = ++id, late = setTimeout(() => { waiting.delete(own); no(new Error(`firefox has not answered ${method} for a minute`)); }, 60000);
+      waiting.set(own, [(x) => { clearTimeout(late); done(x); }, (x) => { clearTimeout(late); no(x); }]);
+      line.send(JSON.stringify({ id: own, method, params }));
+    });
+  };
+  session = (await send("session.new", { capabilities: {} })).sessionId;
   await send("session.subscribe", { events: ["log.entryAdded"] });
   const { contexts: [{ context }] } = await send("browsingContext.getTree");
   return {
     log,
+    /** Why the line to it was cut, each time it was. */
+    drops,
     go: (to) => send("browsingContext.navigate", { context, url: to, wait: "complete" }),
     /** Runs a function in the page, as after a click, and gives what it gives. */
     async run(f, ...args) {
@@ -70,6 +86,7 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
     },
     async close() {
       const gone = new Promise((done) => child.once("exit", done));
+      over = true;
       await send("browser.close").catch(() => child.kill());
       const late = setTimeout(() => child.kill("SIGKILL"), 20000);
       await gone;
