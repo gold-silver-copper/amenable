@@ -59,7 +59,7 @@ test("a middle is the middle of its neighbours", () => {
 });
 test("what is struck comes away from what sings, and together they are the track", () => {
   const n = 4 * RATE, note = tone(4, 440, 0.2).l, click = Float32Array.from({ length: n }, (_, i) => (i % 24000 < 240 ? 0.5 * (((i * 7919) % 200) / 100 - 1) : 0)), l = note.map((x, i) => x + click[i]);
-  const { regions: [{ from, l: struck }], share } = whole(struckOf({ l, r: l }, [[RATE, 3 * RATE]]));
+  const all = whole(struckOf({ l, r: l }, [[RATE, 3 * RATE]])), { share } = all, struck = all.part("l", 0, n), from = 0;
   let [kept, lost] = [0, 0];
   for (let i = RATE; i < 3 * RATE; i++) { kept += struck[i - from] * click[i]; lost += struck[i - from] * note[i]; }
   const e = (x) => { let s = 0; for (let i = RATE; i < 3 * RATE; i++) s += x[i] ** 2; return s; };
@@ -71,7 +71,10 @@ test("who leads comes away from a band that does the same in every bar", () => {
   for (let i = 0; i < l.length; i++) { const bar = Math.floor(i / 96000), t = (i % 96000) / RATE; voice[i] = 0.2 * Math.sin(2 * Math.PI * up[bar] * t) * Math.min(1, 20 * t, 20 * (2 - t)); band.l[i] = band.r[i] = l[i] + voice[i]; }
   // (A bar is two seconds; near each is every other.)
   const heard = { twins: (at) => { const bar = Math.max(0, Math.min(7, Math.floor(at / 96000))); return [1, 2, 3, 4].map((k) => at + 96000 * (((bar + k) % 8) - bar)); } };
-  const { regions: [{ from, lead }] } = whole(struckOf(band, [[96000 * 2, 96000 * 6]], heard));
+  const kept = new Map(), all = whole(struckOf(band, [[96000 * 2, 96000 * 6]], heard, kept)), from = 96000 * 2, lead = all.part("lead", from, 96000 * 6);
+  // (What was worked out once is not worked out again, and it is the same whoever asks for how much.)
+  const pieces = [...kept.values()], again = whole(struckOf(band, [[96000 * 3, 96000 * 5]], heard, kept)); assert.deepEqual([...kept.values()], pieces); assert.equal(again.near(96000 * 4), all.near(96000 * 4));
+  assert.deepEqual(whole(struckOf(band, [[96000 * 4, 96000 * 4 + 9]], heard)).part("lead", 96000 * 4, 96000 * 5), all.part("lead", 96000 * 4, 96000 * 5));
   let [with_, own, chord, sung] = [0, 0, 0, 0];
   for (let i = 96000 * 2; i < 96000 * 6; i++) { const x = lead[i - from]; with_ += x * voice[i]; own += voice[i] ** 2; chord += x * l[i]; sung += l[i] ** 2; }
   assert.ok(with_ / own > 0.7, `${with_ / own}`); assert.ok(Math.abs(chord) / sung < 0.15, `${chord / sung}`);

@@ -215,8 +215,8 @@ function excerpt(score, scene, n) {
  * A score as sound: `{ l, r, meters }`, the meters being the RMS of each bus in each scene (and, for the
  * track and the drums, `clear`: of what is over 200 Hz). `only` leaves out all buses but those named.
  */
-export function* render(score, heard, track, { only = ["source", "drums", "bass"] } = {}) {
-  const strokes = only.includes("source") ? yield* within(struckOf(track, [...asked(score, heard)], heard), 0, 0.3) : NOTHING;
+export function* render(score, heard, track, { only = ["source", "drums", "bass"], kept } = {}) {
+  const strokes = only.includes("source") ? yield* within(struckOf(track, [...asked(score, heard)], heard, kept), 0, 0.3) : NOTHING;
   // (A track that is all strokes keeps them: there would be nothing left of it.)
   const spare = 1 - clamp((strokes.share - 0.35) / 0.4, 0, 0.85), tapes = [];
   for (const [i, loop] of score.loops.entries()) tapes.push(yield* within(taped(loop), 0.3 + 0.015 * i, 0.315 + 0.015 * i));

@@ -14,6 +14,9 @@ door.port1.onmessage = () => waiting.shift()();
 const breath = () => new Promise((done) => { waiting.push(done); door.port2.postMessage(0); });
 
 let last = 0, track = null, heard = null;
+/** What was taken apart of this track, for its next take (remix/stems.js). Of a long one it is not kept: it would be as large as the track again. */
+let kept = new Map();
+const KEPT = 300 * RATE;
 
 /** Does some work a little at a time, tells how far it is, and gives it up once nobody waits for it. */
 async function worked(id, stage, work) {
@@ -37,9 +40,9 @@ function outline(l, r, parts) {
 const NOTES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 
 const DOES = {
-  close() { track = heard = null; },
+  close() { track = heard = null; kept = new Map(); },
   async open({ id, file, l, r = l }) {
-    track = heard = null;
+    DOES.close();
     let cut = false;
     if (file) ({ l, r, cut } = await readWav(file, (part) => { if (id !== last) throw GONE; postMessage({ id, stage: "read", part }); }));
     if (id !== last) throw GONE;
@@ -48,7 +51,7 @@ const DOES = {
     postMessage({ id, track: { seconds: heard.frames / RATE, bpm: heard.bpm, key: `${NOTES[heard.key.tonic]} ${heard.key.mode}`, outline: outline(track.l, track.r, 1200).map((x) => x / (6 * LEVEL)), ...(file && { cut }) } });
   },
   async take({ id, take }) {
-    const score = write(heard, take), { l, r } = await worked(id, "remix", render(score, heard, track)), file = wavOf(l, r), many = score.words.length;
+    const score = write(heard, take), { l, r } = await worked(id, "remix", render(score, heard, track, { kept })), file = wavOf(l, r), many = score.words.length;
     // For each word of the track, when it is heard and where on the track it is from, as parts of the whole.
     const words = new Float32Array(4 * many), whole = score.frames, own = heard.frames;
     score.words.forEach((w, i) => {
@@ -56,6 +59,7 @@ const DOES = {
       words.set([w.f / whole, (w.f + w.n) / whole, a / own, Math.min(1, (a + long) / own)], 4 * i);
     });
     const shown = { crc: crc32(new Uint8Array(file)), take, tempo: score.tempo, seconds: whole / RATE, outline: outline(l, r, 1600), words, scenes: score.scenes.map(({ title, heat, f, n }) => ({ title, heat, from: f / whole, to: (f + n) / whole })) };
+    if (heard.frames > KEPT) kept = new Map();
     postMessage({ id, remix: shown, file }, [file]);
   },
 };

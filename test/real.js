@@ -40,9 +40,9 @@ console.log(`${name}: ${made.kind ?? ""} ${score.bpm} BPM in ${meter}, ${score.b
 console.log(`BEAT ${name} found ${heard.bpm.toFixed(1)} (x${ratio.toFixed(2)}), off by ${(1000 * errors[errors.length >> 1]).toFixed(0)} ms, 90% within ${(1000 * errors[Math.floor(0.9 * errors.length)]).toFixed(0)} ms; ones right ${(100 * right).toFixed(0)}%; sure ${heard.sure.toFixed(2)}; loop ${heard.loop}`);
 console.log(`KEY ${name} ${made.key} heard as ${heard.key.tonic} ${heard.key.mode} (${heard.key.sure.toFixed(2)}), ${[...theirs].filter((x) => mine.has(x)).length} of ${theirs.size} notes shared; tuned ${heard.tuning.toFixed(2)}`);
 if (alone) {
-  const span = [Math.floor(heard.frames * 0.3), Math.floor(Math.min(heard.frames * 0.3 + 50 * RATE, heard.frames * 0.8))], { regions: [r], share } = timed("stems", () => whole(struckOf(clean, [span], heard)));
+  const span = [Math.floor(heard.frames * 0.3), Math.floor(Math.min(heard.frames * 0.3 + 50 * RATE, heard.frames * 0.8))], all = timed("stems", () => whole(struckOf(clean, [span], heard))), { share } = all, lead = all.part("lead", ...span);
   let [xy, xx, yy, my, mm] = [0, 0, 0, 0, 0];
-  for (let i = span[0]; i < span[1]; i++) { const x = r.lead[i - r.from], y = 0.5 * (alone.l[i + off] + alone.r[i + off]), m = 0.5 * (clean.l[i] + clean.r[i]); xy += x * y; xx += x * x; yy += y * y; my += m * y; mm += m * m; }
+  for (let i = span[0]; i < span[1]; i++) { const x = lead[i - span[0]], y = 0.5 * (alone.l[i + off] + alone.r[i + off]), m = 0.5 * (clean.l[i] + clean.r[i]); xy += x * y; xx += x * x; yy += y * y; my += m * y; mm += m * m; }
   console.log(`LEAD ${name} "${score.players[sung]}": what is found is like him ${(xy / Math.sqrt(xx * yy || 1)).toFixed(2)}, the whole song was ${(my / Math.sqrt(mm * yy || 1)).toFixed(2)}; found is ${(10 * Math.log10(xx / mm)).toFixed(1)} dB to the song, he is ${(10 * Math.log10(yy / mm)).toFixed(1)}; struck ${share.toFixed(2)}`);
 }
 // ---- What becomes of it ----
