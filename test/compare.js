@@ -19,7 +19,7 @@ const pair = (what, a, b) => { pairs.push([what, a, b]); const w = (wins[what] ?
 async function compared(k) {
   const x = await lantern(folder, ...SONGS[k]), y = await lantern(folder, ...SONGS[(k + 1) % SONGS.length]), { name, song: s, parts } = x, whole = ({ song }) => looks(song.l.subarray(0, 100 * 48000), song.r.subarray(0, 100 * 48000)), own = whole(x), other = whole(y);
   const bench = new Bench(s, parts, listen(s, parts)), { budget, renders } = worth(bench.heard.frames / 48000), sounds = { search: [], chance: [], blind: [] }, eye = [], ear = [];
-  const judged = (x) => { const t = bench.tried(x.tree), { semis } = t.score, h = followed(t.l, t.r, t.score.pace.tempo); return { sound: t, critic: verdict({ ...x, judged: t.judged }), named: named(t.l, t.r, semis, own, other), right: h.right, sure: h.sure, told: told(t.l, t.r) }; };
+  const judged = (x) => { const t = bench.tried(x.tree), { semis } = t.score, h = followed(t.l, t.r, t.score.pace.tempo); return { sound: t, critic: verdict({ ...x, judged: t.judged }), ear: t.judged.quality, named: named(t.l, t.r, semis, own, other), right: h.right, sure: h.sure, told: told(t.l, t.r) }; };
   const drawn = (archive, corners, spot, seed, children) => { const c = corners[spot]; let best = null; for (const { best: b } of contest(bench, archive, c, corners.filter((x) => x !== c), { budget: renders, seed, children })) best = b; return best; };
   for (let run = 1; run <= RUNS; run++) {
     const archive = search(bench.heard, { seed: run, budget }), rand = random(`chance ${name} ${run}`), pool = new Archive(), all = []; for (let i = 0; i < budget; i++) { const x = one(LANG.grow("Remix", rand, PRIOR), bench.heard); pool.add(x); all.push(x); }
@@ -28,7 +28,7 @@ async function compared(k) {
   for (let spot = 0; spot < SPOTS; spot++) {
     const seed = 100 * run + spot, a = judged(drawn(archive, mine, spot, seed, true)), b = judged(drawn(pool, theirs, spot, seed, false)), c = judged(all[spot]);
     sounds.search.push(a.sound); sounds.chance.push(b.sound); sounds.blind.push(c.sound); eye.push(all[spot].quality); ear.push(c.sound.judged.quality);
-    for (const m of ["critic", "named", "right", "sure", "told"]) { pair(`${m}, against chance and the critic`, a[m], b[m]); pair(`${m}, against chance alone`, a[m], c[m]); }
+    for (const m of ["critic", "ear", "named", "right", "sure", "told"]) { pair(`${m}, against chance and the critic`, a[m], b[m]); pair(`${m}, against chance alone`, a[m], c[m]); }
     console.log(`${name.padEnd(16)} ${seed}  critic ${f(a.critic)} ${f(b.critic)} ${f(c.critic)}  named ${f(a.named)} ${f(b.named)} ${f(c.named)}  sure ${f(a.sure)} ${f(b.sure)} ${f(c.sure)}  told ${f(a.told)} ${f(b.told)} ${f(c.told)}`);
     for (const x of Object.values(sounds)) for (const t of x) t.cloth = null;
   } }

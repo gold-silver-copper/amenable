@@ -24,7 +24,8 @@ export function signs(score, heard) {
   let bass = 0; for (const b of score.basses) if (b.at >= drop && b.at < to) { add(`bass ${b.sound}`, b.len / long); bass += b.len / long; } else if (b.at >= from && b.at < drop) calm += (0.1 * b.len) / before;
   const last = sceneAt(drop - 1); add(`from ${last.kind} ${last.kind === "rise" ? "" : last.name}`); for (const w of [last.name].flat(3)) if (last.kind === "rise") add(`wound ${w}`);
   let known = 0; for (const p of ["one", "two"]) known += score.tapes[p].strokes.length / 64;
-  Object.assign(s, { voice: log(voice), band: log(band), song: log(voice + band), calm: log(calm), rises: log(voice + band + 0.5) - log(calm), held, whole, starts, bass, nobody: +(bass < 0.02), hush: last.hush ?? 0, strokes: known, up: Math.max(0, score.semis), down: Math.max(0, -score.semis), bent: Math.abs(Math.log2(pace.speed)), quick: (pace.tempo - 180) / 20 });
+  Object.assign(s, { voice: log(voice), band: log(band), song: log(voice + band), calm: log(calm), rises: log(voice + band + 0.5) - log(calm), held, whole, starts, bass, nobody: +(bass < 0.02), hush: last.hush ?? 0, strokes: known });
+  // (Pace and pitch are no signs: the critic likes what is slow and high, for that is easier to hear a song in, and all remixes would be slow and high.)
   s[`weight ${score.weight}`] = 1; s[`wear ${score.wear}`] = 1;
   return s;
 }

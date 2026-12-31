@@ -37,8 +37,10 @@ function struck(x) {
       rows[b][t] = Math.log1p(20 * Math.sqrt(p / wide)); rows[b][t + 1] = Math.log1p(20 * Math.sqrt(q / wide));
     }
   }
-  const all = new Float32Array(n), low = new Float32Array(n), crack = new Float32Array(n);
-  for (let b = 0; b < many; b++) { const row = rows[b]; for (let t = 2; t < n; t++) { const up = row[t] - row[t - 2]; if (up > 0) { all[t - 1] += up; if (b < 2) low[t - 1] += up; if (b >= 5 && b < 11) crack[t - 1] += up; } } }
+  const all = new Float32Array(n), low = new Float32Array(n), crack = new Float32Array(n), body = new Float32Array(n), edge = new Float32Array(n);
+  for (let b = 0; b < many; b++) { const row = rows[b]; for (let t = 2; t < n; t++) { const up = row[t] - row[t - 2]; if (up > 0) { all[t - 1] += up; if (b < 2) low[t - 1] += up; if (b > 1 && b < 5) body[t - 1] += up; if (b > 6 && b < 11) edge[t - 1] += up; } } }
+  // A snare has a body and an edge at once: a hat has only the one, and a note only the other.
+  const near = (x, t) => Math.max(x[t - 1] ?? 0, x[t], x[t + 1] ?? 0); for (let t = 0; t < n; t++) crack[t] = Math.sqrt(near(body, t) * near(edge, t));
   return { all, low, crack };
 }
 /** Over what is usual about it, and as many spreads as it is. */
@@ -217,8 +219,9 @@ export function listen(song, parts = null, tell = () => {}) {
   const near = (e, t) => { let y = 0; for (let k = Math.round(t) - 2; k <= Math.round(t) + 2; k++) y = Math.max(y, e[k] ?? 0); return y; };
   const on = (e, off) => mean(found.slice(0, -1).map((t, i) => near(e, t + off * (found[i + 1] - t)))), turn = (off) => Math.max(...[0, 1, 2, 3].map((p) => mean(found.slice(0, -1).map((t, i) => (i % 4 === p ? near(ears, t + off * (found[i + 1] - t)) + near(low, t + off * (found[i + 1] - t)) : -1)).filter((v) => v >= 0))));
   // (And of all places in a bar the one has most in it.)
-  const firm = (off) => on(low, off) * 0.8 + on(ears, off) * 0.5 + on(crack, off) * 0.8 + 0.8 * turn(off);
-  if (firm(0.5) > 1.06 * firm(0)) found = found.slice(0, -1).map((t, i) => 0.5 * (t + found[i + 1]));
+  const firm = (off) => on(low, off) * 0.8 + on(ears, off) * 0.5 + on(crack, off) * 1.3 + 0.8 * turn(off);
+  const slips = firm(0.5) > 1.06 * firm(0);
+  if (slips) found = found.slice(0, -1).map((t, i) => 0.5 * (t + found[i + 1]));
   // To both ends of the song, and past them.
   const [a, b] = [found[1] - found[0], found.at(-1) - found.at(-2)];
   while (found[0] > 0.6 * a) found.unshift(found[0] - a);
@@ -290,7 +293,7 @@ export function listen(song, parts = null, tell = () => {}) {
   tell(1);
   const periods = Array.from(beats.subarray(1), (t, i) => t - beats[i]);
   return {
-    frames, beats, meter, first, bars, bpm: (60 * RATE) / middle(periods), drift: share(periods, 0.95) / share(periods, 0.05) - 1, sure: pace.sure, oneSure: ranked[0] - ranked[1], key, tuning, roots, halves,
+    frames, beats, meter, first, bars, bpm: (60 * RATE) / middle(periods), drift: share(periods, 0.95) / share(periods, 0.05) - 1, sure: pace.sure, firm: [firm(0), firm(0.5)], oneSure: ranked[0] - ranked[1], key, tuning, roots, halves,
     ...singer, level: loudEighth, told: !!voice, phrases, hooks, quiets, verses, loud: usual, low, crack, hop: HOP,
   };
 }

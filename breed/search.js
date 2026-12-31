@@ -3,6 +3,7 @@
 
 import { CHANGES, apart, size } from "./language.js";
 import { BEHAVIOURS, listenTo, read } from "./critic.js";
+import { expected, signs } from "./eye.js";
 import { LANG, PRIOR, free } from "./words.js";
 import { express, tryOf } from "./score.js";
 import { Cloth } from "../song/cloth.js";
@@ -16,10 +17,11 @@ const LARGEST = 330;
 /** How many remixes a run nobody listens to has to give before it is run again from other chances. */
 export const CORNERS = 12;
 
-/** One that has been read: `{ tree, choices, read, quality, born, from }`. `from` is who it comes of, and how. */
+/** One that has been read: `{ tree, choices, read, hoped, quality, from, by }`: `hoped` is how good it is likely to be to anybody, `quality` to whoever chooses, `from` whom it comes of, and `by` how. */
 export function one(tree, heard, from = [], by = "grown") {
-  const score = express(tree, heard), known = read(score, heard, tree);
-  return { tree, choices: LANG.choices("Remix", tree), read: known, quality: known.quality, from, by };
+  const score = express(tree, heard), known = read(score, heard, tree), hoped = known.quality ** 0.5 * expected(signs(score, heard));
+  // (By the rules, and by what was learnt of how such a one sounds.)
+  return { tree, choices: LANG.choices("Remix", tree), read: known, hoped, quality: hoped, from, by };
 }
 /** How unlike two remixes are: by what one hears, and by what they are made of. The kit, the pace and the way count for more than what lies deep in a knife. */
 export function unlike(a, b) {
@@ -110,7 +112,7 @@ export class Bench {
 }
 
 /** How good one is that has been read and listened to: the ear counts for more than the eye. */
-export const verdict = (x) => x.quality ** 0.35 * x.judged.quality ** 0.65;
+export const verdict = (x) => x.read.quality ** 0.35 * x.judged.quality ** 0.65;
 /**
  * The best of a corner: whoever stands there, those of the archive who are most like him, and then children of the best so far (or, without `children`, more of the archive), each rendered and listened to, `budget` in all. `tell(x)` hears of each.
  */

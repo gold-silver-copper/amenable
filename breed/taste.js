@@ -30,7 +30,7 @@ export class Taste {
   /** How likely each word is for him. */
   get likes() { const out = { ...PRIOR }; for (const [w, v] of Object.entries(this.words)) out[w] = (out[w] ?? 1) * Math.exp(1.3 * v); return out; }
   /** How good one is for him: what the critic says, and more and more of what he has said himself. */
-  weigh = (x) => { const trust = Math.min(0.6, this.many / 12); return x.read.quality ** (1 - 0.5 * trust) * (1 - trust + 2 * trust * this.fire(x)); };
+  weigh = (x) => { const trust = Math.min(0.6, this.many / 12); return x.hoped ** (1 - 0.5 * trust) * (1 - trust + 2 * trust * this.fire(x)); };
   /** In words: what he has kept most, and what he has thrown out. */
   get told() {
     const all = Object.entries(this.words).filter(([, v]) => Math.abs(v) > 0.12).sort((a, b) => b[1] - a[1]), name = ([w]) => w.split(":")[1];
