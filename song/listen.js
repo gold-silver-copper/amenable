@@ -34,11 +34,15 @@ function struck(x) {
       let [p, q] = [0, 0];
       for (let i = bins[b]; i < bins[b + 1]; i++) { const j = N - i, ar = re[i] + re[j], ai = im[i] - im[j], br = im[i] + im[j], bi = re[j] - re[i]; p += ar * ar + ai * ai; q += br * br + bi * bi; }
       const wide = bins[b + 1] - bins[b];
-      rows[b][t] = Math.log1p(20 * Math.sqrt(p / wide)); rows[b][t + 1] = Math.log1p(20 * Math.sqrt(q / wide));
+      rows[b][t] = Math.sqrt(p / wide); rows[b][t + 1] = Math.sqrt(q / wide);
     }
   }
   const all = new Float32Array(n), low = new Float32Array(n), crack = new Float32Array(n), body = new Float32Array(n), edge = new Float32Array(n);
-  for (let b = 0; b < many; b++) { const row = rows[b]; for (let t = 2; t < n; t++) { const up = row[t] - row[t - 2]; if (up > 0) { all[t - 1] += up; if (b < 2) low[t - 1] += up; if (b > 1 && b < 5) body[t - 1] += up; if (b > 6 && b < 11) edge[t - 1] += up; } } }
+  for (let b = 0; b < many; b++) {
+    // (Anything that begins is something; but a kick is known by being loud, for that against what is loud there.)
+    const row = rows[b], usual = share(row, 0.95) || 1, any = row.map((v) => Math.log1p(20 * v)), firm = row.map((v) => Math.log1p((4 * v) / usual)), to = b < 2 ? low : b < 5 ? body : b > 6 && b < 11 ? edge : null;
+    for (let t = 2; t < n; t++) { const up = any[t] - any[t - 2]; if (up > 0) all[t - 1] += up; if (to) to[t - 1] += Math.max(0, firm[t] - firm[t - 2]); }
+  }
   // A snare has a body and an edge at once: a hat has only the one, and a note only the other.
   const near = (x, t) => Math.max(x[t - 1] ?? 0, x[t], x[t + 1] ?? 0); for (let t = 0; t < n; t++) crack[t] = Math.sqrt(near(body, t) * near(edge, t));
   return { all, low, crack };
@@ -250,7 +254,8 @@ export function listen(song, parts = null, tell = () => {}) {
   const again = (lag) => { let s = 0, n = 0; for (let i = lag; i < many; i++) { s += like(chroma[i], chroma[i - lag]) + 0.12 * (kick[i] * kick[i - lag] + snare[i] * snare[i - lag]); n++; } return n ? s / n : 0; };
   const three = again(3) + again(6) + again(9), four = again(4) + again(8) + 0.5 * (again(2) + again(16));
   const meter = many > 24 && three > four + 0.1 ? 3 : 4;
-  const one = (phase) => { let s = 0, n = 0; for (let i = phase; i < many; i += meter) { s += turns[i] + 0.7 * bassTurns[i] + 0.7 * kick[i] - (meter === 4 ? 0.6 * snare[i] - 0.4 * ((snare[i + 1] ?? 0) + (snare[i + 3] ?? 0)) - 0.2 * (kick[i + 2] ?? 0) : 0); n++; } return n ? s / n : -Infinity; };
+  // (The snare is on the second and fourth, or, where it goes half as fast, on the third.)
+  const one = (phase) => { let [s, back, half, n] = [0, 0, 0, 0]; for (let i = phase; i < many; i += meter) { s += turns[i] + 0.7 * bassTurns[i] + 0.7 * kick[i]; back += 0.4 * ((snare[i + 1] ?? 0) + (snare[i + 3] ?? 0)) - 0.6 * snare[i] + 0.2 * (kick[i + 2] ?? 0); half += 0.8 * (snare[i + 2] ?? 0) - 0.8 * snare[i]; n++; } return n ? (s + (meter === 4 ? Math.max(back, half) : 0)) / n : -Infinity; };
   const phases = Array.from({ length: meter }, (_, p) => one(p)), first = phases.indexOf(Math.max(...phases)), bars = Math.max(1, Math.floor((many - first) / meter));
   const ranked = [...phases].sort((p, q) => q - p);
 

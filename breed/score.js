@@ -49,8 +49,9 @@ function scenesOf(way, seconds, least, most) {
   const written = [arc, ...many(arcs)], told = written.map(one), long = (all) => all.flat().reduce((s, x) => s + x.bars, 0) * seconds;
   // Too short, it goes on with what it has, told by somebody else: his drums are the other's, and the other's his.
   for (let i = 0; long([opened, ...told, closed]) < least; i++) told.push(one(written[i % written.length], told.length).map((s) => ({ ...s, swapped: i % 2 === 0 })));
-  while (told.length > 1 && long([opened, ...told, closed]) > most) told.splice(told.length > 2 ? 1 : 1, 1);
-  while (long([opened, ...told, closed]) > most) { const a = told[0], k = a.findLastIndex((s) => s.kind === "drop" && !s.first); if (k < 0) break; a.splice(k, 1); }
+  // Too long, it loses an arc from its middle, if there is enough without; and else some of its longest drop.
+  while (told.length > 1 && long([opened, ...told, closed]) > most && long([opened, told[0], ...told.slice(2), closed]) >= least) told.splice(1, 1);
+  while (long([opened, ...told, closed]) > most) { const a = told.reduce((x, y) => (y.length > x.length ? y : x)), k = a.findLastIndex((s) => s.kind === "drop" && !s.first); if (k < 0) break; a.splice(k, 1); }
   return [...opened, ...told.flat(), ...closed];
 }
 

@@ -110,7 +110,7 @@ function chromaOf(l, r, spans) {
   });
 }
 /** What he says when something is wrong. */
-export const WRONG = { beat: "limps", mud: "is mud", thin: "is thin", flat: "is flat", clicks: "clicks", same: "is the same bar again and again", holes: "has holes in it", unlike: "is not that song", lift: "does not drop", voice: "has lost its singer", drums: "has lost its drums", harsh: "hurts", dense: "has nothing going on" };
+export const WRONG = { beat: "limps", mud: "is mud", thin: "is thin", flat: "is flat", clicks: "clicks", same: "is the same bar again and again", holes: "has holes in it", unlike: "is not that song", lift: "does not drop", voice: "has lost its singer", drums: "has lost its drums", clear: "buries the song", harsh: "hurts", dense: "has nothing going on" };
 
 /**
  * Listens to a part of a remix as it was rendered (`{ l, r, meters }`, from sixteenth `from` on): `{ quality, goods, worst, said, seen }`. `seen` are the numbers. `cloth` is the song it was cut from.
@@ -146,12 +146,14 @@ export function listenTo({ l, r, meters }, score, [from, to], cloth) {
     song = looks ? song / looks : 0;
   }
   const lane = (who) => { const x = meters[who].slice(Math.floor(a / step), Math.ceil(b / step)); return 10 * Math.log10(1e-9 + mean(x.map((v) => v * v))); }, drums = lane("drums");
-  const seen = { on, firm, late, low: part(0, 2), mud: part(3, 5), top: part(7, 10), crest: blocks ? peaks / blocks : 0, move, clicks: 0.5 * (clicksOf(l, a, b) + clicksOf(r, a, b)), same: same.length ? mean(same) : 0, twin: same.length ? Math.max(...same) : 0, holes: hole / (tb - ta || 1), loud, lift: before === null ? 9 : loud - before, song, voice: lane("voice") - drums, band: lane("band") - drums, bass: lane("low") - drums, strikes: strikes / beats };
+  // ---- Is it heard over all that is struck? ----
+  let [over, slots] = [0, 0]; for (let k = Math.floor(a / step); k < Math.floor(b / step) && k < meters.voice.length; k++) { const song_ = Math.hypot(meters.voice[k], meters.band[k]), rest = Math.hypot(meters.drums[k], meters.low[k]); slots++; if (song_ > 1e-3 && song_ > 0.4 * rest) over++; }
+  const seen = { clear: slots ? over / slots : 0, on, firm, late, low: part(0, 2), mud: part(3, 5), top: part(7, 10), crest: blocks ? peaks / blocks : 0, move, clicks: 0.5 * (clicksOf(l, a, b) + clicksOf(r, a, b)), same: same.length ? mean(same) : 0, twin: same.length ? Math.max(...same) : 0, holes: hole / (tb - ta || 1), loud, lift: before === null ? 9 : loud - before, song, voice: lane("voice") - drums, band: lane("band") - drums, bass: lane("low") - drums, strikes: strikes / beats };
   const goods = {
     beat: Math.min(within(firm, 0.02, 0.2, 1, 2), within(late, -27, -17, 6, 21)), mud: within(seen.mud, -40, -22, -5.5, -1.5), thin: within(seen.low, -15, -7, -2.4, -0.4), flat: Math.min(within(seen.crest, 4, 8, 25, 40), within(move, 0.8, 2.6, 12, 24)), clicks: within(seen.clicks, -1, 0, 0.8, 4),
     same: Math.min(within(seen.same, -1, -0.5, 0.8, 0.98), within(1 - mean(same.map((x) => +(x > 0.985))), 0, 0.75, 1, 2)), holes: within(seen.holes, -1, 0, 0.03, 0.2), unlike: cloth && looks > 3 ? within(song, -0.03, 0.17, 2, 3) : 1, lift: within(seen.lift, 0, 6, 22, 40),
-    voice: within(Math.max(seen.voice, seen.band), -20, -5.5, 3, 12), drums: within(Math.max(seen.voice, seen.band), -40, -30, 1, 9), harsh: within(seen.top, -40, -20, -5, -1.5), dense: within(seen.strikes, 0.5, 1.6, 7, 11),
+    clear: within(seen.clear, 0.1, 0.72, 1, 2), voice: within(Math.max(seen.voice, seen.band), -20, -5.5, 3, 12), drums: within(Math.max(seen.voice, seen.band), -40, -30, 1, 9), harsh: within(seen.top, -40, -20, -5, -1.5), dense: within(seen.strikes, 0.5, 1.6, 7, 11),
   };
   const worst = Object.keys(goods).reduce((x, y) => (goods[y] < goods[x] ? y : x));
-  return { quality: together(goods, { beat: 1.8, unlike: 2.4, clicks: 1.2, same: 1.2, lift: 1.3, voice: 1.4, dense: 0.6, thin: 0.7, harsh: 0.7 }) * clamp(goods[worst] * 2.5, 0.1, 1), goods, worst, said: goods[worst] < 0.4 ? WRONG[worst] : "", seen };
+  return { quality: together(goods, { beat: 1.8, unlike: 2.4, clicks: 1.2, same: 1.2, lift: 1.3, voice: 1, clear: 2, dense: 0.6, thin: 0.7, harsh: 0.7 }) * clamp(goods[worst] * 2.5, 0.1, 1), goods, worst, said: goods[worst] < 0.4 ? WRONG[worst] : "", seen };
 }

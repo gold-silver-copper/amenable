@@ -1,6 +1,7 @@
 // node test/compare.js LANTERN NUMBER for each of the songs, and then node test/compare.js LANTERN: is the search worth anything? The same work done two ways, in everything alike but one: a pool of so many readings, corners chosen from it, and so many renderings for each corner. By the search,
 // the pool comes of the archive and the renderings go to children too; by chance, each of the pool is grown anew from the same words, and only they are rendered. Both have the critic. A third is grown blind, and nobody judges it.
 // What each gives is judged by the critic, and by measures he does not know (test/unknown.js). Of those the first, `named`, is the one that was chosen to count before this was run; the others are told, whatever they say.
+// (The songs are such as were used for nothing before: the comparison was lost twice on others, and the critic changed after that.)
 import { Archive, Bench, CORNERS, contest, one, search, verdict, worth } from "../breed/search.js";
 import { LANG, PRIOR } from "../breed/words.js";
 import { listen } from "../song/listen.js";
@@ -9,8 +10,8 @@ import { lantern } from "./lantern.js";
 import { apart, followed, looks, named, told } from "./unknown.js";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 
-const [folder, which] = process.argv.slice(2), RUNS = 2, SPOTS = 5, OUT = "out/compare", mean = (x) => x.reduce((a, b) => a + b, 0) / (x.length || 1), f = (x) => x.toFixed(3);
-const SONGS = [["trap", 2], ["black-metal", 3], ["baroque", 4], ["witch-house", 1]];
+const [folder, which] = process.argv.slice(2), RUNS = 2, SPOTS = 8, OUT = "out/compare", mean = (x) => x.reduce((a, b) => a + b, 0) / (x.length || 1), f = (x) => x.toFixed(3);
+const SONGS = [["trap", 4], ["black-metal", 5], ["dubstep", 3], ["witch-house", 3]];
 mkdirSync(OUT, { recursive: true });
 const pairs = [], wins = {}, sums = {};
 /** Whether one way was better than the other in one pair, by one measure. */
