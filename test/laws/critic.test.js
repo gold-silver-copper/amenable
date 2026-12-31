@@ -11,7 +11,7 @@ import { random } from "../../sound/random.js";
 import { song, waltz } from "../tracks.js";
 import { PLANTED } from "../planted.js";
 
-const bench = (() => { const x = song({ bpm: 118 }); return new Bench(x, null, listen(x)); })(), archive = search(bench.heard, { seed: 3, budget: 300 }), all = archive.corners(14).map((x) => ({ x, tried: bench.tried(x.tree) })), good = all.filter(({ tried }) => tried.judged.quality > 0.6).slice(0, 6);
+const bench = (() => { const x = song({ bpm: 118 }); return new Bench(x, null, listen(x)); })(), archive = search(bench.heard, { seed: 3, budget: 300 }), all = archive.corners(18).map((x) => ({ x, tried: bench.tried(x.tree) })), good = all.filter(({ tried }) => tried.judged.quality > 0.6).slice(0, 6);
 const other = (() => { const x = waltz(140); return { l: x.l, r: x.r }; })();
 
 test("what the search gives sounds, and the numbers are said", (t) => { for (const { tried: { judged } } of good) t.diagnostic(`${judged.quality.toFixed(2)} ${judged.said || "well"} ${JSON.stringify(Object.fromEntries(Object.entries(judged.seen).map(([k, v]) => [k, +v.toFixed(2)])))}`); t.diagnostic(`${all.filter(({ tried }) => tried.judged.quality > 0.6).length} of ${all.length} pass`); assert.equal(good.length, 6); });

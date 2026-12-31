@@ -107,7 +107,7 @@ function steady(beats, env) {
   let [best, p0, a0] = [-1, usual, beats[0]];
   for (let p = usual * 0.988; p <= usual * 1.012; p += fine * usual * 0.8) for (let a = 0; a < p; a += 1.5) { let s = 0; for (let t = a; t < end; t += p) s += Math.min(5, near(t)); if (s > best) { best = s; p0 = p; a0 = a; } }
   const got = beats.reduce((s, t) => s + Math.min(5, near(t)), 0);
-  return best > 0.68 * got ? Array.from({ length: Math.floor((end - 1 - a0) / p0) + 1 }, (_, i) => Math.round(a0 + i * p0)) : null;
+  return best > 0.55 * got ? Array.from({ length: Math.floor((end - 1 - a0) / p0) + 1 }, (_, i) => Math.round(a0 + i * p0)) : null;
 }
 /** Each beat where a straight line through those about it says: nobody strikes to the millisecond, and a slip of the ear would be a limp in the remix. */
 function evened(beats, env, all = false) {

@@ -104,9 +104,9 @@ export class Bench {
     if (this.cloths.size > 3) this.cloths.delete(this.cloths.keys().next().value);
     return x;
   }
-  /** Eight bars of a tree, rendered and listened to: `{ l, r, score, span, judged }`. */
-  tried(tree) {
-    const score = express(tree, this.heard), cloth = this.cloth(score), span = tryOf(score), { l, r, meters } = render(score, this.heard, cloth, span);
+  /** Eight bars of a tree about its first drop, or its `k`-th, rendered and listened to: `{ l, r, score, span, judged }`. */
+  tried(tree, k = 0) {
+    const score = express(tree, this.heard), cloth = this.cloth(score), all = tryOf(score, score.drops[k] ?? score.drop), span = [all[0], Math.min(score.long, all[1])], { l, r, meters } = render(score, this.heard, cloth, span);
     return { l, r, score, span, judged: listenTo({ l, r, meters }, score, span, cloth) };
   }
 }
@@ -135,13 +135,32 @@ export function* contest(bench, archive, corner, others, { budget = 6, seed = 1,
   return { best, heard: heardOf };
 }
 
+/** Three that may be taken for a whole track, by its first drop; and at most so many of the others that are listened to in each. */
+const LAST = 3, DROPS = 4;
+/**
+ * Whoever is best from end to end: a first drop says nothing of the third. Those that did best by it are heard in their other drops too, and the worst of these counts as much as all of them. `heard` are those of a contest; the one it gives
+ * has `drops`, what was said of each.
+ */
+export function* through(bench, best, heard) {
+  const line = [best, ...heard.filter((x) => x !== best && verdict(x) > 0.85 * verdict(best)).sort((a, b) => verdict(b) - verdict(a))].slice(0, LAST);
+  let top = null;
+  for (const [i, x] of line.entries()) {
+    const { drops } = express(x.tree, bench.heard), all = [x.judged];
+    // (A drop that is cut off by the end is the end.)
+    for (let k = 1; k < drops.length && all.length <= DROPS; k++) { const { judged, l, score } = bench.tried(x.tree, k); if (l.length > 5 * score.n * score.pace.step) all.push(judged); yield { stage: "listening", x, best, part: (i + k / drops.length) / line.length }; }
+    x.drops = all; const each = all.map((j) => j.quality); x.whole = verdict(x) ** 0.3 * (each.reduce((a, b) => a + b, 0) / each.length) ** 0.35 * Math.min(...each) ** 0.35;
+    if (!top || x.whole > top.whole) top = x;
+  }
+  return top;
+}
+
 /** How much work a song of so many seconds is worth: readings and renderings. */
-export const worth = (seconds) => ({ budget: Math.round(Math.max(700, Math.min(3600, 18 * seconds))), renders: Math.round(Math.max(4, Math.min(16, seconds / 11))) });
+export const worth = (seconds) => ({ budget: Math.round(Math.max(700, Math.min(3600, 18 * seconds))), renders: Math.round(Math.max(4, Math.min(14, seconds / 13))) });
 /** The `n`-th remix of a run nobody listens to, each from another corner of what was found: `{ best, archive, heard }`. */
 export function* unassisted(bench, n, { likes = PRIOR, weigh = null, seconds = bench.heard.frames / 48000 } = {}) {
   const run = Math.floor((n - 1) / CORNERS), spot = (n - 1) % CORNERS, { budget, renders } = worth(seconds);
   const work = searching(bench.heard, { seed: run + 1, budget, likes, weigh }); let archive;
   for (;;) { const { done, value } = work.next(); if (done) { archive = value; break; } yield { stage: "breeding", part: value }; }
   const corners = archive.corners(CORNERS), corner = corners[spot % corners.length], trial = contest(bench, archive, corner, corners.filter((c) => c !== corner), { budget: renders, seed: n, likes });
-  for (;;) { const { done, value } = trial.next(); if (done) return { ...value, archive, corner }; yield { stage: "listening", ...value }; }
+  for (;;) { const { done, value } = trial.next(); if (done) { const best = yield* through(bench, value.best, value.heard); return { ...value, best, archive, corner }; } yield { stage: "listening", ...value }; }
 }

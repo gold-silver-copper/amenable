@@ -20,7 +20,7 @@ export function made(song, { parts = null, seed = 1 } = {}) {
   const bad = tried.filter((x) => x.judged.said).map((x) => x.judged.said), minutes = `${Math.floor(score.seconds / 60)}:${String(Math.round(score.seconds % 60)).padStart(2, "0")}`;
   const notes = [
     `${heard.bpm.toFixed(1)} BPM in ${heard.meter}, ${heard.key.name}, ${heard.bars} bars, ${heard.phrases.length} phrases, hook at bar ${heard.phrases[heard.hooks[0]].bar}; ${heard.sings ? "somebody sings" : heard.told ? "nobody sings" : "no net told who sings"}.`,
-    `${archive.tried} scores read, ${archive.cells.size} kinds kept, ${tried.length} rendered and listened to${bad.length ? ` (one ${[...new Set(bad)].join(", one ")})` : ""}. This one: ${best.judged.said ? `the best there was, though it ${best.judged.said}` : "nothing wrong with it"}.`,
+    `${archive.tried} scores read, ${archive.cells.size} kinds kept, ${tried.length} rendered and listened to${bad.length ? ` (one ${[...new Set(bad)].join(", one ")})` : ""}. This one was heard in ${best.drops.length} of its drops: ${best.drops.map((j) => j.said || "well").join(", ")}.`,
     `${score.pace.tempo.toFixed(1)} BPM, the song ${score.pace.speed.toFixed(2)} as fast and ${score.semis} semitones up; ${minutes}: ${score.scenes.map((s) => `${s.kind === "drop" ? s.unit[0] : s.kind}${s.bars}`).join(" ")}.`,
     say(best.tree),
   ].join("\n");
