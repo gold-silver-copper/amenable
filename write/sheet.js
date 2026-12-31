@@ -64,7 +64,7 @@ export class Sheet {
   text() {
     const { tongue, voices, way, hush, head } = this, out = [];
     const written = [...voices.values()].map(({ name, make, calls, defs, on }) => {
-      const rows = [...defs, `const ${name} = ${make}`, ...calls.map(([how, ...args]) => call(`.${how}`, args))];
+      const one = `const ${name} = ${make}`, rows = [...defs, one.length > WIDE ? `const ${name} =\n  ${make}` : one, ...calls.map(([how, ...args]) => call(`.${how}`, args))];
       return { name, on, text: rows.join("\n") };
     });
     const all = written.map((w) => w.text).join("\n"), uses = (word) => new RegExp(`\\b${word}\\b`).test(all);

@@ -50,7 +50,7 @@ export function placed(text) {
   for (let i = 0; i < text.length; i++) if (text[i] === "\n") begins.push(i + 1);
   const row = (at) => { let a = 0, b = begins.length; while (b - a > 1) { const m = (a + b) >> 1; if (begins[m] <= at) a = m; else b = m; } return a; };
   const heads = {};
-  for (const m of text.matchAll(/^const (\w+) = /gm)) heads[m[1]] = row(m.index);
+  for (const m of text.matchAll(/^const (\w+) =/gm)) heads[m[1]] = row(m.index);
   /** What stands from one place to another as pieces of rows, `{ row, col, n }`, what is empty before a row left out. */
   const pieces = (a, b) => {
     const out = [];

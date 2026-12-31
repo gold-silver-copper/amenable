@@ -40,7 +40,7 @@ export function author(heard, seed = 1) {
   // How high: as a record does that is played at another speed, half of that, or not at all.
   let up = clamp(natural * turn([1, 0.5, 1, 0], "up"), semis > 3.5 ? 2 : -3, 4); up = Math.round(sings && up < 0 && rand.chance(0.5) ? 0 : up);
   const barSeconds = (meter * 60) / bpm, inBars = (songBars) => songBars * each;
-  const goal = clamp(heard.seconds < 75 ? Math.max(58, heard.seconds * 1.35) : 0.55 * heard.seconds + 30, 58, 178) * rand.between(0.92, 1.08), total = Math.round(goal / barSeconds);
+  const goal = clamp((heard.seconds < 75 ? Math.max(58, heard.seconds * 1.35) : 0.55 * heard.seconds + 30) * rand.between(0.92, 1.08), heard.seconds < 75 ? 55 : 76, 185), total = Math.round(goal / barSeconds);
   const at = (bar) => known[clamp(Math.floor(bar) - 1, 0, known.length - 1)].from;
   /** How strongly a word (or, where nobody sings, a stroke) begins on an eighth of ours after a bar. */
   const strength = (bar, i) => { const h = 2 * (heard.first + (bar - 1) * meter) + i / each; if (Math.abs(h - Math.round(h)) > 0.01) return 0; const k = Math.round(h); return sings ? 0.85 * (heard.words[k] ?? 0) + 0.15 * (heard.hits[k] ?? 0) : (heard.hits[k] ?? 0); };
@@ -151,7 +151,7 @@ export function author(heard, seed = 1) {
   const stompKit = turn(STOMPS, "stomp"), stomps = meter === 3 ? [["kick", "n => n % 4 === 0"], ["kick", "[0, 6]"], ["kick", "[0, 8, 10]"]] : [["kick", "n => n % 4 === 0"], ["kick", "[0, 6, 10]"], ["kick", "n => n % 4 === 0 || n === 14"], ["kick", "[0, 3, 6, 10, 13]"], ["kick", "(n, bar) => n % 8 === 0 || bar % 2 && n > 11"]];
   const stomp = (k = rand.int(0, stomps.length - 1)) => S.put("stomp", { name: "foot", make: `drums("${stompKit}")`, calls: [stomps[k]] });
   const topKit = turn(TOPS, "tops"), last = 4 * meter - 1;
-  const ticks = () => rand.pick([`(n, bar) => bar % 2 && n > ${last - 4} ? roll(${rand.pick(3, 4, 6)}) : n % 2 === 0`, `n => n === ${last - 1} ? roll(${rand.pick(4, 6, 8)}) : n % 4 !== 1 && 0.5`, `(n, bar) => (n * 5 + bar) % 8 < 3 && roll(${rand.pick(1, 2)}, 0.6)`, `n => n % 2 === 1 || n % ${2 * meter} === 0`]);
+  const ticks = () => rand.pick([`(n, b) => b % 2 && n > ${last - 4} ? roll(${rand.pick(3, 4, 6)}) : n % 2 < 1`, `n => n === ${last - 1} ? roll(${rand.pick(4, 6, 8)}) : n % 4 !== 1 && 0.5`, `(n, bar) => (n * 5 + bar) % 8 < 3 && roll(${rand.pick(1, 2)}, 0.6)`, `n => n % 2 === 1 || n % ${2 * meter} === 0`]);
   const tops = () => S.put("tops", { name: "hats", make: `drums("${topKit}")`, calls: [["hat", ticks()], ...(rand.chance(0.4) ? [["rim", `n => n % ${rand.pick(5, 7)} === 3`]] : [])] });
 
   // ---- Basses ----

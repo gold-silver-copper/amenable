@@ -73,7 +73,10 @@ class Cut {
     if (this.locks) this.soon(b, half);
     if (this.chops) return;
     const want = this.place(b), err = this.x - want;
-    if (this.fade > 0 || Math.abs(err) < STRAY) return;
+    if (this.fade > 0) return;
+    // (A head that is ahead would strike the next stroke before its time: it is put where it comes to it just then.)
+    if (this.locks) { const at = (Math.floor(b / half + 1e-4) + 1) * half, left = (at - b) * this.slow * m.perBeat, there = this.place(at) - BEFORE; if (m.struck(at, e.tape.each) && this.x + left * this.step > there + 40 && this.x + (LOOK + OVER) * this.step > there) { this.jump(this.alike(there - left * this.step, 0), Math.min(OVER, Math.max(60, Math.floor((there - this.x) / this.step)))); return; } }
+    if (Math.abs(err) < STRAY) return;
     this.jump(this.alike(want - Math.sign(err) * STRAY * 0.45), OVER);
   }
   /** So that no eighth is stepped over. */
@@ -83,7 +86,7 @@ class Cut {
   }
   jump(to, long) { this.old = this.x; this.x = to; this.fade = this.long = long; }
   /** About a sample, the place where the tape goes on most like it does here. */
-  alike(about) {
+  alike(about, after = ABOUT) {
     const { m, x, dir } = this, own = m.own, other = m.other, points = LIKE >> 2;
     const e0 = m.mono(own, x, dir, points);
     if (e0 < 1) return about;
@@ -97,9 +100,9 @@ class Cut {
         if (y > most) { most = y; best = about + d; }
       }
     };
-    tries(-ABOUT, ABOUT, 10);
+    tries(-ABOUT, after, 10);
     const rough = best - about;
-    tries(rough - 8, rough + 8, 2);
+    tries(rough - 8, Math.min(after, rough + 8), 2);
     return best;
   }
   /** Adds itself; says whether there is more. */

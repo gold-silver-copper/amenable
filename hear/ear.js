@@ -70,7 +70,7 @@ function pace(o) {
     let zero = 1e-9; for (let i = from; i < from + wide; i++) zero += o[i] * o[i]; zero /= wide;
     const read = (x) => { const k = Math.floor(x), t = x - k; return k + 1 < most ? ac[k] + (ac[k + 1] - ac[k]) * t : 0; };
     scores.push(Float32Array.from(TEMPOS, (bpm) => {
-      const p = (60 * PER) / bpm, own = (read(p) + 0.7 * read(2 * p) + 0.45 * read(3 * p) + 0.6 * read(4 * p)) / 2.75, half = Math.max(0, read(p / 2) - 0) * 0.12;
+      const p = (60 * PER) / bpm, own = (read(p) + 0.7 * read(2 * p) + 1.3 * Math.max(read(3 * p), read(4 * p))) / 3, half = Math.max(0, read(p / 2) - 0) * 0.12;
       // (A tempo that one can nod to is likelier.)
       return ((own + half) / zero) * Math.exp(-0.5 * (Math.log2(bpm / 122) / 0.75) ** 2);
     }));
