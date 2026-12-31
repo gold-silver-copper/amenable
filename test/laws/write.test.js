@@ -16,7 +16,7 @@ const of = (score, name) => score.scenes.filter((s) => s.name === name), inside 
 /** How much of a scene some words fill. (One may go on into the next.) */
 const filled = (words, s) => words.reduce((n, w) => n + Math.min(w.n, s.f + s.n - w.f), 0) / s.n;
 
-test("a pace that hardly bends it", () => { for (let bpm = 70; bpm <= 160; bpm += 0.7) { const { tempo, speed, semis } = fit(bpm, random("x")); assert.ok(tempo >= 164 && tempo <= 196); assert.ok(speed > 0.8 && speed < 1.42, `${bpm}: ${speed}`); assert.ok(Math.abs(12 * Math.log2(speed) - semis) < 3.6); } });
+test("a pace that hardly bends it", () => { for (let bpm = 70; bpm <= 160; bpm += 0.7) { const { tempo, speed, semis } = fit(bpm, random("x")); assert.ok(tempo >= 160 && tempo <= 206); assert.ok(speed > 0.8 && speed < 1.32, `${bpm}: ${speed}`); assert.ok(Math.abs(12 * Math.log2(speed) - semis) < 3.6); } });
 test("a remix goes the way its track goes: its parts in their order, loud where it is loud", () => {
   for (const name of ["song", "slow", "drifts"]) for (let take = 1; take <= 6; take++) {
     const heard = TRACKS[name], score = write(heard, take), own = score.scenes.filter((s) => !/rise|cold|end/.test(s.name)), what = `${name}, take ${take}: ${score.scenes.map((s) => `${s.name}@${s.from}`).join(" ")}`;

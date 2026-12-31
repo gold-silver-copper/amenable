@@ -34,9 +34,9 @@ function weighed(rand, all) {
  */
 export function fit(bpm, rand, first = true) {
   let top = null;
-  for (const twice of [1, 2]) for (let tempo = 164; tempo <= 196; tempo++) {
+  for (const twice of [1, 2]) for (let tempo = 160; tempo <= 206; tempo++) {
     const speed = tempo / (twice * bpm), far = Math.log2(speed);
-    const cost = 4 * Math.abs(far) * (far < 0 ? 1.4 : 1) + Math.abs(tempo - 178) / 55 + (first ? 0 : 0.18 * rand());
+    const cost = 4 * Math.abs(far) * (far < 0 ? 1.25 : 1) + Math.abs(tempo - 178) / 55 + (first ? 0 : 0.18 * rand());
     if (!top || cost < top.cost) top = { cost, tempo, twice, speed };
   }
   const { tempo, twice, speed } = top;
