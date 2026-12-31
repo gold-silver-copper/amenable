@@ -188,8 +188,9 @@ function lateness(x, beats) {
   const smooth = rise.map((y, k) => (y + 0.7 * ((rise[k - 1] ?? 0) + (rise[k + 1] ?? 0))) * (1 - (0.5 * Math.abs(k - half)) / half));
   let who = half; for (let k = 2; k < 2 * half - 1; k++) if (smooth[k] > smooth[who]) who = k;
   if (!(smooth[who] > 0)) return 0;
-  for (let k = Math.max(2, who - 5); k < who; k++) if (smooth[k] > 0.6 * smooth[who]) { who = k; break; }
-  return (who - half) * step;
+  // (What is plucked or bowed goes on rising for a while: it began where that began.)
+  let from = who; while (from > 3 && who - from < 30 && Math.max(smooth[from - 1], smooth[from - 2]) > 0.5 * smooth[who]) from--;
+  return (from - half) * step;
 }
 
 // ---- Bars ----
@@ -215,7 +216,7 @@ export function barred({ low, high, struck, loud, count }, turns = null) {
   const jump = Float32Array.from({ length: count }, (_, b) => (b < 8 || b + 8 > count ? 0 : Math.abs(10 * Math.log10((power[b + 8] - power[b] + 1e-5) / (power[b] - power[b - 8] + 1e-5))))), jumps = [];
   for (let b = 8; b + 8 <= count; b++) if (jump[b] > 2 && jump.subarray(b - 7, b + 8).every((x) => x <= jump[b])) jumps.push([b, Math.min(8, jump[b])]);
   const rows = [[l, 1], [h, 1], [s, 1], ...(turns ? [[t, 1.5]] : [])], threes = comes(rows, 3) + comes(rows, 6) + comes(rows, 9), fours = comes(rows, 4) + comes(rows, 8) + comes(rows, 12);
-  const meter = count > 30 && threes > 0.45 && threes > fours + 0.3 ? 3 : 4;
+  const meter = count > 30 && threes > 0.45 && threes > fours * 1.35 + 0.3 ? 3 : 4;
   const about = (row, k) => { let [on, n] = [0, 0]; for (let b = k % meter; b < count; b += meter) { on += row[b]; n++; } return on / Math.max(1, n); };
   const jumped = (k) => { let [on, all] = [0, 10]; for (const [b, x] of jumps) { all += x; if (b % meter === k) on += x; } return on / all; };
   const all = Array.from({ length: meter }, (_, k) => 0.8 * about(l, k) + 1.6 * jumped(k) + (turns ? 1.5 * about(t, k) : 0) + (meter === 4 ? 0.3 * about(l, k + 2) - 0.5 * (about(l, k + 1) + about(l, k + 3)) * 0.5 + 0.35 * (about(h, k + 1) + about(h, k + 3) - about(h, k) - about(h, k + 2)) : 0));

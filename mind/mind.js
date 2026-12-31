@@ -30,7 +30,7 @@ export class Mind {
     const acts = COURSES[course].map(([until, heat, what = ""], i, all) => { const from = i ? all[i - 1][0] : 0, w = (until - from) * luck.between(0.8, 1.25); at += w; return [at, clamp(heat + luck.between(-0.06, 0.06), 0, 1), what]; });
     Object.assign(this.s, {
       bar: 0, f: 0, total: Math.round(clamp(seconds ?? clamp(song * luck.between(0.62, 0.78), 80, 205), 20, 600) * RATE), course, acts: acts.map(([u, h, w]) => [u / at, h, w]),
-      done: {}, visits: {}, at: 0, drops: 0, last: null, plan: null, next: null, push: 0, odd: luck.chance(0.3) ? 0.3 : 0.1, sing: 0, tear: null, answer: null, over: false, pushed: {}, first: known.first, meter: known.meter,
+      done: {}, taste: {}, visits: {}, at: 0, drops: 0, last: null, plan: null, next: null, push: 0, odd: luck.chance(0.3) ? 0.3 : 0.1, sing: 0, tear: null, answer: null, over: false, pushed: {}, first: known.first, meter: known.meter,
       ...this.paced(),
     });
   }
@@ -56,9 +56,12 @@ export class Mind {
 
   // ---- What it remembers ----
 
-  /** One of `[what, how gladly]`: what was taken lately is taken less gladly, and what has not been for long, more. */
+  /** One of `[what, how gladly]`: what was taken lately is taken less gladly, and what has not been for long, more. But everybody has things he loves and things he never does, and who it is tonight is the seed's to say: or all evenings would be made of the same. */
   choose(kind, all) {
-    const { s, luck } = this, what = luck.weighed(all.map(([x, w]) => { const last = s.done[`${kind} ${x}`]; return [x, w * (last === undefined ? 1.25 : 0.03 + (1 - 0.5 ** ((s.bar - last) / FORGETS)) ** 1.5)]; }));
+    const { s, luck } = this, [strong, least] = kind === "scene" ? [1.3, 0.3] : [1, 0.03], what = luck.weighed(all.map(([x, w]) => {
+      const name = `${kind} ${x}`, last = s.done[name], taste = (s.taste[name] ??= Math.round(100 * Math.exp(luck.between(-strong, strong))) / 100);
+      return [x, w * taste * (last === undefined ? 1 : least + (1 - least) * (1 - 0.5 ** ((s.bar - last) / FORGETS)) ** 1.5)];
+    }));
     s.done[`${kind} ${what}`] = s.bar;
     return what;
   }
@@ -96,7 +99,7 @@ export class Mind {
     const { s, luck, known, S } = this, was = s.f; s.f += ahead * this.long();
     const { act: [, hot, what], left } = this.act(); s.f = was;
     const for_ = wish.what ?? what, heat = clamp(wish.heat ?? hot + s.push * (hot > 0.5 ? 1 : 0.5) + luck.between(-0.07, 0.07), 0, 1), loud = heat > 0.62, last = s.plan;
-    const bars = wish.bars ?? (for_ === "end" ? Math.min(8, Math.max(4, left)) : left >= 12 ? luck.pick(4, 8, 8) : left >= 8 ? luck.pick(4, 4, 8) : left >= 6 ? 4 : left >= 3 ? left : 4);
+    const bars = wish.bars ?? (for_ === "end" ? Math.min(8, Math.max(4, left)) : left >= 12 ? luck.pick(4, 8, 8, 8) : left >= 8 ? luck.pick(4, 8, 8) : left >= 6 ? 4 : left >= 3 ? left : 4);
     const has = { voice: this.sings, drums: known.stage >= 3 && known.drummer > 0.012 };
     const scene = wish.scene ?? this.choose("scene", Object.entries(SCENES).filter(([, x]) => !x.needs || has[x.needs]).map(([name, { heat: [a, b], beat }]) => {
       const out = heat < a ? a - heat : heat > b ? heat - b : 0;

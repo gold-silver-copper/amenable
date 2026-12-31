@@ -64,7 +64,7 @@ try {
   await b.picture("out/phone.png", 375, 812); check("nothing hangs over the side of a telephone", await b.run(() => document.documentElement.scrollWidth <= innerWidth)); await b.viewport(1280, 800);
 
   // Two at once, and the second is called for while the first is still being looked at.
-  await give(["one.wav", whole], ["two.wav", await wav(song({ bpm: 88, bars: 16 }))]); await b.run(() => { [...document.querySelectorAll("#songs button")].at(-2).click(); [...document.querySelectorAll("#songs button")].at(-1).click(); });
+  await give(["one.wav", whole], ["two.wav", await wav(song({ bpm: 88, bars: 16 }))]); await wait(500); await b.run(() => { [...document.querySelectorAll("#songs button")].at(-2).click(); [...document.querySelectorAll("#songs button")].at(-1).click(); });
   check("a song that is no longer wanted is let go", (await until((s) => s.name === "two" && s.ready && s.playing, 30000)) !== null, (await state()).facts);
   if (mp3) { await give(["song.mp3", readFileSync(mp3)]); const s = await until((s) => s.name === "song" && s.first !== null && s.ready, 60000); check("an MP3 is played", s?.playing === true, `first sound after ${((s?.first ?? 0) / 1000).toFixed(2)} s`); }
   const asked = await b.run(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => !n.startsWith(location.origin) && !/^(blob|data):/.test(n))); check("it asks nobody for anything", asked.length === 0, asked.join(" "));

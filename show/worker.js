@@ -10,7 +10,7 @@ import { warm } from "../stage/drums.js";
 import { Concert } from "./concert.js";
 
 /** Frames that are sent at once; seconds he is ahead of whoever listens; how many he has in hand before he does anything else; and before it is heard at all. */
-const PIECE = 2400, AHEAD = 5, CALM = 2.5, READY = 1;
+const PIECE = 2400, AHEAD = 5, CALM = 2.5, READY = 0.5;
 /** How long the net may say nothing, in ms, before it is given up. */
 const SILENT = 90000;
 /** What is thrown where a song is no longer wanted. */
