@@ -5,6 +5,7 @@ import { LEVEL, cleaned, listen } from "./listen.js";
 import { render, wavOf, within } from "./render.js";
 import { crc32 } from "../studio/zip.js";
 import { CALLED } from "./tricks.js";
+import { told } from "./stems.js";
 import { write } from "./write.js";
 
 /** What is thrown where a request is no longer the last one. */
@@ -47,7 +48,9 @@ const DOES = {
     let cut = false;
     if (file) ({ l, r, cut } = await readWav(file, (part) => { if (id !== last) throw GONE; postMessage({ id, stage: "read", part }); }));
     if (id !== last) throw GONE;
-    const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.1)), known = await worked(id, "listen", within(listen(clean), 0.1, 1));
+    const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.05)), known = await worked(id, "listen", within(listen(clean), 0.05, 0.4));
+    // (Of a very long track that is too much to keep; it is remixed without knowing who sings.)
+    if (known.frames <= KEPT) await worked(id, "listen", within(told(clean, known, kept), 0.4, 1));
     [track, heard] = [clean, known];
     postMessage({ id, track: { seconds: heard.frames / RATE, bpm: heard.bpm * (heard.meter / 4), key: `${NOTES[heard.key.tonic]} ${heard.key.mode === "harmonic" ? "harmonic minor" : heard.key.mode}`, outline: outline(track.l, track.r, 1200).map((x) => x / (6 * LEVEL)), ...(file && { cut }) } });
   },

@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { RATE } from "../remix/file.js";
 import { SCALES, cleaned, listen } from "../remix/listen.js";
 import { render, wavOf } from "../remix/render.js";
-import { TOLD, struckOf } from "../remix/stems.js";
+import { TOLD, struckOf, told } from "../remix/stems.js";
 import { write } from "../remix/write.js";
 import { head, measure } from "./measure.js";
 import { whole } from "./tracks.js";
@@ -56,8 +56,10 @@ if (alone) {
 const db = (x) => (20 * Math.log10(Math.max(x, 1e-6))).toFixed(1), row = (what, l, r) => { const m = measure(l, r); console.log(`MIX ${`${name} ${what}`.padEnd(26)} ${m.bands.map((x) => x.toFixed(0).padStart(4)).join("")} | ${[m.level, m.punch, m.moved, m.range].map((x) => x.toFixed(1).padStart(6)).join("")}`); };
 console.log(head); row("song", track.l, track.r);
 console.log(`PARTS ${name} of the song: ${score.sections.map((s) => `${s.name}${s.bar}`).join(" ")}`);
+const kept = new Map();
+if (Number(takes)) timed("telling", () => whole(told(clean, heard, kept)));
 for (let take = 1; take <= Number(takes); take++) {
-  const s = write(heard, take), { l, r, meters } = timed(`take ${take}`, () => whole(render(s, heard, clean)));
+  const s = write(heard, take), { l, r, meters } = timed(`take ${take}`, () => whole(render(s, heard, clean, { kept })));
   writeFileSync(`${at}/${take} take.wav`, new Uint8Array(wavOf(l, r)));
   console.log(`WAY ${name} take ${take}: ${s.tempo} BPM, sped ${s.speed.toFixed(2)}, up ${s.semis.toFixed(1)}, ${(l.length / RATE).toFixed(0)} s: ${s.scenes.map((x) => `${x.name}${x.bars}@${x.from}`).join(" ")}`);
   row(`take ${take}`, l, r);

@@ -30,11 +30,11 @@ export function phrasesOf(heard, long) {
   const kin = (a, b) => mean(Array.from({ length: long }, (_, k) => alike[(a.bar + k) % bars][(b.bar + k) % bars]));
   const all = Array.from({ length: many }, (_, bar) => {
     const cells = Array.from({ length: 16 * long }, (_, i) => heard.cell(heard.within(4 * bar + i / 4)));
-    return { bar, beat: 4 * bar, loud: Math.sqrt(mean(cells.map((c) => heard.loud[c] ** 2))), pure: mean(Array.from({ length: 4 * long }, (_, i) => heard.of("pure", heard.within(4 * bar + i)))), busy: cells.filter((c) => heard.struck[c] > 0.8).length / (4 * long) };
+    return { bar, beat: 4 * bar, loud: Math.sqrt(mean(cells.map((c) => heard.loud[c] ** 2))), pure: mean(Array.from({ length: 4 * long }, (_, i) => heard.of("pure", heard.within(4 * bar + i)))), busy: cells.filter((c) => heard.struck[c] > 0.8).length / (4 * long), sung: heard.sung ? Math.sqrt(mean(cells.map((c) => heard.sung[c] ** 2))) : 0 };
   });
   const others = all.map((p) => all.filter((o) => Math.abs(o.bar - p.bar) >= long).map((o) => kin(p, o)).sort((a, b) => b - a).slice(0, 3));
-  const said = ranked(others.map(mean)), power = ranked(all.map((p) => p.loud)), notes = ranked(all.map((p) => p.pure));
-  all.forEach((p, i) => Object.assign(p, { said: said[i], power: power[i], notes: notes[i], hook: 0.4 * said[i] + 0.3 * power[i] + 0.3 * notes[i] + (p.bar % long ? 0 : 0.06) + (p.bar % 4 ? 0 : 0.04) - (p.loud < 0.02 ? 1 : 0) }));
+  const said = ranked(others.map(mean)), power = ranked(all.map((p) => p.loud)), notes = ranked(all.map((p) => p.pure)), voice = ranked(all.map((p) => p.sung));
+  all.forEach((p, i) => Object.assign(p, { said: said[i], power: power[i], notes: notes[i], hook: 0.35 * said[i] + 0.25 * power[i] + 0.2 * notes[i] + 0.2 * voice[i] + (p.bar % long ? 0 : 0.06) + (p.bar % 4 ? 0 : 0.04) - (p.loud < 0.02 ? 1 : 0) }));
   return { all, kin };
 }
 

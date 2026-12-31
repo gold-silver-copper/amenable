@@ -20,7 +20,7 @@ There is nothing to install and nothing is built. It began as a copy of [Lantern
 3. **Written** (`remix/write.js`, `remix/breaks.js`). A pace of 160 to 206 near which the track need hardly be bent. Two
    breaks nobody has played before, whose feet go where the track has its own. The remix goes the way the track goes:
    its parts in their order, a drop where it is loud and a breath where it is quiet (one too short for that is given a form).
-   It is said plainly, then with a finger on the record, then torn up; the knife waits for the gaps in it, and what the knife does to the track in
+   Who leads is told from his band first (`remix/stems.js`), so that the knife knows where he takes breath. It is said plainly, then with a finger on the record, then torn up; the knife waits for the gaps in it, and what the knife does to the track in
    a beat the drummer knows of in that beat.
 4. **Played** (`remix/stems.js`, `remix/render.js`). Whoever leads is taken out of the track and goes on
    whole while the band under him is cut; the track's own drums are taken down where the breaks play. The

@@ -5,6 +5,7 @@ import { random } from "../../music/random.js";
 import { copied, hats, under808 } from "../../remix/borrowed.js";
 import { breakbeat } from "../../remix/breaks.js";
 import { cleaned, listen } from "../../remix/listen.js";
+import { told } from "../../remix/stems.js";
 import { TRICKS } from "../../remix/tricks.js";
 import { agreed, fit, struckIn, write } from "../../remix/write.js";
 import { alone, loop, song, tone, weather, whole } from "../tracks.js";
@@ -28,6 +29,21 @@ test("a remix goes the way its track goes: its parts in their order, loud where 
 test("feet of a break go where the track has its own", () => {
   const leans = Array.from({ length: 32 }, (_, i) => ([0, 7, 10].includes(i % 16) ? 1 : 0)), hit = (leaning) => { let [on, all] = [0, 0]; for (let i = 0; i < 40; i++) for (const e of breakbeat(random(i), "break", leaning).strokes) if (e.hit === "kick") { all++; on += leans[e.at]; } return on / all; };
   assert.ok(hit(leans) > hit([]) + 0.15, `${hit(leans)} and ${hit([])}`);
+});
+test("who knows where somebody sings cuts where he takes breath, and makes an instrument of his words", () => {
+  const clean = whole(cleaned(song())), plain = whole(listen(clean)), heard = whole(told(clean, whole(listen(clean)), new Map()));
+  // (The tune is in the refrains, and not in the quiet beginning.)
+  const about = (from, to) => { let e = 0; for (let b = from; b < to; b++) for (let q = 0; q < 4; q++) e += heard.sung[heard.cell(4 * b + q)] / (4 * (to - from)); return e; };
+  assert.ok(about(8, 16) > 1.5 * about(0, 4), `${about(8, 16)} and ${about(0, 4)}`);
+  assert.equal(heard.sung.length, plain.loud.length); assert.ok(heard.sung.every((x) => Number.isFinite(x) && x >= 0));
+  let chants = 0;
+  for (let take = 1; take <= 12; take++) {
+    const score = write(heard, take), what = `take ${take}`;
+    assert.deepEqual(write(heard, take), score);
+    for (const w of score.words) { assert.ok(w.f >= 0 && w.n > 0 && w.f + w.n <= score.frames + 1 && w.rate > 0.2 && w.rate < 6 && w.gain > 0 && w.gain < 5, `${what}: ${JSON.stringify(w)}`); }
+    chants += score.words.filter((w) => w.voice === "lead" && w.kind === "chop" && score.scenes.some((s) => /hook|other|all/.test(s.name) && inside(w, s))).length;
+  }
+  assert.ok(chants > 40, `${chants}`);
 });
 test("it is taken apart somewhere, no trick twice before all have been, and an 808 never speaks over himself", () => each((score, _, what) => {
   const tricks = score.scenes.flatMap((s) => s.tricks ?? []);

@@ -6,12 +6,12 @@ import { Fft } from "../../remix/fft.js";
 import { RATE, readWav } from "../../remix/file.js";
 import { cleaned, listen } from "../../remix/listen.js";
 import { CEILING, WANTED, loudness, render, wavOf } from "../../remix/render.js";
-import { medians, struckOf } from "../../remix/stems.js";
+import { medians, struckOf, told } from "../../remix/stems.js";
 import { write } from "../../remix/write.js";
 import { alone, loop, only, song, tone, weather, whole } from "../tracks.js";
 
-const known = (track) => { const clean = whole(cleaned(track)), heard = whole(listen(clean)); return { clean, heard }; };
-const made = ({ clean, heard }, take = 1, how) => { const score = write(heard, take); return { score, ...whole(render(score, heard, clean, how)) }; };
+const known = (track) => { const clean = whole(cleaned(track)), kept = new Map(), heard = whole(told(clean, whole(listen(clean)), kept)); return { clean, heard, kept }; };
+const made = ({ clean, heard, kept }, take = 1, how) => { const score = write(heard, take); return { score, ...whole(render(score, heard, clean, { kept, ...how })) }; };
 const rms = (x, from = 0, to = x.length) => { let e = 0; for (let i = Math.floor(from); i < Math.floor(to); i++) e += x[i] ** 2; return Math.sqrt(e / Math.max(1, Math.floor(to) - Math.floor(from))); };
 const db = (x) => 20 * Math.log10(Math.max(x, 1e-9));
 

@@ -118,3 +118,19 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
   for (const k of wanted) { hits += kept.get(k).hits; sum += kept.get(k).sum; }
   return new Strokes(kept, sum ? hits / sum : 0);
 }
+
+/**
+ * Has a whole track told apart, and writes down where in it somebody sings: `heard.sung`, how loud whoever leads is in each cell. Who
+ * writes a remix can then cut where he takes breath, and take his words where he has any.
+ */
+export function* told(track, heard, kept) {
+  const strokes = yield* struckOf(track, [[0, heard.frames]], heard, kept), { beats } = heard, cells = heard.loud.length, sung = new Float32Array(cells), per = cells / (beats.length - 1);
+  for (let c = 0; c < cells; c++) {
+    const b = Math.floor(c / per), long = (beats[b + 1] - beats[b]) / per, from = Math.round(beats[b] + (c % per) * long), lead = strokes.part("lead", Math.max(0, from), Math.max(1, Math.min(heard.frames, Math.round(from + long))));
+    let e = 0;
+    for (const x of lead) e += x * x;
+    sung[c] = Math.sqrt(e / Math.max(1, lead.length));
+  }
+  heard.sung = sung;
+  return heard;
+}

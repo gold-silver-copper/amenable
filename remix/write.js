@@ -112,8 +112,8 @@ export function spoken(rand, { heard, twice, casts, used = new Map() }, { phrase
     return strong(best(12, () => other.pop(), (p) => like(own, heard.of("chroma", heard.within(p))) - (Math.abs(p - place) < 1e-6 ? 1 : 0)));
   };
   // (Where the track itself has something to say it is let be; where it waits, the knife answers.)
-  const louds = Array.from({ length: 16 }, (_, b) => Math.max(...[0, 1, 2, 3].map((q) => heard.loud[heard.cell(heard.within(from(b) + (q / 4) * per))]))), top = Math.max(...louds) || 1;
-  const touched = TOUCHED.map((x, b) => Math.min(1, x * (1.5 - 0.7 * (louds[b] / top))));
+  const louds = Array.from({ length: 16 }, (_, b) => Math.max(...[0, 1, 2, 3].map((q) => (heard.sung ?? heard.loud)[heard.cell(heard.within(from(b) + (q / 4) * per))]))), top = Math.max(...louds) || 1;
+  const touched = TOUCHED.map((x, b) => Math.min(1, x * (heard.sung ? 1.7 - 1.1 * (louds[b] / top) : 1.5 - 0.7 * (louds[b] / top))));
   const make = () => {
     const beats = [];
     for (let b = 0, last = ""; b < 16;) {
@@ -199,11 +199,13 @@ function noteIn(heard, { hook, other, tour }, per) {
   const places = [hook, other, ...tour].flatMap((p) => Array.from({ length: 32 }, (_, i) => p.beat + (i / 2) * per));
   const worth = (place) => {
     const c = heard.cell(heard.within(place)), next = Math.min(c + 1, heard.loud.length - 1), chroma = heard.of("chroma", heard.within(place)), all = chroma.reduce((a, b) => a + b, 0);
-    return (all ? Math.max(...chroma) / all : 0) + 0.8 * heard.of("pure", heard.within(place)) + 0.3 * Math.min(1, heard.loud[next] / (heard.loud[c] || 1)) + 0.3 * Math.min(1, heard.loud[c] / LEVEL) + 0.1 * Math.min(1, heard.struck[c]);
+    return (all ? Math.max(...chroma) / all : 0) + 0.8 * heard.of("pure", heard.within(place)) + 0.3 * Math.min(1, heard.loud[next] / (heard.loud[c] || 1)) + 0.3 * Math.min(1, heard.loud[c] / LEVEL) + 0.1 * Math.min(1, heard.struck[c]) + (heard.sung ? 0.8 * Math.min(1, heard.sung[c] / (0.6 * heard.loud[c] + 1e-3)) : 0);
   };
   // (Played high it takes up track fast: there has to be half a second of it.)
   const long = places.filter((p) => heard.frames - heard.at(heard.within(p)) > RATE / 2), place = (long.length ? long : places).reduce((a, b) => (worth(b) > worth(a) ? b : a)), chroma = [...heard.of("chroma", heard.within(place))];
-  return { place, note: chroma.indexOf(Math.max(...chroma)) };
+  // (Where he who leads is most of what is heard it is he who is played, and not all that is behind him.)
+  const c = heard.cell(heard.within(place)), voice = heard.sung?.[c] > 0.4 * heard.loud[c];
+  return { place, note: chroma.indexOf(Math.max(...chroma)), loud: voice ? heard.sung[c] : heard.loud[c], ...(voice && { voice: "lead" }) };
 }
 /** Four bars of a tune in the track's key, played on one slice of it: a motif, said, said again, answered and ended. */
 function riffed(rand, { heard, slice }) {
@@ -211,7 +213,7 @@ function riffed(rand, { heard, slice }) {
   const rhythm = rand.pick(RHYTHMS), steps = [...rhythm].flatMap((c, i) => (c === "x" ? [i] : []));
   const tune = (from) => { let k = from; return steps.map((_, i) => { if (i) k = clamp(k + rand.pick(-2, -1, -1, 1, 1, 2, 4, -4), 0, scale.length - 1); return k; }); };
   const motif = tune(home), answer = [...motif.slice(0, motif.length >> 1), ...tune(clamp(home + 4, 0, scale.length - 1)).slice(motif.length >> 1)];
-  return [motif, answer, motif, tune(clamp(home + 2, 0, scale.length - 1))].flatMap((line, bar) => line.map((k, i) => ({ at: 16 * bar + steps[i], len: Math.min(2, (steps[i + 1] ?? 16) - steps[i]), kind: "chop", from: slice.place, semis: scale[k], gain: i % 4 ? 0.75 : 1, pan: i % 2 ? 0.25 : -0.25 })));
+  return [motif, answer, motif, tune(clamp(home + 2, 0, scale.length - 1))].flatMap((line, bar) => line.map((k, i) => ({ at: 16 * bar + steps[i], len: Math.min(2, (steps[i + 1] ?? 16) - steps[i]), kind: "chop", from: slice.place, ...(slice.voice && { voice: slice.voice }), semis: scale[k], gain: i % 4 ? 0.75 : 1, pan: i % 2 ? 0.25 : -0.25 })));
 }
 
 /** That tune over a phrase of the track: a note that is not in what sounds there goes to the nearest that is, if one is near. */
@@ -271,6 +273,8 @@ function leaning(heard, phrases, twice) {
 /** Bars after the last, for it to ring. */
 const RINGS = 2;
 
+/** Rhythms words are said in when they are an instrument. */
+const CHANTS = [[0, 3, 6, 10, 12], [0, 3, 6, 8, 11, 14], [2, 4, 7, 10, 14], [0, 1.5, 3, 6, 8, 12], [0, 6, 8, 14]];
 /** How long a note may be that begins at `at`: till the next beat that is told to be silent, and nothing if it is in one, or before `from`. */
 const allowed = (beats, from = 0) => (at, len) => {
   const quiet = (b) => /out|roll/.test(beats[b]?.says ?? "");
@@ -286,9 +290,9 @@ class Desk {
   say(bar, words, more = {}) { for (const w of words) this.words.push({ gain: 1, ...w, at: 16 * bar + w.at, ...Object.fromEntries(Object.entries(more).map(([k, v]) => [k, k === "gain" ? v * (w.gain ?? 1) : w[k] ?? v])) }); }
   /**
    * A block in which whoever leads goes on over it: what the knife does, it does to what is under him. Where he
-   * is cut too (`grabs` is how often, and always where a block ends) all of the track is.
+   * is cut too (`grabs` is how often, and always where a block ends) all of the track is. `alone`: only the band, for he is wanted elsewhere.
    */
-  over(bar, beats, phrase, more, grabs = 0.25) {
+  over(bar, beats, phrase, more, grabs = 0.25, alone = false) {
     const { rand, twice } = this;
     let whole = false, last = null;
     beats.forEach((x, b) => {
@@ -296,7 +300,7 @@ class Desk {
       if (x.how === "plain") whole = false; else if (x.words.length || x.how !== last) whole = b >= 14 || (b === 13 && !beats[14].words.length && beats[14].how === x.how) || rand.chance(grabs);
       last = x.how;
       this.say(bar, x.words.map((w) => ({ ...w, at: 4 * b + w.at, ...(!whole && { voice: "bed", ...(w.kind === "flow" && { sinks: more.sinks }) }) })), { ...more, sinks: undefined });
-      if (!whole) this.say(bar, [{ at: 4 * b, len: 4, kind: "flow", from: phrase.beat + b / twice, voice: "lead", gain: 1.2 }], { ...more, sinks: undefined, room: (more.room ?? 0) + 0.06 });
+      if (!whole && !alone) this.say(bar, [{ at: 4 * b, len: 4, kind: "flow", from: phrase.beat + b / twice, voice: "lead", gain: 1.2 }], { ...more, sinks: undefined, room: (more.room ?? 0) + 0.06 });
     });
   }
   block(bar, beats, more) { beats.forEach(({ words }, b) => this.say(bar, words.map((w) => ({ ...w, at: 4 * b + w.at })), more)); }
@@ -346,6 +350,21 @@ class Desk {
 
 /** Desk again: what is borrowed. */
 Object.assign(Desk.prototype, {
+  /** Where words begin in a phrase, the plainest first: places, as far as somebody can be heard to sing there. */
+  wordsOf(phrase) {
+    const { heard, twice } = this, { sung } = heard;
+    if (!sung) return [];
+    const top = Math.max(...sung), all = Array.from({ length: 64 }, (_, i) => phrase.beat + i / 4 / twice).map((place) => { const c = heard.cell(heard.within(place)); return { place, much: sung[c] * Math.min(3, (sung[c] + 1e-3) / ((sung[c - 1] ?? 0) + 1e-3)), sung: sung[c] }; });
+    return all.filter((x) => x.sung > 0.3 * top && x.sung > 0.1 * LEVEL).sort((a, b) => b.much - a.much).slice(0, 4);
+  },
+  /** Four bars in which a few words of whoever leads are an instrument: said in a rhythm of their own, one of them thrown up. False if he has none. */
+  chant(bar, phrase, may = (at, len) => len) {
+    const words = this.wordsOf(phrase), { rand } = this;
+    if (words.length < 2) return false;
+    const [a, b, c = a] = rand.shuffle(words), beat = this.deal("chants", CHANTS), said = [[a, a, b], [a, a, c], [a, a, b], [b, c, b]];
+    said.forEach((who, k) => beat.forEach((at, i) => { const len = may(16 * k + at, Math.min(3.5, (beat[i + 1] ?? 16) - at)), w = who[i % 3]; if (len >= 0.5) this.say(bar + k, [{ at, len, kind: "chop", from: w.place, voice: "lead", semis: k === 3 && i === beat.length - 1 ? 12 : 0, pan: i % 2 ? 0.3 : -0.3 }], { gain: 1.2 * even({ loud: w.sung }), room: 0.1, echo: 0.18 }); }));
+    return true;
+  },
   /** How loud each beat of a bar of a phrase is against its loudest, 0 to 1. */
   loudIn(phrase, b) {
     const { heard, twice } = this, all = Array.from({ length: 16 }, (_, k) => heard.loud[heard.cell(heard.within(phrase.beat + k / twice))]), top = Math.max(...all) || 1;
@@ -409,7 +428,7 @@ const SCENES = {
           const phrase = tour[Math.floor((i * tour.length) / struck.length)], b = Math.floor(e.at / 4);
           d.say(bar, [{ at: e.at, len: Math.min(e.hit === "snare" ? 3 : 4, (struck[i + 1]?.at ?? (last ? 60 : 64)) - e.at), kind: "chop", from: phrase.beat + b / twice, rev: rand.chance(0.12), pan: rand.between(-0.3, 0.3) }], { gain: 1.05 * even(phrase), room: 0.08, tone: 0.5 });
         });
-      } else d.say(bar, agreed(d, riff, s.phrases[k]).filter((w) => tags[Math.floor(w.at / 4)].says === "free"), { gain: 0.95 * even({ loud: heard.loud[heard.cell(heard.within(d.slice.place))] }), room: 0.14, echo: 0.12, tone: 0.3 });
+      } else d.say(bar, agreed(d, riff, s.phrases[k]).filter((w) => tags[Math.floor(w.at / 4)].says === "free"), { gain: 0.95 * even(d.slice), room: 0.14, echo: 0.12, tone: 0.3 });
       // Every other bar whoever leads is heard through a fence: his own words in their own time, three, three and two.
       for (const b of [1, 3]) [[0, 2.5], [3, 2.5], [6, 1.5], [8, 2.5], [11, 2.5], [14, 1.5]].forEach(([t, len], i) => {
         if (tags[4 * b + (t >> 2)].says === "free") d.say(bar, [{ at: 16 * b + t, len, kind: "flow", from: s.phrases[k].beat + (4 * b + t / 4) / twice, voice: "lead", pan: i % 2 ? 0.3 : -0.3 }], { gain: 1.2 * even(s.phrases[k]), room: 0.12, echo: 0.22 });
@@ -496,7 +515,7 @@ const SCENES = {
     d.drop(s, order, { wild: 0.72, heat: 1 });
     order.forEach((phrase, k) => {
       const bar = s.bar + 4 * k;
-      if (k % 2) d.say(bar, agreed(d, riff, phrase).filter((w) => w.at < 56), { gain: 0.42 * even({ loud: d.heard.loud[d.heard.cell(d.heard.within(d.slice.place))] }), room: 0.2, echo: 0.2, tone: 0.6 });
+      if (k % 2) d.say(bar, agreed(d, riff, phrase).filter((w) => w.at < 56), { gain: 0.42 * even(d.slice), room: 0.2, echo: 0.2, tone: 0.6 });
       if (k % 2 === 0) for (let b = 0; b < 4; b++) d.strike(bar + b, [2, 6, 10, 14].filter((t) => (b < 3 || t < 8) && (k || 16 * b + t >= s.from)).map((t) => ({ at: t, hit: "open", vel: 0.55 })));
       // The last eight bars have a foot on every beat.
       if (k >= order.length - 2) for (let b = 0; b < 4; b++) d.strike(bar + b, [0, 4, 8, 12].filter((t) => b < 3 || t < 8).map((t) => ({ at: t, hit: "kick", vel: 0.92 })));
@@ -528,11 +547,12 @@ Desk.prototype.drop = function drop(s, phrases, { wild, heat }) {
     let drums = drummed(rand, this.loops[tape], { beats, wild: more, heat }), till = 64, from = 0;
     if (!k && heat > 0.6) { s.way = this.deal("entries", Object.keys(ENTRIES)); ({ from, drums } = ENTRIES[s.way](this, bar, drums)); s.from = from; }
     else if (k % 2 === 0) { const plate = this.deal("plates", ["crash", "china"]); this.strike(bar, [{ at: 0, hit: plate, vel: 0.7 + 0.2 * heat }]); }
-    this.over(bar, beats, phrase, { gain: even(phrase), room: 0.07, tone: 0.72, sinks: heat }, heat > 0.9 ? 0.4 : 0.25);
+    const may = allowed(beats, from), chants = !!mood.chants && k > 0 && this.chant(bar, phrase, may);
+    this.over(bar, beats, phrase, { gain: even(phrase), room: 0.07, tone: 0.72, sinks: heat }, heat > 0.9 ? 0.4 : 0.25, chants);
     this.drum(bar, drums, { tape, near: mood.near });
     while (till && /out|roll/.test(beats[till / 4 - 1].says)) till -= 4;
     // (Nobody else strikes where the drums were told to be silent.)
-    const may = allowed(beats, from), open = (e) => e.at < till && e.at >= from && beats[Math.floor(e.at / 4)].says !== "out", bars = (all) => [0, 1, 2, 3].flatMap((b) => all.map((e) => ({ ...e, at: 16 * b + e.at }))).filter(open);
+    const open = (e) => e.at < till && e.at >= from && beats[Math.floor(e.at / 4)].says !== "out", bars = (all) => [0, 1, 2, 3].flatMap((b) => all.map((e) => ({ ...e, at: 16 * b + e.at }))).filter(open);
     if (mood.feet) this.strike(bar, bars(mood.feet.map((at) => ({ at, hit: "kick", vel: at ? 0.85 : 0.95 }))));
     if (mood.plate) this.strike(bar, bars([0, 6, 12].map((at) => ({ at, hit: "china", vel: 0.42 }))));
     if (mood.hats) this.strike(bar, hats(rand, { busy: 0.4 }).filter(open).map((e) => ({ ...e, vel: 0.75 * e.vel, kit: "trap" })));
