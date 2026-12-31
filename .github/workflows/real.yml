@@ -1,0 +1,31 @@
+# Whole songs of Lantern's, of which everything is known, heard and remixed (test/real.js).
+name: Real songs
+on:
+  workflow_dispatch:
+  push:
+    branches: ["lab/**"]
+permissions:
+  contents: read
+concurrency:
+  group: real-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  song:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        song: [dubstep 3, trap 2, trap 7, baroque 4, witch-house 1, dungeon-synth 2, black-metal 3, thall 1, breakstep 2, breakcore 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
+      - run: node --max-old-space-size=7000 test/real.js /tmp/lantern ${{ matrix.song }}
+      - id: name
+        if: always()
+        run: echo "of=$(echo '${{ matrix.song }}' | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "real-${{ steps.name.outputs.of }}", path: out/real, retention-days: 7, if-no-files-found: ignore }
