@@ -9,13 +9,15 @@ import { BLOCK, Stage } from "../stage/stage.js";
 
 /** Frames on one reel of the tape; how long it rings on after the last bar; how long before a place one begins to play it, so that it rings, and how soon somebody's hand is answered at the soonest. */
 const REEL = 1 << 16, RINGS = 3 * RATE, BEFORE = 3 * RATE, SOON = Math.round(0.15 * RATE), LATER = Math.round(0.6 * RATE);
+/** How far ahead of whoever listens it is kept how everything was, for him to change it: it is much to keep. */
+const KEPT = 8 * RATE;
 const L = new Float32Array(BLOCK), R = new Float32Array(BLOCK);
 
 export class Concert {
   /** `song` is `{ l, r }`; `known` what is known of it (ears/). With `marks` it can be taken back. */
   constructor(song, known, { seed = 1, seconds = null, marks = false } = {}) {
     this.mind = new Mind(known, { seed, seconds }); this.tapes = { song: stays({ l: song.l, r: song.r, g: 1 }) }; this.events = []; this.bars = []; this.reels = []; this.marks = marks ? [] : null;
-    this.stage = new Stage(this.tapes, this.events); this.frames = null;
+    this.stage = new Stage(this.tapes, this.events); this.frames = null; this.ear = 0;
   }
   /** The voice and the drums of the song by themselves have come: `{ voice: { l, r }, drums: { l, r }, grain }`. */
   gets({ voice, drums, grain = 1 }) { this.tapes.voice = stays({ ...voice, g: grain }); this.tapes.drums = stays({ ...drums, g: grain }); }
@@ -40,7 +42,7 @@ export class Concert {
   block() {
     const { stage, marks } = this, { at } = stage;
     while (this.written < at + BLOCK && this.frames === null) this.write();
-    if (marks) { const beat = this.beatFrom(at); if (beat !== null && beat < at + BLOCK && marks.at(-1)?.f !== beat) marks.push({ f: beat, at, back: memento(stage) }); }
+    if (marks && at < this.ear + KEPT) { const beat = this.beatFrom(at); if (beat !== null && beat < at + BLOCK && marks.at(-1)?.f !== beat) marks.push({ f: beat, at, back: memento(stage) }); }
     stage.run(L, R);
     const reel = (at / REEL) | 0, from = at % REEL, [l, r] = (this.reels[reel] ??= [new Int16Array(REEL), new Int16Array(REEL)]);
     for (let i = 0; i < BLOCK; i++) { l[from + i] = L[i] * 32767; r[from + i] = R[i] * 32767; }
@@ -61,6 +63,7 @@ export class Concert {
   push(what, heard) {
     let mark = null;
     const soonest = heard + SOON;
+    this.heard(heard);
     if (this.marks) for (; ;) { mark = this.marks.find((m) => m.f >= soonest); if (mark || this.head > soonest + 2 * RATE || this.over) break; this.block(); }
     // (Where it has been gone back to, nothing is kept of how it was: there it takes a little longer.)
     if (!mark || mark.f > soonest + RATE) { const f = this.beatFrom(heard + LATER); if (f === null) return null; this.takeBack(f, null); mark = { at: this.head, f }; } else this.takeBack(mark.f, mark);
@@ -97,7 +100,7 @@ export class Concert {
     if (mark) this.marks = this.marks.filter((m) => m.f < f || m === mark);
   }
   /** Forgets how it was before a frame, which has been heard. */
-  heard(frame) { if (this.marks) while (this.marks.length && this.marks[0].f < frame) this.marks.shift(); }
+  heard(frame) { this.ear = frame; if (this.marks) while (this.marks.length && this.marks[0].f < frame) this.marks.shift(); }
 
   /** So much of the tape, from a frame on, as `{ l, r }` in numbers from -1 to 1. */
   read(from, n) {

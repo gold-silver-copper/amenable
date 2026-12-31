@@ -16,13 +16,14 @@ const folds = (x) => sine(x * 0.25 + 16);
 export class Bass {
   constructor() {
     this.kind = "808"; this.k = KINDS[808]; this.f = this.to = 50; this.left = 0; this.t = 0; this.amp = 0; this.level = 0; this.vel = 0; this.open = 0.5; this.drive = 0.5; this.sigh = 0;
-    this.p = 0; this.a = 0.1; this.b = 0.4; this.c = 0.7; this.back = 0; this.time = 0;
+    this.fresh = 1; this.p = 0; this.a = 0.1; this.b = 0.4; this.c = 0.7; this.back = 0; this.time = 0;
     this.l = [new Svf(RATE), new Svf(RATE)]; this.r = [new Svf(RATE), new Svf(RATE)]; this.floor = [new Svf(RATE, 95, 0.7), new Svf(RATE, 95, 0.7)]; this.ends = [new Svf(RATE, 5200, 0.6), new Svf(RATE, 5200, 0.6)];
   }
   /** `{ n, midi, vel, kind, slide, open, drive }`: one that slides goes there from the last note and is not struck. */
   note({ n, midi, vel = 1, kind = "808", slide = false, open = 0.5, drive = 0.5 }) {
     const f = hz(midi);
-    if (kind !== this.kind) { this.kind = kind; this.k = KINDS[kind]; }
+    // (Another voice comes in from nothing, for the one before stops where it is.)
+    if (kind !== this.kind) { this.kind = kind; this.k = KINDS[kind]; this.fresh = 0; }
     if (!(slide && this.amp > 0.02)) { this.f = f; this.t = 0; this.level = 1; this.sigh = kind === "808" ? 0.012 : 0; if (this.amp < 0.01) this.p = 0; }
     this.to = f; this.left = n; this.vel = vel; this.open = open; this.drive = drive;
   }
@@ -30,7 +31,8 @@ export class Bass {
   run(L, R, from, end) {
     if (this.left <= 0 && this.amp < 1e-5) return;
     const { kind, k, open, drive, vel, l: [l1, l2], r: [r1, r2], floor: [fl, fr], ends: [el, er] } = this, move = keep(k.glide, RATE), die = keep(k.ring, RATE), rise = 1 - keep(k.rise, RATE), lets = 1 - keep(k.lets, RATE), leak = keep(0.07, RATE);
-    let { f, to, left, t, amp, level, p, a, b, c, back, sigh } = this;
+    const come = 1 - keep(0.003, RATE);
+    let { fresh, f, to, left, t, amp, level, p, a, b, c, back, sigh } = this;
     for (let i = from; i < end; i++) {
       const s = t / RATE;
       if (!(t & 15)) {
@@ -52,9 +54,10 @@ export class Bass {
       else { const z = (low + 0.3 * low * low) * (1.4 + 3 * drive); x = y = soft(z); }
       if (kind !== "808") { x = soft(l2.run(l1.run(x * 0.7)) * (1.2 + 2.6 * drive)); y = soft(r2.run(r1.run(y * 0.7)) * (1.2 + 2.6 * drive)); }
       fl.run(el.run(x)); fr.run(er.run(y));
+      fresh += (1 - fresh) * come;
       const under = soft(low * 1.3) * 0.85 * k.sub;
-      L[i] += (under + fl.high * k.body * 0.55) * amp; R[i] += (under + fr.high * k.body * 0.55) * amp;
+      L[i] += (under + fl.high * k.body * 0.55 * fresh) * amp; R[i] += (under + fr.high * k.body * 0.55 * fresh) * amp;
     }
-    Object.assign(this, { f, left, t, amp, level, p, a, b, c, back, sigh });
+    Object.assign(this, { fresh, f, left, t, amp, level, p, a, b, c, back, sigh });
   }
 }

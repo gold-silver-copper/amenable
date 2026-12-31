@@ -38,3 +38,28 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: listen, path: out, retention-days: 14, if-no-files-found: ignore }
+  # The page as somebody uses it, with the net and where there is none.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { how: [net, none] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # A sound card that is none (a browser without any plays nothing), and an MP3 of a song nobody has recorded.
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio ffmpeg
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
+          mkdir -p out
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { song, wavFile } from "./test/tracks.js"; const { l, r } = song({ bars: 100 }); writeFileSync("/tmp/song.wav", new Uint8Array(await wavFile([l, r]).arrayBuffer()));'
+          ffmpeg -v error -i /tmp/song.wav -b:a 192k /tmp/song.mp3
+      # (Node's own WebSocket is cut off in the middle, and Firefox takes no second.)
+      - run: npm install --no-save --ignore-scripts ws@8.18.3
+      - run: node test/browser.js ${{ matrix.how }} /tmp/song.mp3
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "pictures-${{ matrix.how }}", path: out, retention-days: 14, if-no-files-found: ignore }

@@ -26,9 +26,9 @@ test("what was played can be played again from its score, to the last sample", (
 });
 test("a hand on it changes what comes, soon, and nothing that was", () => {
   for (const what of ["drop", "tear", "breathe", "heavier", "stranger", "sing", "hook"]) {
-    const c = new Concert(s, all(first()), { seed: 2, seconds: 60, marks: true }); until(c, 14 * 48000);
+    const c = new Concert(s, all(first()), { seed: 2, seconds: 60, marks: true }); until(c, 7 * 48000); c.heard(7 * 48000); until(c, 14 * 48000);
     const before = c.read(0, 14 * 48000), heard = 9 * 48000, at = c.push(what, heard);
-    assert.ok(at >= heard && at < heard + 0.65 * 48000, `${what} is answered after ${(at - heard) / 48000} s`); until(c, 14 * 48000);
+    assert.ok(at >= heard && at < heard + 0.55 * 48000, `${what} is answered after ${(at - heard) / 48000} s`); until(c, 14 * 48000);
     const after = c.read(0, 14 * 48000); assert.equal(same(before, after, at), -1, `${what} changed what was`); const from = same(before, after, 14 * 48000); assert.ok(from >= 0 && from < at + 0.7 * 48000, `${what} is heard at ${from / 48000}`);
     if (what === "tear" || what === "breathe") { const off = c.push(what === "tear" ? "whole" : "breathed", 12 * 48000); assert.ok(off >= 12 * 48000 && off < 12.7 * 48000); }
     until(c, Infinity); assert.ok(c.over && c.frames < 100 * 48000, `${what}: it ends after ${c.frames / 48000}`); assert.ok(c.bars.every((b, i) => !i || b.f === c.bars[i - 1].f + c.bars[i - 1].n), "its bars follow each other");
@@ -41,7 +41,7 @@ test("one can go back and on from there otherwise, and what was before stays", (
   const later = c.push("drop", 5 * 48000); assert.ok(later >= 5 * 48000 && later < 6.5 * 48000, "one who has gone back is answered there");
 });
 test("it learns while it plays, and never stops for it", () => {
-  const known = first(), c = new Concert(s, known, { seed: 5, seconds: 45, marks: true }); until(c, 6 * 48000); assert.ok(!c.events.some((e) => e.t === "bass"), "it plays a bass before it knows the key");
+  const known = first(), c = new Concert(s, known, { seed: 5, seconds: 45, marks: true }); until(c, 6 * 48000); c.heard(6 * 48000); assert.ok(!c.events.some((e) => e.t === "bass"), "it plays a bass before it knows the key");
   c.learns(Object.assign(first(), whole(study(s, first())))); until(c, 14 * 48000);
   c.push("hook", 10 * 48000); until(c, Infinity); assert.ok(c.events.some((e) => e.t === "bass"));
 });

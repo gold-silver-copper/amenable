@@ -22,13 +22,13 @@ const CEILING = db(-1.6);
 export const KNOBS = { song: 0, songFloor: 25, songLid: 20000, voice: 0, voiceFloor: 110, voiceLid: 20000, drums: 0, drumsFloor: 25, drumsLid: 20000, torn: 0.2, bass: 0, duck: 0.35, worn: 0.15, room: -8, echo: -10, waits: 14000, again: 0.4, lid: 20000, all: 0 };
 const NAMES = Object.keys(KNOBS), HZ = new Set(NAMES.filter((k) => /Floor$|Lid$|^lid$/.test(k))), DB = new Set(["song", "voice", "drums", "bass", "room", "echo", "all"]);
 
-/** A lid and a floor on both sides of a bus, which are only worked where they cut anything. */
+/** A lid and a floor on both sides of a bus. (They are always worked: one that is only begun when it is wanted begins with a step.) */
 class Doors {
-  constructor() { this.lids = [0, 1].map(() => new Svf(RATE, 20000, 0.72)); this.floors = [0, 1].map(() => new Svf(RATE, 25, 0.72)); this.shut = false; }
+  constructor() { this.lids = [0, 1].map(() => new Svf(RATE, 20000, 0.72)); this.floors = [0, 1].map(() => new Svf(RATE, 25, 0.72)); }
   run(L, R, floor, lid) {
     const [a, b] = this.lids, [c, d] = this.floors;
-    if (lid < 18500 || this.shut) { this.shut = lid < 19500; a.set(lid, 0.72); b.set(lid, 0.72); for (let i = 0; i < BLOCK; i++) { L[i] = a.run(L[i]); R[i] = b.run(R[i]); } }
-    if (floor > 26) { c.set(floor, 0.72); d.set(floor, 0.72); for (let i = 0; i < BLOCK; i++) { c.run(L[i]); d.run(R[i]); L[i] = c.high; R[i] = d.high; } }
+    a.set(lid, 0.72); b.set(lid, 0.72); c.set(floor, 0.72); d.set(floor, 0.72);
+    for (let i = 0; i < BLOCK; i++) { c.run(a.run(L[i])); d.run(b.run(R[i])); L[i] = c.high; R[i] = d.high; }
   }
 }
 
@@ -84,9 +84,9 @@ class Master {
     this.ahead = Math.round(0.003 * RATE); this.l = new Float32Array(this.ahead); this.r = new Float32Array(this.ahead); this.at = 0; this.past = new Float64Array(8);
   }
   between(x, at) { const p = this.past, y = Math.abs(0.5625 * (p[at + 1] + p[at + 2]) - 0.0625 * (p[at] + x)) * 1.03; p[at] = p[at + 1]; p[at + 1] = p[at + 2]; p[at + 2] = x; return y; }
-  run(L, R, gain) {
+  run(L, R, gain, by) {
     const { lows: [hl, hr], l, r, ahead } = this, rise = keep(0.014, RATE), fall = keep(0.15, RATE), back = keep(0.07, RATE), ease = keep(0.0007, RATE);
-    for (let i = 0; i < BLOCK; i++) {
+    for (let i = 0; i < BLOCK; i++, gain += by) {
       const mid = (L[i] + R[i]) * 0.5 * gain, side = this.floor.run((L[i] - R[i]) * 0.5 * gain);
       hl.run(mid + side); hr.run(mid - side);
       const x = Math.max(Math.abs(hl.high), Math.abs(hr.high));
@@ -111,6 +111,8 @@ export class Stage {
     this.bass = new Bass(); this.room = new Room(RATE, 2.4, 0.45, 1.1); this.echo = new Echo(); this.tape = new Tape(); this.master = new Master();
     this.songDoors = new Doors(); this.voiceDoors = new Doors(); this.drumsDoors = new Doors(); this.allDoors = new Doors();
     this.away = this.kick = this.hard = 0;
+    /** What each bus was at when the last block ended: from there a knob goes on evenly. */
+    this.gains = null;
     // (What is filled anew with each block need not be remembered.)
     this.b = stays(Object.fromEntries(BUSES.map((k) => [k, [new Float32Array(BLOCK), new Float32Array(BLOCK)]])));
     /** How loud each bus is, added up, for whoever measures. */
@@ -120,7 +122,7 @@ export class Stage {
 
   begin(e, wait) {
     const { cuts, tapes } = this;
-    if (e.t === "desk") { const k = NAMES.indexOf(e.knob), to = HZ.has(e.knob) ? Math.log2(clamp(e.to, 20, 20000)) : e.to, n = Math.max(1, Math.round((e.n ?? 0) / BLOCK)); this.goals[k] = to; this.left[k] = n; this.steps[k] = (to - this.knobs[k]) / n; return; }
+    if (e.t === "desk") { const k = NAMES.indexOf(e.knob), to = HZ.has(e.knob) ? Math.log2(clamp(e.to, 20, 20000)) : e.to, n = Math.max(2, Math.round((e.n ?? 0) / BLOCK)); this.goals[k] = to; this.left[k] = n; this.steps[k] = (to - this.knobs[k]) / n; return; }
     if (e.t === "bass") { this.bass.note(e); return; }
     if (e.t === "hush") { for (const c of cuts) if (e.all || c.bus === "song" || c.bus === "voice" || c.long) c.stop(wait, e.edge ?? 160); if (e.bass) this.bass.left = Math.min(this.bass.left, wait); return; }
     if (e.t === "hit") {
@@ -162,27 +164,28 @@ export class Stage {
     const worn = this.knob("worn"), [sl, sr] = b.song, [vl, vr] = b.voice, [dl, dr] = b.drums, [bl, br] = b.bass, [wl, wr] = b.wet;
     this.tape.run(sl, sr, worn);
     this.songDoors.run(sl, sr, this.knob("songFloor"), this.knob("songLid")); this.voiceDoors.run(vl, vr, this.knob("voiceFloor"), this.knob("voiceLid")); this.drumsDoors.run(dl, dr, this.knob("drumsFloor"), this.knob("drumsLid"));
-    const song = this.knob("song"), voice = this.knob("voice"), drums = this.knob("drums"), bass = this.knob("bass"), duck = this.knob("duck"), torn = this.knob("torn"), wet = this.knob("room"), down = keep(0.0025, RATE), up = keep(0.09, RATE), push = 1 + 3.5 * torn, tame = 1 / (1 + 1.1 * torn), m = this.meters;
+    const now = Float64Array.of(this.knob("song"), this.knob("voice"), this.knob("drums"), this.knob("bass"), this.knob("room"), this.knob("all"), this.knob("duck")), was = this.gains ?? now, by = now.map((x, i) => (x - was[i]) / BLOCK), down = keep(0.0025, RATE), up = keep(0.09, RATE), torn = this.knob("torn"), push = 1 + 3.5 * torn, tame = 1 / (1 + 1.1 * torn), m = this.meters;
+    this.gains = now;
     let { away, kick } = this;
-    if (this.hard) { kick = this.hard; this.hard = 0; }
+    let { hard } = this;
     const lets = keep(0.055, RATE);
     let [ms, mv, md, mb] = [0, 0, 0, 0];
     for (let i = 0; i < BLOCK; i++) {
-      const x = soft(dl[i] * drums * push) * tame, y = soft(dr[i] * drums * push) * tame, hit = Math.min(1, Math.abs(x) + Math.abs(y));
-      away = hit + (away - hit) * (hit > away ? down : up); kick *= lets;
-      const g = song * (1 - duck * away), h = voice * (1 - 0.3 * duck * away), k = bass * (1 - 0.8 * kick), a = sl[i] * g, c = sr[i] * g, p = vl[i] * h, q = vr[i] * h;
+      const duck = was[6] + by[6] * i, drums = was[2] + by[2] * i, x = soft(dl[i] * drums * push) * tame, y = soft(dr[i] * drums * push) * tame, hit = Math.min(1, Math.abs(x) + Math.abs(y));
+      away = hit + (away - hit) * (hit > away ? down : up); hard *= lets; kick = hard > kick ? kick + (hard - kick) * 0.014 : hard;
+      const g = (was[0] + by[0] * i) * (1 - duck * away), h = (was[1] + by[1] * i) * (1 - 0.3 * duck * away), k = (was[3] + by[3] * i) * (1 - 0.8 * kick), a = sl[i] * g, c = sr[i] * g, p = vl[i] * h, q = vr[i] * h;
       rl[i] = rl[i] * 0.5 + (a + p) * 0.25 + x * 0.06; rr[i] = rr[i] * 0.5 + (c + q) * 0.25 + y * 0.06;
       ms += a * a + c * c; mv += p * p + q * q; md += x * x + y * y; mb += 2 * (bl[i] * k) ** 2;
       L[i] = a + p + x + bl[i] * k; R[i] = c + q + y + br[i] * k;
     }
-    this.away = away; this.kick = kick < 1e-5 ? 0 : kick;
+    this.away = away; this.kick = kick; this.hard = hard < 1e-5 ? 0 : hard;
     m.song += ms; m.voice += mv; m.drums += md; m.bass += mb; m.n += 2 * BLOCK;
     this.echo.run(el, er, wl, wr, this.knob("waits"), this.knob("again"), this.knob("echo"));
     for (let i = 0; i < BLOCK; i++) { rl[i] += wl[i] * 0.3; rr[i] += wr[i] * 0.3; }
     el.fill(0); er.fill(0); this.room.run(rl, rr, el, er, 0, BLOCK);
-    for (let i = 0; i < BLOCK; i++) { L[i] += wl[i] + el[i] * wet; R[i] += wr[i] + er[i] * wet; }
+    for (let i = 0; i < BLOCK; i++) { const wet = was[4] + by[4] * i; L[i] += wl[i] + el[i] * wet; R[i] += wr[i] + er[i] * wet; }
     this.allDoors.run(L, R, 25, this.knob("lid"));
-    this.master.run(L, R, this.knob("all"));
+    this.master.run(L, R, was[5], by[5]);
     this.at = at + BLOCK;
   }
 }

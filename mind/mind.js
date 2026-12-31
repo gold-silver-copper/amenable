@@ -24,7 +24,7 @@ const SLOWEST = 160, FASTEST = 206;
 export class Mind {
   /** `seconds` is how long the evening is to be, if it is not to say so itself. */
   constructor(known, { seed = 1, seconds = null } = {}) {
-    this.known = known; this.s = {}; this.luck = new Luck(this.s, `amenable ${seed}`);
+    this.known = known; this.s = {}; this.luck = new Luck(this.s, `amenable ${seed} ${known.frames} ${Math.round(known.bpm)}`);
     const { luck } = this, song = known.frames / RATE, course = luck.pick(Object.keys(COURSES));
     let at = 0;
     const acts = COURSES[course].map(([until, heat, what = ""], i, all) => { const from = i ? all[i - 1][0] : 0, w = (until - from) * luck.between(0.8, 1.25); at += w; return [at, clamp(heat + luck.between(-0.06, 0.06), 0, 1), what]; });
@@ -42,7 +42,7 @@ export class Mind {
   /** A pace for the evening: `per` of its beats to one of the song's. Near one at which the song need hardly be bent; and either its pitch goes along with its speed, as a tape's does, or it is held. */
   paced() {
     const { luck, known } = this, all = [];
-    for (const per of [1, 2]) for (let tempo = SLOWEST; tempo <= FASTEST; tempo += 2) { const by = 12 * Math.log2(tempo / known.bpm / per); all.push([{ tempo, per, by }, Math.exp(-((Math.abs(by) / 2.4) ** 2)) + 0.02 * Math.exp(-Math.abs(by) / 2)]); }
+    for (const per of [1, 2]) for (let tempo = SLOWEST; tempo <= FASTEST; tempo += 2) { const by = 12 * Math.log2(tempo / known.bpm / per); all.push([{ tempo, per, by }, Math.exp(-((Math.abs(by) / 3) ** 2)) + 0.01 * Math.exp(-Math.abs(by) / 2)]); }
     let { tempo, per, by } = luck.weighed(all);
     // (If it can go exactly as fast as it was recorded, it does.)
     if (Math.abs(by) < 0.35) { tempo = known.bpm * per; by = 0; }
@@ -288,7 +288,7 @@ export class Mind {
   }
   /** How the desk stands in a phrase: every knob it ever touches, for the last phrase may have left it anywhere. */
   stands(plan, how) {
-    const { s } = this, k = { song: 0, songFloor: 30, songLid: 20000, voice: 0, voiceFloor: 110, voiceLid: 20000, drums: -4, drumsFloor: 25, drumsLid: 20000, torn: 0.2, bass: -8, duck: 0.35, worn: 0.12, room: -9, echo: -9, again: 0.4, lid: 20000, all: 3, ...how.knobs };
+    const { s } = this, k = { song: 0, songFloor: 30, songLid: 20000, voice: 0, voiceFloor: 110, voiceLid: 20000, drums: -8, drumsFloor: 25, drumsLid: 20000, torn: 0.2, bass: -11, duck: 0.35, worn: 0.12, room: -9, echo: -9, again: 0.4, lid: 20000, all: 2, ...how.knobs };
     k.waits = Math.round((this.long() / this.S) * this.luck.pick(3, 3, 6, 2)); k.worn = clamp(k.worn + 0.3 * Math.max(0, s.odd - 0.2), 0, 0.9); k.torn = clamp(k.torn + 0.3 * s.push, 0, 0.9);
     // (With nobody else about, the song may come forward.)
     if (s.sing > 0) { k.voice += 1.5; k.drums -= 5; k.bass -= 2; }
@@ -396,7 +396,7 @@ export class Mind {
       at += len; s.tear += len / 4;
     }
     const much = clamp(s.tear / 20, 0, 1); bar.desk("torn", 0.4 + 0.5 * much, first, S - first); bar.desk("songFloor", 90 + 500 * much, first, S - first);
-    if (begin) { bar.desk("drums", -2, first, 0); bar.desk("song", -2, first, 0); bar.desk("voice", 0, first, 0); bar.desk("songLid", 20000, first, 1); bar.desk("drumsFloor", 25, first, 0); bar.desk("lid", 20000, first, 0); bar.hush = { all: true, bass: true, edge: 160 }; }
+    if (begin) { bar.desk("drums", -6, first, 0); bar.desk("song", 3, first, 0); bar.desk("voice", 3, first, 0); bar.desk("bass", -11, first, 0); bar.desk("songLid", 20000, first, 1); bar.desk("drumsFloor", 25, first, 0); bar.desk("lid", 20000, first, 0); bar.hush = { all: true, bass: true, edge: 160 }; }
     if (known.roots) { const low = 28.2 + ((((known.of("roots", bar.pos(first)) + s.semis - 28.2) % 12) + 12) % 12); bar.notes = [{ at: first, len: S - first, midi: Math.round(100 * (low + 12 * much)) / 100, vel: 0.8, kind: "rust", slide: !begin, open: 0.3 + 0.7 * much, drive: 0.5 + 0.5 * much }]; }
     plan.i++; bar.heat = clamp(0.75 + 0.3 * much, 0, 1);
     return [bar, begin ? "it tears" : much > 0.8 ? "there is nothing left to tear" : ""];

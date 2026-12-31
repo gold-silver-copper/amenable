@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Drop a song and hear it played as breakcore, at once, by an improviser you can put your hands on. Nothing leaves this device.">
+<title>amenable, live</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ff5a2b'/%3E%3Cpath d='M1 13 6 4v9l5-9v9l4-7' fill='none' stroke='%23120e0c' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="empty">
+<input id="file" type="file" multiple accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" aria-label="Choose MP3s or WAVs">
+<header>
+  <p id="name">amenable</p>
+  <p id="facts"></p>
+</header>
+<main>
+  <canvas id="skin" role="img" aria-label="What is being played: each line is a piece of the song, as high as it lies in it"></canvas>
+  <section id="door">
+    <h1>Drop a song.<br>It is played to you as breakcore, at once.</h1>
+    <p>Somebody improvises on it who has never heard it before. He learns it while he plays, and you can put your hands on it.</p>
+    <label for="file" class="big">Choose a song</label>
+    <p class="small">MP3 or WAV, one or several. Nothing leaves this device.</p>
+  </section>
+  <p id="says" role="status"></p>
+  <p id="hint">Hold to tear. Throw to drop. Pull down to let it breathe.</p>
+</main>
+<section id="hands" aria-label="Put your hands on it">
+  <button data-push="drop"><b>Drop</b><kbd>D</kbd></button>
+  <button data-hold="tear"><b>Tear</b><small>hold</small><kbd>T</kbd></button>
+  <button data-hold="breathe"><b>Breathe</b><small>hold</small><kbd>B</kbd></button>
+  <button data-push="heavier"><b>Heavier</b><kbd>H</kbd></button>
+  <button data-push="stranger"><b>Stranger</b><kbd>S</kbd></button>
+  <button data-push="sing"><b>Let it sing</b><kbd>V</kbd></button>
+  <button data-push="hook"><b>The hook</b><kbd>K</kbd></button>
+</section>
+<footer>
+  <button id="play" class="big">Play</button>
+  <div id="line"><canvas aria-hidden="true"></canvas><input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Place in the performance"></div>
+  <p id="time">0:00</p>
+  <div id="more">
+    <button id="branch">Go on differently from here</button>
+    <button id="another">Another performance</button>
+    <button id="save">Save as WAV</button>
+    <label for="file" class="button">More songs</label>
+  </div>
+  <ol id="songs" aria-label="Songs" hidden></ol>
+  <p id="note" role="status"></p>
+</footer>
+<script type="module" src="page/app.js"></script>
+</body>
+</html>

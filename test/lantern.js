@@ -20,7 +20,7 @@ export async function lantern(folder, genre, number) {
 }
 /** How far the beats that were found are from those that are there: `{ off, wide, ratio, ones }`, in ms: the middle one and that within which nine of ten are; how many times as fast it was taken for; how many bars begin where they do. */
 export function compared(known, { beats, ones, bpm }) {
-  const own = known.beats, near = (x) => { let [a, z] = [0, own.length - 1]; while (z - a > 1) { const m = (a + z) >> 1; if (own[m] <= x) a = m; else z = m; } return Math.abs(own[a] - x) < Math.abs(own[z] - x) ? a : z; };
-  const inside = beats.filter((b) => b > 0 && b < known.frames), errors = inside.map((b) => Math.abs(own[near(b)] - b) / 48).sort((a, b) => a - b), right = ones.filter((b) => b < known.frames && Math.abs(own[near(b)] - b) < 3000 && (((near(b) - known.first) % known.meter) + known.meter) % known.meter === 0).length;
-  return { off: errors[errors.length >> 1], wide: errors[Math.floor(errors.length * 0.9)], ratio: known.bpm / bpm, ones: right / ones.length };
+  const near = (all, x) => { let [a, z] = [0, all.length - 1]; while (z - a > 1) { const m = (a + z) >> 1; if (all[m] <= x) a = m; else z = m; } return Math.abs(all[a] - x) < Math.abs(all[z] - x) ? a : z; }, own = known.beats, signed = [...own].filter((b) => b > beats[0] - 2000 && b < beats.at(-1) + 2000).map((b) => (b - beats[near(beats, b)]) / 48).sort((a, b) => a - b), errors = signed.map(Math.abs).sort((a, b) => a - b);
+  const right = ones.filter((b) => b < known.frames && Math.abs(own[near(own, b)] - b) < 3000 && (((near(own, b) - known.first) % known.meter) + known.meter) % known.meter === 0).length;
+  return { late: signed[signed.length >> 1], off: errors[errors.length >> 1], wide: errors[Math.floor(errors.length * 0.9)], ratio: known.bpm / bpm, ones: right / ones.length };
 }

@@ -173,18 +173,18 @@ function* straight(on, near) {
   return { p, from: (who / PARTS) * p };
 }
 
-/** How much later than the looks say things are struck, in samples: the mean rise of the sound about all beats at once, for one is told badly and three hundred well. */
+/** How much later than the looks say things are struck, in samples: the mean rise of the sound about all beats at once, for one is told badly and three hundred well. (Of how it moves and not of how loud it is: a big drum is only loud some time after it is struck.) */
 function lateness(x, beats) {
   const step = 32, half = 45, rise = new Float64Array(2 * half);
   for (const b of beats) {
     const from = Math.round(b) - half * step;
     if (from < 200 || from + (2 * half + 4) * step > x.length) continue;
-    const e = Array.from({ length: 2 * half + 4 }, (_, k) => { let s = 1e-7; for (let i = from + k * step; i < from + (k + 1) * step; i++) s += x[i] * x[i]; return s; }), loud = e.reduce((a, b) => a + b);
+    const e = Array.from({ length: 2 * half + 4 }, (_, k) => { let s = 1e-9; for (let i = from + k * step; i < from + (k + 1) * step; i++) { const d = x[i] - x[i - 1]; s += d * d; } return s; }), loud = e.reduce((a, b) => a + b);
     for (let k = 2; k < 2 * half; k++) rise[k] += Math.max(0, e[k] + e[k + 1] - e[k - 1] - e[k - 2]) / loud;
   }
   let top = 0;
   for (let k = 2; k < 2 * half; k++) top = Math.max(top, rise[k] * (1 - (0.5 * Math.abs(k - half)) / half));
-  for (let k = 2; k < 2 * half; k++) if (rise[k] * (1 - (0.5 * Math.abs(k - half)) / half) > 0.65 * top) return (k - half) * step;
+  for (let k = 2; k < 2 * half; k++) if (rise[k] * (1 - (0.5 * Math.abs(k - half)) / half) > 0.5 * top) return (k - half) * step;
   return 0;
 }
 

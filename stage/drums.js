@@ -87,3 +87,8 @@ function record({ kit, bpm, steps, hits, worn = 0.4, seed = 1 }) {
   for (const s of [L, R]) for (let i = 0; i < 4; i++) s[len + i] = s[i];
   return stays({ l: stays(L), r: stays(R), step });
 }
+/** Makes the strokes that may be asked for at any moment, one at a time, for whoever has nothing else to do: so that nobody who puts his hand on it has to wait for a drum. */
+export function* warm() {
+  const under = ["kick", "snare", "crash"], all = [["break", ["snare", "kick", "ghost", "hat", "ride", "open", "rim", "crash"]], ["metal", ["crash", "kick", "snare"]], ["gabber", ["kick", "clap", "snare", "open", "hat"]], ["tight", ["kick", "snare", "clap", "hat"]], ["press", under], ["studio", ["kick", "snare", "hat", "ghost", "china", "crash", "tom", "floor"]], ["machine", ["kick", "snare", "clap", "hat", "open"]], ["heavy", under], ["blast", ["kick", "snare", "ride"]], ["room", ["rim", "hat", "kick", "snare", "ghost"]], ["wide", ["kick", "snare", "clap", "hat"]], ["dusty", ["kick", "snare", "clap", "hat"]], ["cellar", ["kick", "snare", "hat", "ghost"]], ["wood", ["kick", "snare", "hat", "ghost"]], ["hall", ["kick", "snare", "hat", "ghost"]], ["metal", ["ghost", "hat", "ride"]]];
+  for (const [kit, hits] of all) for (const hit of hits) for (const vel of [1, 0.7, 0.4]) for (let take = 0; take < 3; take++) { stroke(kit, hit, vel, take); yield; }
+}
