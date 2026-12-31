@@ -64,7 +64,9 @@ async function headerOf(file) {
 const divides = (a, b) => (b ? divides(b, a % b) : a);
 /** From one rate to another as it comes in, by a short windowed sinc for each place between two samples there can be. */
 export class Resampler {
-  constructor(from, to, sides, frames) {
+  /** `frames` come out, of a `kind` of array, `gain` times as large. */
+  constructor(from, to, sides, frames, { kind = Float32Array, gain = 1 } = {}) {
+    this.gain = gain; this.most = kind === Float32Array ? Infinity : 32767;
     const g = divides(from, to);
     this.up = to / g; this.down = from / g; this.straight = from === to;
     const pass = Math.min(1, to / from) * 0.96, half = Math.ceil(14 / pass);
@@ -77,14 +79,14 @@ export class Resampler {
       const sum = row.reduce((a, b) => a + b, 0);
       return row.map((x) => x / sum);
     });
-    this.out = Array.from({ length: sides }, () => new Float32Array(frames));
+    this.out = Array.from({ length: sides }, () => new kind(frames));
     // What has come in and is still needed: its first sample is number `began`, and there are `have`.
     this.held = Array.from({ length: sides }, () => new Float32Array(1 << 17));
     this.began = -half; this.have = half; this.at = this.whole = this.phase = 0;
   }
   /** Takes the next samples, a row for each side. */
   push(rows) {
-    const { out, held, half, taps, up, down } = this, n = rows[0].length;
+    const { out, held, half, taps, up, down, gain, most } = this, n = rows[0].length;
     if (this.straight) {
       const room = Math.min(n, out[0].length - this.at);
       rows.forEach((row, s) => out[s].set(row.subarray(0, room), this.at));
@@ -103,7 +105,8 @@ export class Resampler {
         const x = held[s];
         let y = 0;
         for (let k = 0; k < taps; k++) y += x[first + k] * row[k];
-        out[s][this.at] = y;
+        y *= gain;
+        out[s][this.at] = y > most ? most : y < -most ? -most : y;
       }
       this.at++; this.phase += down;
       while (this.phase >= up) { this.phase -= up; this.whole++; }

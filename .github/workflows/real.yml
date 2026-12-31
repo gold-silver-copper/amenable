@@ -18,12 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
-      # (As many at once as there are processors.)
+      - run: curl -sL -o /tmp/other.onnx https://huggingface.co/ossia-music/scnet-onnx/resolve/main/scnet.onnx && echo "e4f1dfaa55ff228381e1d6278488c00683d5268efbda2bf4f084c88ffb9f3656  /tmp/other.onnx" | sha256sum -c && node test/same-net.js models/scnet-small.onnx /tmp/other.onnx
       - run: |
           mkdir -p out/real
-          printf '%s\n' "dubstep 3" "trap 2" "trap 7" "baroque 4" "witch-house 1" "dungeon-synth 2" "black-metal 3" "thall 1" "breakstep 2" "breakcore 5" "breakcore 2" "dubstep 1" "black-metal 1" "witch-house 4" |
-            xargs -P 4 -I{} sh -c 'set -- {}; node --max-old-space-size=3500 test/real.js /tmp/lantern "$1" "$2" 1 > "out/real/$1-$2.txt" 2>&1 || echo "FAILED $1 $2"'
-          cat out/real/*.txt
+          for s in "trap 2" "breakstep 2" "witch-house 4" "dungeon-synth 2" "black-metal 3" "breakcore 5" "dubstep 1" "baroque 4"; do set -- $s; node --max-old-space-size=9000 test/real.js /tmp/lantern "$1" "$2" 0 net > "out/real/$1-$2.txt" 2>&1 || echo "FAILED $1 $2"; grep -E "^NET|Error" "out/real/$1-$2.txt" || tail -5 "out/real/$1-$2.txt"; done
       # To be listened to, and to be looked at.
       - if: always()
         run: |

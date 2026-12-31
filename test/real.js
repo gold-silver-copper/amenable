@@ -52,6 +52,18 @@ if (alone) {
   }
   Object.assign(TOLD, usual);
 }
+// ---- And the net ----
+if (process.argv.includes("net")) {
+  const t = performance.now(), parts = await partsOf(clean, await net()), seconds = (performance.now() - t) / 1000, kept = new Map();
+  whole(told(clean, heard, kept, parts));
+  const beaters = score.players.map((name, p) => p).filter((p) => made.players[score.players[p]].drums), drums = beaters.length ? beaters.map((p) => heardOf(p)).reduce((a, b) => ({ l: a.l.map((x, i) => x + b.l[i]), r: a.r.map((x, i) => x + b.r[i]) })) : null;
+  const old = new Map(); whole(struckOf(clean, [[0, clean.l.length]], heard, old));
+  const like = (x, y) => { let [xy, xx, yy] = [0, 0, 0]; for (let i = 0; i < x.length; i += 3) { xy += x[i] * y[i]; xx += x[i] * x[i]; yy += y[i] * y[i]; } return (xy / Math.sqrt(xx * yy || 1)).toFixed(2); };
+  const mid = (t, o = 0) => Float32Array.from({ length: clean.l.length }, (_, i) => 0.5 * (t.l[i + o] + t.r[i + o])), side = (m, a, b) => Float32Array.from({ length: clean.l.length }, (_, i) => { const r = m.get(Math.floor(i / 192000)), k = i - r.from; return 0.5 * r.grain * (r[a][k] + r[b][k]); }), song = mid(clean);
+  if (alone) { const he = mid(alone, off); console.log(`NET ${name} "${score.players[sung]}": like him: the song ${like(song, he)}, guessed ${like(side(old, "vl", "vr"), he)}, told by the net ${like(side(kept, "vl", "vr"), he)}`); }
+  if (drums) { const they = mid(drums, off); console.log(`NET ${name} drums: like them: the song ${like(song, they)}, guessed ${like(side(old, "l", "r"), they)}, told by the net ${like(side(kept, "l", "r"), they)}`); }
+  console.log(`NET ${name}: ${seconds.toFixed(0)} s for ${(clean.l.length / RATE).toFixed(0)} s of song`);
+}
 // ---- What becomes of it ----
 const db = (x) => (20 * Math.log10(Math.max(x, 1e-6))).toFixed(1), row = (what, l, r) => { const m = measure(l, r); console.log(`MIX ${`${name} ${what}`.padEnd(26)} ${m.bands.map((x) => x.toFixed(0).padStart(4)).join("")} | ${[m.level, m.punch, m.moved, m.range].map((x) => x.toFixed(1).padStart(6)).join("")}`); };
 console.log(head); row("song", track.l, track.r);
@@ -66,3 +78,4 @@ for (let take = 1; take <= Number(takes); take++) {
   for (const m of meters) if (/hook|all|other|verse/.test(m.name)) console.log(`   ${m.name} track ${db(m.source)} drums ${db(m.drums)} bass ${db(m.bass)} low ${db(m.low)}; clear ${db(m.clear.source)} ${db(m.clear.drums)}`);
 }
 console.log("TIME", name, JSON.stringify(took));
+process.exit(0);

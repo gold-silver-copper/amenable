@@ -10,7 +10,7 @@ import { keep } from "./store.js";
 import { MOST, plain, zipOf } from "./zip.js";
 
 const by = (id) => document.getElementById(id), sound = by("sound"), picture = new Picture(document.querySelector("canvas"));
-const SAYS = { read: "Reading it", listen: "Finding the beat, the hook and the singer", remix: "Cutting it up" };
+const SAYS = { read: "Reading it", listen: "Finding the beat and the hook", apart: "Taking the band apart", remix: "Cutting it up" };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const write = (at, text) => { if (at.textContent !== text) at.textContent = text; };
 function say(text = "", wrong = false) { write(by("say"), text); by("say").classList.toggle("wrong", wrong); }
@@ -137,7 +137,7 @@ function rowOf(song) {
   rows.set(song, { row, pick, n, how, wave });
   return rows.get(song);
 }
-const percent = ({ stage, part }) => Math.round(100 * { read: 0.1 * part, listen: 0.1 + 0.45 * part, remix: 0.55 + 0.45 * part }[stage]);
+const percent = ({ stage, part }) => Math.round(100 * { read: 0.05 * part, listen: 0.05 + 0.05 * part, apart: 0.1 + 0.6 * part, remix: 0.7 + 0.3 * part }[stage]);
 /** `all`: the sleeve too, which is drawn anew only when there is something new on it. */
 function view(all = false) {
   const { songs, job } = queue, busy = record.looking > 0 || songs.some((s) => s.wants || s.keeping), state = shown ? "ready" : busy ? "working" : "empty", song = shown ?? job?.song ?? songs.find((s) => s.wants || s.keeping);

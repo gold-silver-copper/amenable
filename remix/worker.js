@@ -5,6 +5,7 @@ import { LEVEL, cleaned, listen } from "./listen.js";
 import { render, wavOf, within } from "./render.js";
 import { crc32 } from "../studio/zip.js";
 import { CALLED } from "./tricks.js";
+import { GRAIN } from "./parts.js";
 import { told } from "./stems.js";
 import { write } from "./write.js";
 
@@ -16,9 +17,22 @@ door.port1.onmessage = () => waiting.shift()();
 const breath = () => new Promise((done) => { waiting.push(done); door.port2.postMessage(0); });
 
 let last = 0, track = null, heard = null;
-/** What was taken apart of this track, for its next take (remix/stems.js). Of a long one it is not kept: it would be as large as the track again. */
+/** What was taken apart of this track, for its next take (stems.js). */
 let kept = new Map();
-const KEPT = 300 * RATE;
+/** Whoever takes it apart just now (band.js). */
+let band = null;
+/** Asks the net for the voice and the drums of a track; nothing if this browser cannot run it, or has not the memory: then they are guessed at (stems.js). */
+function partsOf(id, { l, r }) {
+  return new Promise((done) => {
+    band = new Worker(new URL("./band.js", import.meta.url), { type: "module" });
+    const over = (parts, why) => { band?.terminate(); band = null; if (why) console.warn(`The band was not taken apart by the net: ${why}`); done(parts); };
+    band.onmessage = ({ data }) => { if (data.part !== undefined) postMessage({ id, stage: "apart", part: data.part }); else over(data.wrong ? null : { ...data, grain: GRAIN }, data.wrong); };
+    band.onerror = (e) => { e.preventDefault(); over(null, e.message || "it did not start"); };
+    band.onended = () => over(null);
+    const [a, b] = [l.slice(), r.slice()];
+    band.postMessage({ l: a, r: b }, [a.buffer, b.buffer]);
+  });
+}
 
 /** Does some work a little at a time, tells how far it is, and gives it up once nobody waits for it. */
 async function worked(id, stage, work) {
@@ -42,15 +56,16 @@ function outline(l, r, parts) {
 const NOTES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 
 const DOES = {
-  close() { track = heard = null; kept = new Map(); },
+  close() { track = heard = null; kept = new Map(); band?.onended(); },
   async open({ id, file, l, r = l }) {
     DOES.close();
     let cut = false;
     if (file) ({ l, r, cut } = await readWav(file, (part) => { if (id !== last) throw GONE; postMessage({ id, stage: "read", part }); }));
     if (id !== last) throw GONE;
-    const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.05)), known = await worked(id, "listen", within(listen(clean), 0.05, 0.4));
-    // (Of a very long track that is too much to keep; it is remixed without knowing who sings.)
-    if (known.frames <= KEPT) await worked(id, "listen", within(told(clean, known, kept), 0.4, 1));
+    const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.05)), known = await worked(id, "listen", within(listen(clean), 0.05, 0.9));
+    const parts = await partsOf(id, clean);
+    if (id !== last) throw GONE;
+    await worked(id, "listen", within(told(clean, known, kept, parts), 0.9, 1));
     [track, heard] = [clean, known];
     postMessage({ id, track: { seconds: heard.frames / RATE, bpm: heard.bpm * (heard.meter / 4), key: `${NOTES[heard.key.tonic]} ${heard.key.mode === "harmonic" ? "harmonic minor" : heard.key.mode}`, outline: outline(track.l, track.r, 1200).map((x) => x / (6 * LEVEL)), ...(file && { cut }) } });
   },
@@ -63,13 +78,14 @@ const DOES = {
       words.set([w.f / whole, (w.f + w.n) / whole, a / own, Math.min(1, (a + long) / own)], 4 * i);
     });
     const shown = { crc: crc32(new Uint8Array(file)), take, called: score.called, tempo: score.tempo, seconds: whole / RATE, outline: outline(l, r, 1600), words, scenes: score.scenes.flatMap(({ title, heat, f, n, tricks = [null] }) => tricks.map((trick, i, { length }) => ({ title: trick ? CALLED[trick] : title, heat, from: (f + (n * i) / length) / whole, to: (f + (n * (i + 1)) / length) / whole }))) };
-    if (heard.frames > KEPT) kept = new Map();
     postMessage({ id, remix: shown, file }, [file]);
   },
 };
 
 onmessage = async ({ data }) => {
   last = data.id;
+  // (Whoever is not waited for any more need not go on.)
+  band?.onended();
   try { await DOES[data.does]?.(data); } catch (error) {
     if (error === GONE || data.id !== last) return;
     if (!(error instanceof Unfit)) console.error(error);

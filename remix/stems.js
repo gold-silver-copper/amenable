@@ -34,15 +34,15 @@ export function medians(x, at, by, n, half, out, to, step) {
   }
 }
 
-/** What is struck in some pieces of a track (`l`, `r`), and who leads in them (`lead`, the same on both sides). */
+/** What is struck in some pieces of a track (`l`, `r`), and who leads in them (`vl`, `vr`), all in steps of `grain`. `clean`: it was a net that told them apart (parts.js), and there is nothing else in either. */
 export class Strokes {
-  constructor(regions, share) { this.regions = regions; this.share = share; }
+  constructor(regions, share, clean = false) { this.regions = regions; this.share = share; this.clean = clean; }
   /** The piece that has a sample, or one that has none. */
   near(k) { const r = this.regions.get(Math.floor(k / PIECE)); return r ?? NONE; }
-  /** One of the three from one sample to another. */
-  part(what, from, to) { return Float32Array.from({ length: to - from }, (_, i) => { const r = this.near(from + i); return r === NONE ? 0 : r[what][from + i - r.from]; }); }
+  /** The voice from one sample to another, as it stands in the middle; or a side of what is struck. */
+  part(what, from, to) { return Float32Array.from({ length: to - from }, (_, i) => { const r = this.near(from + i), k = from + i - r.from; return r === NONE ? 0 : r.grain * (what === "lead" ? 0.5 * (r.vl[k] + r.vr[k]) : r[what][k]); }); }
 }
-const NONE = { from: 0, size: 0, l: new Float32Array(4), r: new Float32Array(4), lead: new Float32Array(4) };
+const NOBODY = new Float32Array(4), NONE = { from: 0, size: 0, grain: 1, l: NOBODY, r: NOBODY, vl: NOBODY, vr: NOBODY };
 export const NOTHING = new Strokes(new Map(), 0);
 
 /**
@@ -68,7 +68,7 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
   const range = Float32Array.from({ length: BINS }, (_, i) => { const f = (i * 48000) / N; return ramp(f, TOLD.range[0], TOLD.range[1]) * (1 - ramp(f, TOLD.range[2], TOLD.range[3])); });
   let done = 0;
   for (const [k, a, b] of all) {
-    const region = { from: a, size: b - a, l: new Float32Array(b - a), r: new Float32Array(b - a), lead: new Float32Array(b - a), hits: 0, sum: 0 };
+    const voice = new Float32Array(b - a), region = { from: a, size: b - a, grain: 1, l: new Float32Array(b - a), r: new Float32Array(b - a), vl: voice, vr: voice, hits: 0, sum: 0 };
     const from = a, to = b, first = Math.ceil((from - N + 1) / HOP) - HALF, many = Math.floor((to - 1) / HOP) + HALF - first + 1;
     const size = new Float32Array(many * BINS), held = new Float32Array(many * BINS), row = new Float32Array(BINS), spectra = new Float32Array(many * 2 * N);
     // (Both sides in one transform. What one mask does to it, it does to either side.)
@@ -106,7 +106,7 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
         // (Evened out over three pitches, or it would chirp.)
         for (let i = 1; i < BINS - 1; i++) { const g = 0.25 * lead[i - 1] + 0.5 * lead[i] + 0.25 * lead[i + 1]; re2[i] = re2[N - i] = mr[i] * g; im2[i] = mi[i] * g; im2[N - i] = -im2[i]; }
         fft.run(im2, re2);
-        for (let i = Math.max(0, from - at); i < Math.min(N, to - at); i++) region.lead[at + i - a] += (re2[i] * window_[i]) / (1.5 * N);
+        for (let i = Math.max(0, from - at); i < Math.min(N, to - at); i++) voice[at + i - a] += (re2[i] * window_[i]) / (1.5 * N);
       }
       if (t % 16 === 0) yield (done + (0.6 + (0.4 * t) / many) * (to - from)) / whole;
     }
@@ -116,14 +116,22 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
   }
   let [hits, sum] = [0, 0];
   for (const k of wanted) { hits += kept.get(k).hits; sum += kept.get(k).sum; }
-  return new Strokes(kept, sum ? hits / sum : 0);
+  return new Strokes(kept, sum ? hits / sum : 0, !!kept.get([...wanted][0])?.clean);
+}
+
+/** Puts what a net has told apart (parts.js) in the place of what would be worked out here. */
+function given({ l, r }, { vl, vr, dl, dr, grain }, kept) {
+  const whole = { from: 0, size: l.length, grain, l: dl, r: dr, vl, vr, clean: true, hits: 0, sum: 0 };
+  for (let i = 0; i < l.length; i += 7) { whole.hits += (dl[i] * grain) ** 2 + (dr[i] * grain) ** 2; whole.sum += l[i] ** 2 + r[i] ** 2; }
+  for (let k = 0; k * PIECE < l.length + PIECE; k++) kept.set(k, whole);
 }
 
 /**
  * Has a whole track told apart, and writes down where in it somebody sings: `heard.sung`, how loud whoever leads is in each cell. Who
  * writes a remix can then cut where he takes breath, and take his words where he has any.
  */
-export function* told(track, heard, kept) {
+export function* told(track, heard, kept, parts = null) {
+  if (parts) given(track, parts, kept);
   const strokes = yield* struckOf(track, [[0, heard.frames]], heard, kept), { beats } = heard, cells = heard.loud.length, sung = new Float32Array(cells), per = cells / (beats.length - 1);
   for (let c = 0; c < cells; c++) {
     const b = Math.floor(c / per), long = (beats[b + 1] - beats[b]) / per, from = Math.round(beats[b] + (c % per) * long), lead = strokes.part("lead", Math.max(0, from), Math.max(1, Math.min(heard.frames, Math.round(from + long))));

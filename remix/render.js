@@ -39,7 +39,7 @@ class Piece {
   constructor({ l, r }, e, strokes, tone, gain) {
     const pan = e.pan ?? 0, back = e.rev ? -1 : 1;
     Object.assign(this, { l, r, n: e.n, i: -EDGE, step: back * e.rate, p: e.src - EDGE * back * e.rate, q: 0, mix: 1, bends: e.glide ? e.glide ** (1 / e.n) : 1 });
-    this.strokes = strokes; this.tone = tone; this.near = strokes.near(-1);
+    this.strokes = strokes; this.tone = Math.min(1, tone); this.near = strokes.near(-1);
     this.gl = gain * e.gain * Math.min(1, 1 - pan); this.gr = gain * e.gain * Math.min(1, 1 + pan);
     this.room = e.room ?? 0; this.echo = e.echo ?? 0; this.crush = e.crush ?? 1; this.voice = e.voice ?? "all"; this.pulse = e.pulse ?? 0; this.sinks = FEEL.beats * (e.sinks ?? 0);
   }
@@ -59,9 +59,10 @@ class Piece {
         let { near } = this, j = k - near.from;
         if (j < 1 || j > near.size - 3) { near = this.near = this.strokes.near(k); j = k - near.from; }
         if (j >= 1 && j <= near.size - 3) {
-          if (voice === "lead") return between(near.lead, j, t);
-          if (tone) y -= tone * between(near[struck], j, t);
-          if (voice === "bed") y -= between(near.lead, j, t);
+          const sung = struck === "l" ? near.vl : near.vr, { grain } = near;
+          if (voice === "lead") return grain * between(sung, j, t);
+          if (tone) y -= tone * grain * between(near[struck], j, t);
+          if (voice === "bed") y -= grain * between(sung, j, t);
         }
       }
       return y;
@@ -220,7 +221,8 @@ function excerpt(score, scene, n) {
 export function* render(score, heard, track, { only = ["source", "drums", "bass"], kept } = {}) {
   const strokes = only.includes("source") ? yield* within(struckOf(track, [...asked(score, heard)], heard, kept), 0, 0.3) : NOTHING;
   // (A track that is all strokes keeps them: there would be nothing left of it.)
-  const spare = 1 - clamp((strokes.share - 0.35) / 0.4, 0, 0.85), tapes = [];
+  // (What a net has told apart can be left out altogether; what was guessed at, not without a hole.)
+  const spare = (strokes.clean ? 1.5 : 1) * (1 - clamp((strokes.share - 0.35) / 0.4, 0, 0.85)), tapes = [];
   for (const [i, loop] of score.loops.entries()) tapes.push(yield* within(taped(loop), 0.3 + (0.06 * i) / score.loops.length, 0.3 + (0.06 * (i + 1)) / score.loops.length));
 
   // Tracks differ, and so do breaks: eight bars of the first drop are played unheard, to see who is in whose way.
