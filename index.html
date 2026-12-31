@@ -2,68 +2,63 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src data:; media-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0d0716">
-<meta name="description" content="Drop an MP3 or a WAV and get it back as breakcore. Nothing leaves your device.">
-<title>amenable</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d0716'/%3E%3Cpath d='M2 6h3v4H2zM6 3h2v10H6zM9 7h2v2H9zM12 4h2v8h-2z' fill='%23ff4f7b'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#e9e4d4">
+<meta name="description" content="Drop a song. Breed breakcore remixes of it by ear: keep what is fire, throw out what is not. Nothing leaves your device.">
+<title>breed</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23e9e4d4'/%3E%3Cpath d='M8 2v5M8 7L3 13M8 7l5 6' stroke='%23181512' stroke-width='2' fill='none'/%3E%3Ccircle cx='13' cy='13' r='2.5' fill='%23e4401b'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-state="empty">
 <input id="file" type="file" multiple accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" aria-label="Choose MP3s or WAVs">
-<input id="folder" type="file" webkitdirectory aria-label="Choose a folder of songs">
+<header>
+  <h1>breed</h1>
+  <ul id="songs" aria-label="Songs" hidden></ul>
+  <label for="file" class="button" id="add">Choose songs</label>
+</header>
 <main>
   <section id="empty">
-    <h1>Drop a song.<br>Get it back as breakcore.</h1>
-    <div class="deck">
-      <label for="file" class="button main">Choose songs</label>
-      <label for="folder" class="button">Choose a folder</label>
-    </div>
-    <p>One MP3 or WAV, or a whole album. Nothing leaves this device.</p>
+    <p class="big">Drop a song.<br>Four breakcore remixes of it will fight for you.</p>
+    <p>Keep what is fire, throw out what is not. The next four come of your choice. MP3 or WAV; it never leaves this device.</p>
   </section>
   <section id="working" hidden>
-    <p class="name"></p>
-    <h2 id="stage"></h2>
+    <h2 id="stage">Reading it</h2>
     <progress id="part" max="1" value="0" aria-labelledby="stage"></progress>
-    <button id="cancel" type="button">Cancel</button>
+    <button id="cancel" type="button">Stop</button>
   </section>
-  <section id="ready" hidden>
-    <header>
-      <h1 class="name"></h1>
-      <p id="facts"></p>
-    </header>
-    <div id="picture">
-      <canvas aria-hidden="true"></canvas>
-      <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Place in the remix">
-    </div>
-    <p id="now"><span id="scene"></span><span id="time"></span></p>
+  <section id="breeding" hidden>
+    <p id="facts"></p>
+    <div id="litter" aria-label="This litter"></div>
     <div class="deck">
-      <button id="play" class="main" type="button">Play</button>
-      <button id="again" type="button">Remix again</button>
-      <button id="before" type="button" hidden></button>
-      <a id="save" class="button">Download WAV</a>
-      <label for="file" class="button quiet">Add songs</label>
+      <button id="play" type="button">Play</button>
+      <button id="next" type="button" class="main">Next litter</button>
+      <button id="grow" type="button">Grow this one</button>
+      <button id="another" type="button">A whole track, unasked</button>
     </div>
+    <fieldset id="locks"><legend>Hold on to</legend></fieldset>
+    <p id="busy"><span id="doing"></span> <progress id="done" max="1" value="0" aria-label="How far it is" hidden></progress> <button id="stop" type="button" hidden>Stop</button></p>
   </section>
-  <section id="album" aria-labelledby="title" hidden>
-    <div class="sleeve">
-      <canvas id="cover" width="480" height="480" aria-hidden="true"></canvas>
-      <div>
-        <h2 id="title"></h2>
-        <p id="count"></p>
-        <div class="deck">
-          <button id="through" type="button">Play from the top</button>
-          <button id="zip" type="button">Download all</button>
-          <button id="clear" type="button" class="quiet">Clear</button>
-        </div>
-      </div>
+  <section id="track" hidden aria-labelledby="title">
+    <h2 id="title"></h2>
+    <p id="about"></p>
+    <div id="wave"><canvas aria-hidden="true"></canvas><input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Place in the track"></div>
+    <p id="now"><span id="scene"></span> <span id="time"></span></p>
+    <div class="deck">
+      <button id="listen" type="button" class="main">Play</button>
+      <button id="other" type="button">Another, unlike it</button>
+      <a id="save" class="button">Save WAV</a>
     </div>
-    <ol id="songs"></ol>
+    <ol id="tracks" aria-label="Tracks so far" hidden></ol>
   </section>
-  <p id="say" role="status"></p>
+  <section id="family" hidden aria-labelledby="line">
+    <h2 id="line">Where they come from</h2>
+    <div id="tree"></div>
+    <p id="taste"></p>
+  </section>
 </main>
+<p id="say" role="status"></p>
 <audio id="sound" preload="auto"></audio>
-<script type="module" src="studio/app.js"></script>
+<script type="module" src="page/app.js"></script>
 </body>
 </html>

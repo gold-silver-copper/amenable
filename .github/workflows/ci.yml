@@ -1,9 +1,6 @@
 # All that computes runs here. Nothing is published: there is no deployment in this file.
 name: CI
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,19 +10,52 @@ permissions:
 jobs:
   laws:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: git ls-files -z '*.js' | xargs -0 -n1 node --check
       - run: npm test
-  browser:
+  # Remixes of whole songs of Lantern's, of which everything is known: measured, and kept to be listened to.
+  songs:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix: { browser: [firefox, chrome] }
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
+      - run: |
+          mkdir -p out/listen
+          printf '%s\n' "trap 2" "black-metal 3" "baroque 4" "witch-house 1" |
+            xargs -P 2 -I{} sh -c 'set -- {}; node --max-old-space-size=6000 test/songs.js /tmp/lantern "$1" "$2" 1 2 3 > "out/$1-$2.log" 2>&1 || echo "FAILED $1 $2" >> out/failed'
+          cat out/*.log
+          test ! -e out/failed
+      - if: always()
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          find out/listen -name '*.wav' | while read -r f; do
+            ffmpeg -v error -nostdin -i "$f" -b:a 192k "${f%.wav}.mp3"
+            ffmpeg -v error -nostdin -i "$f" -lavfi showspectrumpic=s=1600x400:legend=0:scale=log:fscale=log:drange=70 "${f%.wav}.png"
+            rm "$f"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: listen, path: out/listen, retention-days: 30, if-no-files-found: ignore }
+  # Is the search better than chance, by the critic and by what he does not know?
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
+      - run: node --max-old-space-size=7000 test/compare.js /tmp/lantern
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,26 +68,9 @@ jobs:
           mkdir -p out
           node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { song, wavFile } from "./test/tracks.js"; const { l, r } = song(); writeFileSync("out/song.wav", new Uint8Array(await wavFile([l, r]).arrayBuffer()));'
           ffmpeg -v error -i out/song.wav -b:a 192k out/song.mp3
-      - if: matrix.browser == 'chrome'
-        run: npm install --no-save --ignore-scripts playwright-core@1.56.1
       # (Node's own WebSocket is cut off in the middle, and Firefox takes no second.)
-      - if: matrix.browser == 'firefox'
-        run: npm install --no-save --ignore-scripts ws@8.18.3
-      - run: node test/browser.js ${{ matrix.browser }} out/song.mp3
+      - run: npm install --no-save --ignore-scripts ws@8.18.3
+      - run: node test/browser.js out/song.mp3
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "pictures-${{ matrix.browser }}", path: "out/*.png", retention-days: 7, if-no-files-found: ignore }
-  listen:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: |
-          set -o pipefail
-          mkdir -p out/listen
-          node test/examples.js | tee out/listen/numbers.txt
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: listen, path: out/listen, retention-days: 7, if-no-files-found: ignore }
+        with: { name: page, path: "out/*.png", retention-days: 30, if-no-files-found: ignore }

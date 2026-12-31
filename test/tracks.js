@@ -1,8 +1,8 @@
 // Tracks nobody has recorded, for the tests to take apart: worked out here from sines and noise,
 // each with something a real one may have. What is true of them is known, so a law can ask for it.
-import { Noise, hz, sine } from "../players/dsp.js";
-import { RATE } from "../remix/file.js";
-import { random } from "../music/random.js";
+import { Noise, hz, sine } from "../sound/dsp.js";
+import { RATE } from "../song/file.js";
+import { random } from "../sound/random.js";
 
 const blank = (seconds) => { const n = Math.round(seconds * RATE); return { l: new Float32Array(n), r: new Float32Array(n) }; };
 /** A plucked, bowed or sung note: partials that fall, let in over `soft` seconds and gone in `rings`. */

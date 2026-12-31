@@ -1,25 +1,13 @@
-# Working on amenable
+# Working on breed
 
-One page that does one thing: an MP3 or a WAV in, a breakcore remix out. It borrows a little from
-trap and witch house (no dubstep: the owner had it taken out), but there is no genre to choose, and there are no knobs. No runtime dependency, no build step, no framework, no WASM, no server that is sent anything.
+A song is dropped, remixes of it are bred, and the listener is the selection. README.md says how it hangs together.
 
-- The track somebody drops is the only recording there ever is. Drums and bass are
-  mathematics (`players/`). No break of anybody's is copied, by ear or otherwise.
-- `remix/` is the work, `studio/` the page, `players/` drums and DSP, `test/laws/` invariants, never frozen output.
-- Whatever takes long is a generator that yields how far it is, so that it can be called off.
-  Nothing uses `Math.random`: the same file and take give the same samples.
-- Memory is bounded by `LONGEST` in `remix/file.js`: one track at a time is in the worker, and
-  finished remixes are on the disk (`studio/store.js`).
-- What is heard and what is saved are the same file.
+- `song/` hears a song and lays it on the grid. `breed/` is the language, the score, the critic and the search. `play/` makes the sound. `page/` is what one sees. `sound/` is Muzyka's: drums, basses, DSP.
+- `bakeoff.js` is the same code as the page's, without a page.
+- A new word goes into the grammar in `breed/words.js` with the types of its inputs, and what it means into `words.js` (a knife, a beat) or `score.js` (a scene). It must mean something for every input: nothing that is grown may fail.
+- The critic says what is wrong, never what is good. A new way to be wrong is first planted (`test/planted.js`), then heard.
+- What is measured to compare (`test/unknown.js`) may not be used in the app.
+- The same song, parts and seed give the same samples in one engine. No `Math.random` but in the page.
 
-## Style
-
-Two spaces, double quotes, semicolons, long lines are fine. Comments are short
-plain sentences on why. Names are what a musician would say. Delete what is no
-longer used; no compatibility layers. Commit as the configured git user, with
-no AI credits or trailers.
-
-Nothing that computes runs on anybody's desk: no renders, measurements or tests, by the
-owner's order. Locally: read, write, `node --check`. Everything else is a job of CI.
-The one exception is `test/own.js`, for songs somebody owns and has asked to have tried: those never leave his disk, so
-they are run there, `nice`, and what comes of them stays in out/.
+Two spaces, double quotes, semicolons, long lines are fine. Comments are short plain sentences on why. Names are what a musician would say. Delete what is no longer used.
+Commit as the configured git user, with no AI credits or trailers. Tests, renders and benchmarks run in CI (`.github/workflows/ci.yml`); locally only `node --check`.
