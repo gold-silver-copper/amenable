@@ -228,7 +228,7 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
   const tried = (scene) => mixed(excerpt(score, scene, Math.min(scene.n, Math.round(128 * score.step))), { ...all, trims: usual }), { meters: [m] } = yield* within(tried(drop), 0.36, 0.38);
   if (m.clear.source && m.clear.drums) trims.source = clamp((WANTED.source * m.clear.drums) / m.clear.source, 0.5, 2.5);
   // (Some songs live under 60 Hz. Of those the remix does too: as much as they have more than six dB under all of it, its own lows are the louder.)
-  const heavy = db(clamp(depth(track.l, track.r) + 6, 0, 4.5));
+  const heavy = db(clamp(heard.deep + 6, 0, 4.5));
   // The bass and the 808 likewise, each in the first scene that is his.
   for (const [i, [bus, events, names, kind]] of [["bass", score.notes, [/hook/, /other|all/, /./]], ...["trap", "witch", "drop"].map((kind) => ["low", score.lows, [kind === "drop" ? /hook|other|verse|all/ : RegExp(kind)], kind])].entries()) {
     const inside = (e, s) => e.f >= s.f && e.f < s.f + Math.min(s.n, 128 * score.step), scene = names.map((name) => score.scenes.find((s) => name.test(s.name) && events.some((e) => inside(e, s)))).find(Boolean);
@@ -329,14 +329,6 @@ export function brightness(l, r) {
   let [top, mid] = [1e-9, 1e-9];
   for (let at = 0; at + 4800 <= l.length; at += 19200) for (let i = at; i < at + 4800; i++) { const x = l[i] + r[i]; top += over.run(x) ** 2; mid += floor.run(under.run(x)) ** 2; }
   return 10 * Math.log10(top / mid);
-}
-
-/** How much of a sound lies under 60 Hz, in dB. (A quarter of it is looked at.) */
-export function depth(l, r) {
-  const under = [new Biquad(RATE, "low", 60), new Biquad(RATE, "low", 60)];
-  let [low, all] = [1e-9, 1e-9];
-  for (let at = 0; at + 4800 <= l.length; at += 19200) for (let i = at; i < at + 4800; i++) { const x = l[i] + r[i]; low += under[1].run(under[0].run(x)) ** 2; all += x * x; }
-  return 10 * Math.log10(low / all);
 }
 
 /** What is done to the whole, in place: `lift` dB more over 5 kHz, as loud as every other remix, a glue, a soft edge, and a limiter that looks ahead. The end is let go. */

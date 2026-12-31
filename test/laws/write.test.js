@@ -50,7 +50,7 @@ test("it is taken apart somewhere, no trick twice before all have been, and an 8
   assert.ok(tricks.length, what); assert.equal(new Set(tricks.slice(0, 8)).size, Math.min(8, tricks.length), `${what}: ${tricks}`);
   assert.ok(score.scenes.some((s) => /trap|witch/.test(s.name)) && score.lows.length > 3, what);
   score.lows.forEach((e, i, line) => {
-    assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames && e.midi > 20 && e.midi < 60 && e.vel > 0 && e.vel <= 1, `${what}: ${JSON.stringify(e)}`);
+    assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames && e.midi > 16 && e.midi < 60 && e.vel > 0 && e.vel <= 1, `${what}: ${JSON.stringify(e)}`);
     if (i) assert.ok(line[i - 1].f + line[i - 1].n <= e.f + 2, `${what} at ${e.f}`);
   });
 }));
@@ -88,7 +88,7 @@ test("every event has a time, a length and a place", () => each((score, heard, w
   for (const e of [...score.words, ...score.cuts, ...score.notes]) { assert.ok(e.f >= 0 && e.n > 0 && e.f + e.n <= score.frames + 1, `${what}: ${JSON.stringify(e)}`); }
   for (const w of score.words) { assert.ok(w.rate > 0.2 && w.rate < 6, `${what}: ${w.rate}`); assert.ok(w.gain > 0 && w.gain < 4); if (w.kind === "chop") assert.ok(w.src > -48000 && w.src < heard.frames + 48000 * 3, `${what}: ${w.src}`); }
   for (const e of score.strokes) assert.ok(e.vel > 0 && e.vel <= 1.01 && e.f < score.frames, `${what}: ${JSON.stringify(e)}`);
-  for (const e of score.notes) assert.ok(e.hz > 40 && e.hz < 170 && e.bite >= 0 && e.bite <= 1);
+  for (const e of score.notes) assert.ok(e.hz > (heard.deep > -4.5 ? 28 : 40) && e.hz < 170 && e.bite >= 0 && e.bite <= 1);
   assert.ok(score.words.length < 6000 && score.frames < 48000 * 240);
 }));
 test("where the track begins again it is cut, on the beat, and no word runs over it", () => each((score, heard, what) => {

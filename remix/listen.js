@@ -4,7 +4,7 @@
 //
 // Whatever takes long here is a generator that yields how far it is, 0 to 1. Who runs it may stop.
 
-import { clamp } from "../players/dsp.js";
+import { Biquad, clamp } from "../players/dsp.js";
 import { Fft, hann } from "./fft.js";
 import { RATE, SHORTEST, Unfit } from "./file.js";
 
@@ -325,6 +325,16 @@ function keyOf(chroma, bass) {
   return best;
 }
 
+// ---- How low it lives ----
+
+/** How much of a sound lies under 60 Hz, in dB. (A quarter of it is looked at.) */
+export function depth(l, r) {
+  const under = [new Biquad(RATE, "low", 60), new Biquad(RATE, "low", 60)];
+  let [low, all] = [1e-9, 1e-9];
+  for (let at = 0; at + 4800 <= l.length; at += 19200) for (let i = at; i < at + 4800; i++) { const x = l[i] + r[i]; low += under[1].run(under[0].run(x)) ** 2; all += x * x; }
+  return 10 * Math.log10(low / all);
+}
+
 // ---- All of it ----
 
 /** How much it counts for the first beat that the parts of a song begin with it. */
@@ -430,5 +440,5 @@ export function* listen({ l, r }) {
   const on = Array.from(beats, (b) => Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)));
   const bpm = (60 * RATE * (beats.length - 1)) / (beats.at(-1) - beats[0]);
   // How much the beat can be heard: with none this is about what any other look has.
-  return new Heard({ frames: x.length, beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
+  return new Heard({ frames: x.length, deep: depth(l, r), beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
 }

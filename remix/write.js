@@ -601,12 +601,14 @@ export function write(heard, take = 1) {
     return { ...e, src: w.rev ? src + e.n * rate : src, rate, from };
   });
   const sorted = (all) => all.sort((a, b) => a.f - b.f);
+  // The lowest note of the bass: an E a small loudspeaker can still say; or, of a song that lives under that, the B flat below it.
+  const floor = heard.deep > -4.5 ? 22 : 28;
   return {
     take, tempo, twice, speed, semis, bars: bar, step, frames: frame(16 * (bar + RINGS)), casts, loops, near: rand.fork("near").pick("press", "tight", "tight-heavy"), far: "heavy", trap: rand.fork("machine").pick("machine", "wide", "tight", "dusty"), witch: rand.fork("hall").pick("hall", "wide", "cellar"),
     words: sorted(words), cuts: sorted(d.cuts.map((c) => { const e = timed(c); return { ...e, cell: mod(c.cell, 32), rate: up(c.semis ?? 0) }; })),
     strokes: once(sorted(d.strokes.map((e) => timed({ len: 1, ...e })))),
-    notes: sorted(d.notes.map(({ note, up: more, ...e }) => { const midi = note + heard.tuning + semis; const { heat } = d.scenes.findLast((s) => 16 * s.bar <= e.at); return { bite: clamp((heat - 0.55) / 0.45, 0, 1), ...timed(e), hz: 440 * up(28 + mod(midi - 28, 12) + more - 69) }; })),
-    ...Object.fromEntries(["lows"].map((who) => [who, sorted(d[who].map(({ note, up: more, ...e }) => ({ ...timed(e), midi: 28 + mod(note + heard.tuning + semis - 28, 12) + more })))])),
+    notes: sorted(d.notes.map(({ note, up: more, ...e }) => { const midi = note + heard.tuning + semis; const { heat } = d.scenes.findLast((s) => 16 * s.bar <= e.at); return { bite: clamp((heat - 0.55) / 0.45, 0, 1), ...timed(e), hz: 440 * up(floor + mod(midi - floor, 12) + more - 69) }; })),
+    ...Object.fromEntries(["lows"].map((who) => [who, sorted(d[who].map(({ note, up: more, ...e }) => ({ ...timed(e), midi: floor + mod(note + heard.tuning + semis - floor, 12) + more })))])),
     sweeps: d.sweeps.map(({ bar, bars, ...w }) => ({ ...w, f: frame(16 * bar), n: frame(16 * (bar + bars)) - frame(16 * bar) })),
     scenes: d.scenes.map(({ bar, bars, name, heat, floor, duck, phrases, way, tricks }) => ({ name, way, tricks, from: phrases[0].bar, title: NAMES[name], heat, floor, duck, bar, bars, f: frame(16 * bar), n: frame(16 * (bar + bars)) - frame(16 * bar) })),
   };
