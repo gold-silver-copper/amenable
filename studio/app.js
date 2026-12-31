@@ -1,230 +1,317 @@
-// The page: files in, remixes out. What is played is the very file that is saved. One song is shown and
-// can be heard; others are worked on behind it. More than one make a record: it has a sleeve and an order, and is
-// heard from its beginning to its end.
-import { RATE, Unfit, kindOf, readMp3 } from "../remix/file.js";
-import { sleeve } from "./cover.js";
-import { Picture, small } from "./draw.js";
-import { chosen, dropped, ordered, tagsOf, titleOf } from "./files.js";
-import { Queue } from "./queue.js";
-import { keep } from "./store.js";
-import { MOST, plain, zipOf } from "./zip.js";
+// The page: a song is dropped, somebody writes a program about it, and edits it while it plays. What is on the screen is what runs; the listener may take the
+// keyboard at any bar; and what is saved is what stands there.
 
-const by = (id) => document.getElementById(id), sound = by("sound"), picture = new Picture(document.querySelector("canvas"));
-const SAYS = { read: "Reading it", listen: "Finding the beat and the hook", apart: "Taking the band apart", remix: "Cutting it up" };
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const write = (at, text) => { if (at.textContent !== text) at.textContent = text; };
-function say(text = "", wrong = false) { write(by("say"), text); by("say").classList.toggle("wrong", wrong); }
+import { Heard } from "./heard.js";
+import { Host } from "./host.js";
+import { LOOKS } from "./looks.js";
+import { Strip } from "./strip.js";
+import { FACE, Paper } from "../ghost/paper.js";
+import { HOLD, held, resumed, touched, which, written } from "../ghost/timeline.js";
+import { Unfit, kindOf, readMp3 } from "../hear/file.js";
+import { author } from "../write/author.js";
 
-/** The song that is shown. (There is one as soon as one is done.) */
-let shown = null;
-/** The song somebody waits for: it is heard as soon as it is done. */
-let awaited = null;
-/** The record: what it is called, and its picture; how many drops are being looked through, and how often all of it was cleared. */
-const record = { title: null, art: null, looking: 0, cleared: 0 };
+const $ = (id) => document.getElementById(id), root = document.documentElement, body = document.body;
+const paper = new Paper($("code")), strip = new Strip($("strip"));
+/** What was dropped: `{ name, file, seed, heard, reel, looks, how }`, each heard when it is gone to. */
+const songs = [];
+/** What the page is at: the song, its remix, the commits, and the score once there is one. */
+const at = { song: null, seed: 1, title: "", story: [], commits: [], next: null, score: null, heard: null, starts: [], shown: -1, hot: null };
+let broken = null, wants = null;
 
-// ---- The worker, and who is worked on ----
-
-const worker = new Worker(new URL("../remix/worker.js", import.meta.url), { type: "module" });
-const DEAD = "This browser could not start the remixer. It takes a newer one.";
-let dead = false;
-/** What the worker is given: a WAV as it is, for it reads that itself, and an MP3 as the browser decodes it. */
-async function read(file) {
-  if (await kindOf(file) === "wav") return { file };
-  const { data, cut } = await readMp3(file);
-  const heard = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(data).catch(() => { throw new Unfit("This browser cannot decode that MP3. Export it again, or drop a WAV."); });
-  const [l, r] = Array.from({ length: Math.min(2, heard.numberOfChannels) }, (_, c) => { const x = new Float32Array(heard.length); heard.copyFromChannel(x, c); return x; });
-  return { l, ...(r && { r }), cut, hand: r ? [l.buffer, r.buffer] : [l.buffer] };
-}
-const queue = new Queue({ post: (message, hand = []) => worker.postMessage(message, hand), read, tell(what, song, more) {
-  if (what === "made") made(song, more);
-  if (what === "wrong") {
-    const waited = awaited === song, next = waited && sound.paused && after(song);
-    if (waited) awaited = null;
-    if (next) setTimeout(ask, 0, next);
-    say(queue.songs.length > 1 ? `${song.name}: ${more}` : more, true);
-    if (queue.songs.length === 1 && !song.remix) queue.songs = [];
-  }
-  view();
-} });
-worker.onmessage = ({ data }) => queue.hear(data);
-worker.onerror = (e) => { e.preventDefault(); dead = true; for (const song of [...queue.songs]) if (!song.remix) queue.remove(song); say(DEAD, true); view(); };
-globalThis.amenable = { queue, get shown() { return shown; } };
-
-/** Takes songs, as `chosen` and `dropped` find them, in the order of the record they are of. */
-async function open(finding) {
-  if (dead) return say(DEAD, true);
-  const { cleared } = record;
-  record.looking++;
-  if (!queue.songs.length) say();
-  view();
-  let found = [];
-  try { found = await finding; for (const song of found) song.tags = await tagsOf(song.file); } catch (error) { console.error(error); found = found.filter((s) => s.tags); }
-  record.looking--;
-  // (It was called off before it was begun.)
-  if (cleared !== record.cleared) return view();
-  if (!found.length) { say("There is no MP3 and no WAV in there.", true); return view(); }
-  const first = !queue.songs.length, songs = ordered(found);
-  say();
-  if (first) Object.assign(record, { title: titleOf(songs), art: null });
-  const art = songs.find((s) => s.tags.art)?.tags.art;
-  if (art && !record.art) createImageBitmap(art).then((picture) => { record.art = picture; view(true); }).catch(() => {});
-  for (const { file, tags: { title, artist } } of songs) queue.add(file, { ...(title && { name: title }), artist });
-  view(true);
-  if (first) by("cancel").focus();
-}
-
-/** A remix is done: of the song that is shown it takes the place of the last, and any other waits to be asked for. */
-async function made(song, { remix, file }) {
-  song.keeping = true;
-  const { blob, free } = await keep(file, "audio/wav");
-  song.keeping = false;
-  // (While it was put away somebody may have taken the song off the list.)
-  if (!queue.songs.includes(song)) return free();
-  const old = song.remix, played = song === shown && !sound.paused, waited = awaited === song;
-  song.remix = { ...remix, blob, url: URL.createObjectURL(blob), free };
-  if (waited || !shown) { present(song); if (waited) play(); else by("play").focus(); } else if (song === shown) { present(song); if (played) play(); } else if (!by("say").classList.contains("wrong")) say(queue.songs.some((s) => s.wants) ? `${song.name} is ready.` : "All of it is ready.");
-  if (old) letGo(old);
-  view(true);
-}
-/** (An archive may still be reading it.) */
-function letGo({ url, free }) { URL.revokeObjectURL(url); setTimeout(free, 60000); }
-/** Puts a song before whoever is there. */
-function present(song) {
-  const { remix, track, name } = shown = queue.near = song;
-  if (awaited === song) awaited = null;
-  sound.src = remix.url;
-  Object.assign(by("save"), { href: remix.url, download: `${plain(name)} (amenable ${remix.take}, ${plain(remix.called)}).wav` });
-  by("facts").textContent = `${song.artist ? `${song.artist}. ` : ""}${Math.round(track.bpm)} to ${remix.tempo} BPM, ${track.key}, take ${remix.take}: ${remix.called}${track.cut ? ". Only the first eight minutes of it were used." : ""}`;
-  view();
-  picture.show(remix, track);
-  tick();
-}
-function remove(song) {
-  const was = queue.songs.indexOf(song);
-  if (awaited === song) awaited = null;
-  if (song === shown) { shown = queue.near = null; sound.pause(); sound.removeAttribute("src"); sound.load(); }
-  queue.remove(song);
-  if (song.remix) letGo(song.remix);
-  const next = shown ? null : queue.songs.slice(was).find((s) => s.remix) ?? queue.songs.find((s) => s.remix);
-  if (next) present(next);
-  view(true);
-}
-function clear() { for (const song of queue.songs) song.wants = 0; for (const song of [...queue.songs]) { if (song !== shown) remove(song); } if (shown) remove(shown); Object.assign(record, { title: null, art: null, cleared: record.cleared + 1 }); say(); view(); }
-/** Hears a song, now or as soon as it is done. */
-function ask(song) {
-  if (song.remix) { say(); if (song !== shown) present(song); return play(); }
-  if (song.wrong) return;
-  awaited = song;
-  queue.hurry(song);
-  say(`${song.name} is next, and begins as soon as it is ready.`);
-  view();
-}
-/** The one after a song that is there, or that will be. */
-const after = (song, step = 1) => { for (let i = queue.songs.indexOf(song) + step; queue.songs[i]; i += step) if (!queue.songs[i].wrong) return queue.songs[i]; return null; };
-
-// ---- What is seen ----
-
-const rows = new Map();
-/** The row of a song: press it to hear it, or take it off the list. */
-function rowOf(song) {
-  if (rows.has(song)) return rows.get(song);
-  const make = (what, className) => Object.assign(document.createElement(what), { className });
-  const row = make("li", ""), pick = make("button", "pick"), n = make("span", "n"), name = make("span", "song"), how = make("small", ""), wave = make("canvas", ""), off = make("button", "off");
-  pick.type = off.type = "button"; name.textContent = song.name; off.textContent = "×"; off.setAttribute("aria-label", `Remove ${song.name}`); wave.width = wave.height = 0;
-  pick.append(n, name, how, wave); row.append(pick, off);
-  pick.addEventListener("click", () => ask(song));
-  off.addEventListener("click", () => { const { nextElementSibling: next } = row; remove(song); (next?.querySelector(".off") ?? by("songs").querySelector(".pick") ?? by("file")).focus(); });
-  rows.set(song, { row, pick, n, how, wave });
-  return rows.get(song);
-}
-const percent = ({ stage, part }) => Math.round(100 * { read: 0.05 * part, listen: 0.05 + 0.05 * part, apart: 0.1 + 0.6 * part, remix: 0.7 + 0.3 * part }[stage]);
-/** `all`: the sleeve too, which is drawn anew only when there is something new on it. */
-function view(all = false) {
-  const { songs, job } = queue, busy = record.looking > 0 || songs.some((s) => s.wants || s.keeping), state = shown ? "ready" : busy ? "working" : "empty", song = shown ?? job?.song ?? songs.find((s) => s.wants || s.keeping);
-  document.body.dataset.state = state;
-  for (const id of ["empty", "working", "ready"]) by(id).hidden = id !== state;
-  for (const x of document.querySelectorAll(".name")) write(x, song?.name ?? "");
-  if (state === "working") { write(by("stage"), song?.stage ? SAYS[song.stage] : song?.keeping ? SAYS.remix : "Looking what there is"); by("part").value = song?.stage ? percent(song) / 100 : song?.keeping ? 1 : 0; }
-  if (state === "ready") {
-    const { take } = shown.remix, { wants, stage } = shown;
-    write(by("again"), !wants ? "Remix again" : stage ? `Cancel (${percent(shown)}%)` : "Cancel (waiting)");
-    by("before").hidden = take < 2; by("before").disabled = !!wants; write(by("before"), `Back to take ${take - 1}`);
-  }
-  // The record, in its order.
-  const done = songs.filter((s) => s.remix), good = songs.filter((s) => !s.wrong);
-  by("album").hidden = songs.length < 2;
-  for (const [song, { row }] of rows) if (!songs.includes(song)) { row.remove(); rows.delete(song); }
-  if (songs.length < 2) return;
-  write(by("title"), record.title ?? "Your record");
-  write(by("count"), `${done.length} of ${good.length} ready${done.length ? `, ${clock(done.reduce((s, x) => s + x.remix.seconds, 0))} so far` : ""}`.replace(done.length === good.length ? " so far" : "\0", ""));
-  by("through").disabled = !good.length; by("zip").disabled = !done.length;
-  write(by("zip"), done.length === good.length ? "Download all" : done.length ? `Download the ${done.length} that ${done.length === 1 ? "is" : "are"} ready` : "Download all");
-  if (all) sleeve(by("cover"), { title: record.title ?? "Your record", art: record.art, outlines: done.map((s) => s.remix.outline), done: done.length / Math.max(1, good.length) });
-  songs.forEach((song, i) => {
-    const { row, pick, n, how, wave } = rowOf(song);
-    if (by("songs").children[i] !== row) by("songs").insertBefore(row, by("songs").children[i] ?? null);
-    write(n, String(i + 1)); row.classList.toggle("wrong", !!song.wrong); pick.disabled = !!song.wrong;
-    if (song === shown) pick.setAttribute("aria-current", "true"); else pick.removeAttribute("aria-current");
-    write(how, song.wrong ?? (song.stage && !song.remix ? `${SAYS[song.stage]}, ${percent(song)}%` : song.remix ? clock(song.remix.seconds) : song === awaited || song.soon ? "Next" : song.keeping ? "Nearly there" : song.wants ? "Waiting" : "Left out"));
-    if (song.remix && wave.shows !== song.remix) { wave.shows = song.remix; small(wave, song.remix); }
-    row.style.setProperty("--done", song.stage ? percent(song) / 100 : 0);
-  });
-}
-
-// ---- Playing ----
-
-const play = () => sound.play().catch((error) => { if (error.name !== "AbortError") say("The sound could not be started. Press Play again.", true); });
-const long = () => shown?.remix.seconds ?? 1;
-function tick() {
-  if (!shown) return;
-  const at = Math.min(1, sound.currentTime / long()), scene = shown.remix.scenes.findLast((s) => at >= s.from)?.title ?? "", time = `${clock(sound.currentTime)} / ${clock(long())}`;
-  picture.draw(at);
-  write(by("scene"), scene);
-  if (by("time").textContent !== time) { by("time").textContent = time; by("seek").setAttribute("aria-valuetext", `${time}, ${scene}`); }
-  by("seek").value = at;
-}
-let turning = 0;
-const turn = () => { tick(); turning = sound.paused ? 0 : requestAnimationFrame(turn); };
-// (One that is taken away while it plays stops, and says no more than that it is gone.)
-for (const what of ["play", "pause", "ended", "seeked", "emptied"]) sound.addEventListener(what, () => { by("play").textContent = sound.paused || sound.ended ? "Play" : "Pause"; cancelAnimationFrame(turning); turn(); });
-sound.addEventListener("error", () => { if (shown && sound.hasAttribute("src")) say("This browser could not play the remix. It can still be downloaded.", true); });
-// (A record goes on to its next song; if that is not done yet, as soon as it is.)
-sound.addEventListener("ended", () => { const next = after(shown); if (next) ask(next); });
-/** The keys that are on a keyboard or a pair of headphones. */
-if (navigator.mediaSession) {
-  const go = (step) => () => { const next = after(shown, step); if (next) ask(next); };
-  for (const [what, does] of [["play", () => play()], ["pause", () => sound.pause()], ["nexttrack", go(1)], ["previoustrack", go(-1)]]) navigator.mediaSession.setActionHandler(what, does);
-  sound.addEventListener("play", () => { navigator.mediaSession.metadata = new MediaMetadata({ title: shown.name, artist: shown.artist ?? "", album: record.title ?? "" }); });
-}
-
-by("through").addEventListener("click", () => { const first = queue.songs.find((s) => !s.wrong); if (!first) return; if (first === shown) { sound.currentTime = 0; play(); } else ask(first); });
-by("clear").addEventListener("click", () => { if (confirm("Take all songs off the page? Remixes that were not downloaded are gone.")) { clear(); by("file").focus(); } });
-by("zip").addEventListener("click", () => {
-  const done = queue.songs.map((song, i) => ({ song, n: i + 1 })).filter(({ song }) => song.remix), wide = Math.max(2, String(queue.songs.length).length);
-  if (done.reduce((n, { song }) => n + song.remix.blob.size + 400, 0) > MOST) return say("That is more than one archive can hold. Download the songs one at a time.", true);
-  const url = URL.createObjectURL(zipOf(done.map(({ song: { name, remix }, n }) => ({ name: `${String(n).padStart(wide, "0")} ${plain(name)}.wav`, blob: remix.blob, crc: remix.crc }))));
-  Object.assign(document.createElement("a"), { href: url, download: `${plain(record.title ?? "Your record")} (amenable).zip` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 600000);
+const host = new Host((m) => {
+  if (m.playing) playing(m.playing);
+  else if (m.fault !== undefined) fault(m.fault, m.line);
+  else if (m.ended) ended();
 });
-by("play").addEventListener("click", () => (sound.paused ? play() : sound.pause()));
-by("seek").addEventListener("input", (e) => { sound.currentTime = Math.min(long() - 0.05, e.target.value * long()); tick(); });
-by("seek").addEventListener("keydown", (e) => {
-  const by5 = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key];
-  if (by5) { e.preventDefault(); sound.currentTime = Math.max(0, Math.min(long() - 0.05, sound.currentTime + by5)); tick(); }
+const ready = host.start().then(() => true, (e) => { broken = e.message; wrong(`This page could not start: ${e.message}`); return false; });
+const time = (frames) => { const s = Math.max(0, Math.floor(frames / 48000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+// ---- Songs ----
+const show = (state) => { body.dataset.state = state; $("door").hidden = state !== "empty"; $("work").hidden = state !== "working"; if (state !== "ready") $("run").hidden = true; };
+const wrong = (says) => { $("wrong").textContent = says; };
+function tabs() {
+  $("songs").replaceChildren(...songs.map((s) => {
+    const span = document.createElement("span"), go = document.createElement("button"), off = document.createElement("button");
+    if (s === at.song || s === wants) span.dataset.now = "";
+    go.textContent = s.wrong ? `${s.name}: no` : s.name; go.title = s.wrong ?? s.name; go.onclick = () => open(s); off.textContent = "×"; off.ariaLabel = `take ${s.name} off`; off.onclick = () => close(s);
+    span.append(go, off); return span;
+  }));
+}
+async function add(files) {
+  const all = [...files].filter((f) => f instanceof File), own = all.map((file) => ({ name: file.name.replace(/\.[^.]+$/, "") || "a song", file, seed: 1 }));
+  if (!own.length) return;
+  songs.push(...own); wrong(""); tabs();
+  // (Who hears something goes on hearing it.)
+  if (!at.song && !wants) open(own[0]);
+  else if (own.length === 1) open(own[0]);
+}
+/** Whoever hears it now, in a thread of his own: ended, he is gone at once. */
+let ear = null;
+function callOff() { ear?.terminate(); ear = null; wants = null; }
+function close(song) {
+  const i = songs.indexOf(song); if (i >= 0) songs.splice(i, 1);
+  if (song === wants) { callOff(); if (at.song) show("ready"); else songs.length && !songs[0].wrong ? open(songs[0]) : show("empty"); }
+  else if (song === at.song) { if (hand) leave(); host.stop(); Object.assign(at, { song: null, score: null, heard: null, commits: [], story: [] }); const next = songs.find((s) => !s.wrong); if (next) open(next); else show(wants ? "working" : "empty"); }
+  tabs();
+}
+const stages = [...document.querySelectorAll("#work [data-stage]")];
+function stage(name, part) {
+  const k = stages.findIndex((p) => p.dataset.stage === name);
+  stages.forEach((p, i) => { p.toggleAttribute("data-now", i === k); p.querySelector("progress").value = i < k ? 1 : i > k ? 0 : part; });
+  $("hurry").hidden = name !== "apart";
+}
+/** An MP3 only a browser can read. */
+async function decoded(file) {
+  const { data } = await readMp3(file), sound = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(data).catch(() => { throw new Unfit("This browser cannot read that MP3. Try it as a WAV."); });
+  return { l: sound.getChannelData(0).slice(), r: sound.getChannelData(Math.min(1, sound.numberOfChannels - 1)).slice() };
+}
+/** Songs that are kept as they were heard, by how long they are together (seconds): the others are heard again when they are gone to. */
+const KEPT = 700;
+async function open(song) {
+  if (song === at.song && !wants) return;
+  callOff(); wants = song; tabs();
+  if (song.heard) { settle(song); return; }
+  if (hand) leave();
+  if (host.playing) host.pause();
+  $("which").textContent = JSON.stringify(song.name); show("working"); stage("read", 0);
+  const mine = () => wants === song;
+  try {
+    const kind = await kindOf(song.file), told = kind === "mp3" ? await decoded(song.file) : { file: song.file };
+    if (!mine()) return;
+    const got = await new Promise((done, no) => {
+      ear = new Worker(new URL("../hear/worker.js", import.meta.url), { type: "module" });
+      ear.onmessage = ({ data }) => { if (data.stage) stage(data.stage, data.part); else if (data.wrong) no(new Unfit(data.wrong)); else done(data); };
+      ear.onerror = (e) => { e.preventDefault(); no(new Error(e.message || "the ear did not start")); };
+      ear.postMessage(told, told.l ? [told.l.buffer, ...(told.r.buffer !== told.l.buffer ? [told.r.buffer] : [])] : []);
+    });
+    ear?.terminate(); ear = null;
+    if (!mine()) return;
+    Object.assign(song, got); song.used = performance.now();
+    for (const old of songs.filter((s) => s.heard && s !== song).sort((a, b) => a.used - b.used)) { if (songs.reduce((n, s) => n + (s.heard?.seconds ?? 0), 0) <= KEPT) break; old.heard = old.reel = old.looks = null; }
+    stage("write", 0.3);
+    if (await ready && mine()) settle(song);
+  } catch (e) {
+    if (!mine()) return;
+    ear?.terminate(); ear = null; wants = null;
+    song.wrong = e instanceof Unfit ? e.message : `Something went wrong with this song: ${e.message}`;
+    if (!(e instanceof Unfit)) console.error(e);
+    songs.splice(songs.indexOf(song), 1); wrong(`${song.name}: ${song.wrong}`);
+    if (at.song) { show("ready"); $("why").textContent = song.wrong; broken = song.wrong; setTimeout(() => { if (broken === song.wrong) broken = null; }, 6000); } else show("empty");
+    tabs();
+  }
+}
+/** A song that has been heard is on the machine, and somebody writes about it. */
+function settle(song) {
+  wants = null; at.song = song; song.used = performance.now();
+  host.put(song.reel); strip.open(song);
+  show("ready"); strip.fit(); tabs();
+  remixed(song.seed);
+}
+function remixed(seed) {
+  if (hand) leave();
+  const { song } = at, { title, commits } = author(song.heard, seed);
+  song.seed = seed; broken = null;
+  Object.assign(at, { seed, title, commits, story: commits, next: null, score: null, heard: null, starts: about(commits), shown: -1, hot: null });
+  paper.open(commits, LOOKS[(seed - 1 + song.name.length) % LOOKS.length]); paper.rests = null; paper.eye = undefined; paper.fit();
+  strip.plays(null);
+  root.style.setProperty("--weight", paper.look.weight); root.style.setProperty("--loud", paper.look.loud);
+  $("title").textContent = title; $("why").textContent = commits[0].why; document.title = `${title} · ${song.name}`;
+  log();
+  $("run").hidden = !!host.out && host.context.state === "running";
+  launch(commits);
+}
+/** It is over: the next song, if there is one; or the same again. */
+function ended() {
+  if (hand) { again(); return; }
+  const next = songs[songs.indexOf(at.song) + 1];
+  if (next && !next.wrong) open(next); else { host.pause(); launch(at.commits); }
+}
+
+// ---- What is played ----
+function playing(score) {
+  if (at.next) { at.commits = at.next; at.next = null; paper.follow(at.commits); log(); at.shown = -1; }
+  if (hand) { hand.slip = null; slip(); }
+  at.score = score; at.heard = new Heard(score); paper.lights(score.light); strip.plays(score); at.starts = at.commits.map((c) => score.at[c.bar]);
+  $("seek").max = score.at.at(-1); $("long").textContent = time(score.at.at(-1));
+  // (The line below is the remix from end to end: how hot each part of it is.)
+  const end = score.at.at(-1), stops = score.sections.flatMap((s) => { const a = (100 * score.at[s.bar]) / end, b = (100 * score.at[s.bar + s.bars]) / end, c = s.heat >= 0.99 ? "var(--ink)" : `color-mix(in srgb, var(--dim) ${Math.round(35 + 45 * s.heat)}%, transparent)`; return [`${c} ${a.toFixed(2)}%`, `${c} calc(${b.toFixed(2)}% - 2px)`, `transparent calc(${b.toFixed(2)}% - 2px)`, `transparent ${b.toFixed(2)}%`]; });
+  $("seek").style.setProperty("--parts", `linear-gradient(90deg, ${stops.join(", ")})`);
+}
+/** Where the commits lie before anybody has reckoned them. */
+const about = (commits) => commits.map((c) => c.bar * 48000 * 1.4);
+const what = (commits) => ({ title: at.title, commits: commits.map(({ bars, bar, why, drop, anew, text }) => ({ bars, bar, why, drop, anew, text })) });
+/** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. */
+function launch(commits, { keep = false, bar = 0 } = {}) { at.next = commits === at.commits ? null : commits; return host.open(what(commits), `remix/${at.seed}`, { keep, bar }); }
+/** What is wrong, in one line; what was heard goes on. */
+function fault(says, row) {
+  if (!hand) { broken = says; $("why").textContent = says; return; }
+  hand.slip = { says: says.replace(/^"[^"]*", (?:row \d+: )?/, ""), row: row ?? Number(/row (\d+):/.exec(says)?.[1] ?? 0) }; at.next = null; slip();
+}
+const span = (text) => Object.assign(document.createElement("span"), { textContent: text });
+/** The commits as they stand in the log. */
+function log() {
+  $("log").replaceChildren(...at.commits.map((c, i, all) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    if (c.drop) li.className = "drop";
+    // (Of what is still being typed only the last is a commit.)
+    li.hidden = !!c.work && all[i + 1]?.work === c.work;
+    b.append(span(c.hash), span(c.why)); b.ariaLabel = `go to: ${c.why}`; b.onclick = () => goTo(c.bar);
+    li.append(b); return li;
+  }));
+}
+/** To a bar: it is begun there. */
+async function goTo(bar) {
+  if (!at.song) return;
+  await sound();
+  if (hand) { const { k } = hand, own = at.story, said = taken(); leave(); launch(resumed(at.commits, now(1.2), own, k, said), { bar }); }
+  else launch(at.commits, { bar });
+}
+async function sound() {
+  $("run").hidden = true;
+  try { await host.sound(); if (host.context.state !== "running") await host.resume(); } catch (e) { broken = e.message; $("why").textContent = e.message; }
+}
+async function toggle() { if (!at.song) return; if (!host.out || host.context.state !== "running") await sound(); else await host.pause(); }
+
+// ---- The listener's own hand ----
+/** What he who types is at, or nothing: the ghost waits meanwhile. `k` is the commit of the ghost's own story that he was at. */
+let hand = null, works = 0;
+/** The bar after next to come, some seconds on. */
+function now(more) { const { at: bars } = at.score, frame = host.frame + more * 48000; let b = 0; while (b + 1 < bars.length && bars[b] < frame) b++; return Math.max(1, b); }
+const typed = $("hand"), mine = $("mine");
+/** Somebody puts his hand into the code, at a place of the page or where the ghost has his. */
+async function enter(x = null, y = null) {
+  if (hand || !at.song || body.dataset.state !== "ready") return;
+  if (!host.playing) await sound();
+  for (let i = 0; i < 400 && !at.score; i++) await new Promise((r) => setTimeout(r, 50));
+  if (!at.score || hand) return;
+  const bar = now(1.4), k = which(at.commits, bar), base = at.commits[k], spot = x === null ? null : paper.spot(x, y);
+  hand = { k: Math.max(0, at.story.findIndex((c) => c.hash === (at.commits.slice(0, k + 1).findLast((c) => !c.by) ?? base).hash)), base: base.text, said: base.text, work: ++works, first: works, slip: null };
+  body.classList.add("mine"); $("why").hidden = true; mine.hidden = false; mine.value = ""; mine.placeholder = "say why"; $("edit").textContent = "give back"; $("git").textContent = "git commit -m";
+  typed.hidden = false; typed.value = base.text;
+  paper.fit();
+  const pad = Math.max(paper.edge, paper.edge - paper.top);
+  Object.assign(typed.style, { font: `${paper.look.weight} ${paper.size}px/${paper.step}px ${FACE}`, padding: `${pad}px 24px ${paper.height * 0.4}px ${paper.gutter}px` });
+  hand.pad = pad - paper.edge;
+  typed.scrollTop = Math.max(0, paper.top);
+  const rows = base.text.split("\n"), row = Math.min(rows.length - 1, spot ? (rows[spot.row] === spot.text ? spot.row : Math.max(0, rows.indexOf(spot.text))) : Math.floor(paper.cursor?.y ?? 0));
+  const place = rows.slice(0, row).reduce((n, r) => n + r.length + 1, 0) + Math.min(rows[row].length, spot ? spot.col : rows[row].length);
+  typed.focus({ preventScroll: true }); typed.setSelectionRange(place, place);
+  scrolled();
+  launch(held(at.commits, bar), { keep: true });
+}
+const scrolled = () => { if (hand) paper.mine = { ...paper.mine, text: typed.value, top: typed.scrollTop - hand.pad, left: typed.scrollLeft, slip: hand.slip?.row }; };
+/** What he has written is heard from the next bar on. */
+function commit() {
+  if (!hand || typed.value === hand.said) return;
+  hand.said = typed.value;
+  if (!at.next && typed.value === at.commits.at(-1).text) return;
+  const bar = now(1.2), why = `you: ${touched(hand.base, typed.value)}`;
+  mine.placeholder = why;
+  launch(written(at.commits, bar, { text: typed.value, why, work: hand.work, k: hand.k, hash: hashed(typed.value, bar) }), { keep: true });
+}
+const hashed = (text, bar) => { let h = 0x811c9dc5; for (const c of `${text}/${bar}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193); return (h >>> 0).toString(36).padStart(7, "0").slice(-7); };
+/** `git commit -m`: what is there has a name, and what comes is another. */
+function named() {
+  const said = mine.value.trim();
+  if (!said) { typed.focus(); return; }
+  commit();
+  for (const all of [at.commits, at.next ?? []]) for (const c of all) if (c.work === hand.work) c.why = said;
+  hand.work = ++works; hand.base = typed.value;
+  mine.value = ""; mine.placeholder = "say why"; log(); at.shown = -1; typed.focus();
+}
+/** Nobody goes on with it: what stands there, once more from its first bar. */
+function again() { const last = at.commits.at(-1); launch([{ ...last, bar: 0, bars: HOLD, drop: true, by: "you" }]); }
+/** He takes his hand out. */
+function leave() {
+  hand = null; paper.mine = null; paper.cursor = null; typed.hidden = true; typed.blur(); mine.hidden = true; $("why").hidden = false; $("edit").textContent = "edit";
+  body.classList.remove("mine", "slip"); $("git").textContent = "git commit -m"; clearTimeout(waits);
+}
+/** What of his has been heard, by the name of the last of it. */
+const taken = () => at.commits.findLast((c) => c.by && c.work >= hand.first)?.why ?? "";
+/** And the ghost goes on where he was. */
+function release() { if (!hand) return; const { k } = hand, said = taken(), bar = now(1.2); leave(); launch(resumed(at.commits, bar, at.story, k, said), { keep: true }); }
+function slip() { body.classList.toggle("slip", !!hand?.slip); $("git").textContent = hand?.slip ? `${hand.slip.row ? `row ${hand.slip.row}: ` : ""}${hand.slip.says}` : "git commit -m"; scrolled(); }
+let waits = 0;
+typed.addEventListener("input", () => { if (hand.slip) { hand.slip = null; slip(); } scrolled(); clearTimeout(waits); waits = setTimeout(commit, 700); });
+typed.addEventListener("scroll", scrolled);
+typed.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); release(); }
+  else if ((e.ctrlKey || e.metaKey) && (e.key === "Enter" || e.key === "s")) { e.preventDefault(); clearTimeout(waits); commit(); mine.focus(); }
 });
-by("again").addEventListener("click", () => { say(); if (shown.wants) queue.stop(shown); else { queue.want(shown, shown.remix.take + 1); view(); } });
-by("before").addEventListener("click", () => { if (!shown.wants) { queue.want(shown, shown.remix.take - 1); view(); } });
-by("cancel").addEventListener("click", clear);
-document.addEventListener("keydown", (e) => { if (e.key === " " && shown && !/^(BUTTON|A)$/.test(e.target.tagName) && e.target.type !== "file") { e.preventDefault(); by("play").click(); } });
+mine.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); named(); } else if (e.key === "Escape") { e.preventDefault(); release(); } });
 
-// ---- Files, from wherever ----
+// ---- Saving ----
+let saving = false;
+async function save() {
+  if (saving || !at.song || !at.commits.length) return;
+  saving = true; $("save").disabled = true;
+  const says = $("save").textContent, { name } = at.song, { title } = at;
+  try {
+    const file = await host.save(what(at.commits), `remix/${at.seed}`, (x) => { $("save").textContent = `${Math.round(100 * x)}%`; }), a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([file], { type: "audio/wav" })); a.download = `${name} - ${title}.wav`.replace(/[\\/:*?"<>|]/g, ""); a.click();
+    globalThis.ghost.saved = { bytes: file.byteLength, name: a.download, url: a.href };
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (e) { $("why").textContent = `It could not be saved: ${e.message}`; broken = e.message; }
+  finally { saving = false; $("save").disabled = false; $("save").textContent = says; }
+}
 
-for (const id of ["file", "folder"]) by(id).addEventListener("change", (e) => { open(chosen(e.target.files)); e.target.value = ""; });
-// (A telephone has no folders to give.)
-if (!("webkitdirectory" in by("folder"))) { by("folder").remove(); document.querySelector('label[for="folder"]').remove(); }
-let deep = 0;
-const over = (by_) => { deep = Math.max(0, deep + by_); document.body.classList.toggle("over", deep > 0); };
-document.addEventListener("dragenter", (e) => { e.preventDefault(); over(1); });
-document.addEventListener("dragleave", () => over(-1));
-document.addEventListener("dragover", (e) => e.preventDefault());
-document.addEventListener("drop", (e) => { e.preventDefault(); over(-deep); open(dropped(e.dataTransfer)); });
+// ---- Drawing ----
+let last = 0, seeking = false;
+function follow({ k, doing, hot }) {
+  if (hot !== at.hot) { at.hot = hot; const c = paper.look[hot ? "hot" : "still"]; for (const x of ["paper", "ink", "dim", "tune", "gone", "come"]) root.style.setProperty(`--${x}`, c[x]); }
+  const why = at.commits[k + (doing ? 1 : 0)]?.why ?? "";
+  if (!broken) { const said = doing ? why.slice(0, Math.ceil(why.length * Math.min(1, doing * 1.15))) : why; if ($("why").textContent !== said) $("why").textContent = said; }
+  if (k !== at.shown) {
+    at.shown = k;
+    [...$("log").children].forEach((li, i) => { li.classList.toggle("past", i < k); li.classList.toggle("now", i === k); });
+    const li = $("log").children[k], log = $("log");
+    if (li && log.scrollHeight > log.clientHeight + 4) log.scrollTo({ top: li.offsetTop - log.offsetTop - log.clientHeight * 0.45, behavior: paper.calm.matches ? "auto" : "smooth" });
+  }
+  const says = host.playing ? "pause" : "play";
+  if ($("play").textContent !== says) $("play").textContent = says;
+}
+/** Seconds before the end of what is held that more of it is asked for. */
+const SOON = 20;
+function draw(t) {
+  requestAnimationFrame(draw);
+  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  if (body.dataset.state !== "ready" || !at.commits.length) return;
+  const frame = at.score ? host.frame : 0, seen = paper.draw({ frame, starts: at.starts, lit: at.heard?.at(frame) ?? [], score: at.score, trace: at.score && host.playing ? host.trace(frame) : null, dt });
+  if (seen) follow(seen);
+  strip.draw(frame, paper.look[at.hot ? "hot" : "still"]);
+  if (at.score && !seeking) { $("seek").value = Math.round(frame); $("time").textContent = time(frame); $("seek").ariaValueText = `${time(frame)} of ${time(at.score.at.at(-1))}`; }
+  if (hand && at.score && !at.next && (now(0) > at.score.at.length - 10 || at.score.at.at(-1) - frame < SOON * 48000)) { const more = held(at.commits, now(1.2)); if (more.at(-1).bars > at.commits.at(-1).bars + 8) launch(more, { keep: true }); }
+}
+
+// ---- What is pressed ----
+$("choose").onclick = $("add").onclick = () => $("file").click();
+$("file").onchange = () => { add($("file").files); $("file").value = ""; };
+$("cancel").onclick = () => { if (wants) close(wants); };
+$("hurry").onclick = () => { ear?.postMessage({ hurry: true }); $("hurry").hidden = true; };
+$("run").onclick = sound; $("play").onclick = toggle; $("save").onclick = save;
+$("again").onclick = () => { if (at.song) remixed(at.seed + 1); };
+$("edit").onclick = () => (hand ? release() : enter());
+$("code").addEventListener("click", (e) => { const b = $("code").getBoundingClientRect(); enter(e.clientX - b.left, e.clientY - b.top); });
+const barAt = (frame) => { const { at: bars } = at.score; let b = 0; while (b + 2 < bars.length && bars[b + 1] <= frame) b++; return b; };
+$("seek").addEventListener("input", () => { seeking = true; $("time").textContent = time(Number($("seek").value)); });
+$("seek").addEventListener("change", () => { seeking = false; if (at.score) goTo(barAt(Number($("seek").value))); });
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target === typed || e.target === mine || body.dataset.state !== "ready") return;
+  if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); toggle(); }
+  else if (e.target === $("seek")) return;
+  else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); const c = at.commits[at.shown + 1]; if (c) goTo(c.bar); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); goTo(at.commits[Math.max(0, at.shown - 1)].bar); }
+  else if (e.key === "n") $("again").click();
+  else if (e.key === "e") { e.preventDefault(); enter(); }
+  else if (e.key === "s") save();
+  else if (e.key === "Escape") release();
+});
+for (const what of ["dragenter", "dragover"]) addEventListener(what, (e) => { e.preventDefault(); body.classList.add("over"); });
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) body.classList.remove("over"); });
+addEventListener("drop", (e) => { e.preventDefault(); body.classList.remove("over"); add(e.dataTransfer?.files ?? []); });
+visualViewport?.addEventListener("resize", () => root.style.setProperty("--tall", document.activeElement === typed || document.activeElement === mine ? `${visualViewport.height}px` : "100dvh"));
+new ResizeObserver(() => { paper.fit(); strip.fit(); }).observe($("sheet"));
+
+globalThis.ghost = { host, at, songs, paper, goTo, enter, release, typed, get wants() { return wants; } };
+show("empty");
+requestAnimationFrame(draw);

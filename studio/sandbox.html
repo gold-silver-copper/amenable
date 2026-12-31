@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:">
+<script>
+// (Texts are run here by `new Function`, hence 'unsafe-eval': nothing is lost by it, for whole programs run here as it is, and nothing here reaches out.)
+// A program is whatever somebody has typed. It runs here: in a frame with no origin of its own (sandbox="allow-scripts"), which may not fetch
+// anything, and in it in a worker for each text, which can be ended. The song is not here either.
+const urls = new Map(), workers = new Map();
+let files = {};
+
+/** One of the engine's files as a module's address. */
+const module = (path) => urls.get(path) ?? urls.set(path, link(path, files[path])).get(path);
+
+/** A module as a blob, each file it imports made one first. */
+const link = (path, text) => URL.createObjectURL(new Blob([text.replace(/^(\s*(?:import|export)\b[^"';]*?\bfrom\s*|\s*import\s*)(["'])([^"']+)\2/gm, (_, say, quote, to) => {
+  const at = new URL(to, `http://x/${path}`).pathname.slice(1);
+  if (!(at in files)) throw new Error(`there is no "${to}"`);
+  return say + quote + module(at) + quote;
+})], { type: "text/javascript" }));
+
+/** In a frame without an origin Chrome starts no worker that is a module: so it is a plain script that fetches one, and hands on what it was told. */
+const start = URL.createObjectURL(new Blob([`addEventListener("message", async ({ data, ports }) => {
+  try { await import(data.engine); } catch (e) { ports[0].postMessage({ fault: e.message }); return; }
+  dispatchEvent(new MessageEvent("message", { data, ports }));
+}, { once: true });`], { type: "text/javascript" }));
+
+function open({ id, what, seed }, port) {
+  try {
+    const worker = new Worker(start);
+    workers.set(id, worker);
+    worker.postMessage({ engine: module("ghost/worker.js"), what, seed }, [port]);
+  } catch (e) { port.postMessage({ fault: e.message }); }
+}
+
+addEventListener("message", ({ data, source, ports }) => {
+  if (source !== parent) return;
+  if (data.files) files = data.files;
+  else if (data.close) { workers.get(data.close)?.terminate(); workers.delete(data.close); }
+  else open(data, ports[0]);
+});
+</script>

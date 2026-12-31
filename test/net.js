@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { cpus } from "node:os";
 import * as ort from "onnxruntime-web";
-import { GRAIN, apart } from "../remix/parts.js";
+import { GRAIN, apart } from "../hear/parts.js";
 
 export async function net(file = new URL("../models/scnet-small.onnx", import.meta.url), threads = Math.min(8, cpus().length)) {
   ort.env.wasm.numThreads = threads;

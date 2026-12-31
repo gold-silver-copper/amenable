@@ -2,68 +2,51 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0d0716">
-<meta name="description" content="Drop an MP3 or a WAV and get it back as breakcore. Nothing leaves your device.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>amenable</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d0716'/%3E%3Cpath d='M2 6h3v4H2zM6 3h2v10H6zM9 7h2v2H9zM12 4h2v8h-2z' fill='%23ff4f7b'/%3E%3C/svg%3E">
+<meta name="description" content="Drop a song. A ghost writes a breakcore remix of it, as code, while it plays. Take the keyboard whenever you like.">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-state="empty">
-<input id="file" type="file" multiple accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" aria-label="Choose MP3s or WAVs">
-<input id="folder" type="file" webkitdirectory aria-label="Choose a folder of songs">
+<header>
+  <h1>amenable</h1>
+  <nav id="songs" aria-label="your songs"></nav>
+  <button id="add" type="button">+ song</button>
+  <input id="file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" multiple hidden>
+</header>
 <main>
-  <section id="empty">
-    <h1>Drop a song.<br>Get it back as breakcore.</h1>
-    <div class="deck">
-      <label for="file" class="button main">Choose songs</label>
-      <label for="folder" class="button">Choose a folder</label>
-    </div>
-    <p>One MP3 or WAV, or a whole album. Nothing leaves this device.</p>
-  </section>
-  <section id="working" hidden>
-    <p class="name"></p>
-    <h2 id="stage"></h2>
-    <progress id="part" max="1" value="0" aria-labelledby="stage"></progress>
-    <button id="cancel" type="button">Cancel</button>
-  </section>
-  <section id="ready" hidden>
-    <header>
-      <h1 class="name"></h1>
-      <p id="facts"></p>
-    </header>
-    <div id="picture">
-      <canvas aria-hidden="true"></canvas>
-      <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Place in the remix">
-    </div>
-    <p id="now"><span id="scene"></span><span id="time"></span></p>
-    <div class="deck">
-      <button id="play" class="main" type="button">Play</button>
-      <button id="again" type="button">Remix again</button>
-      <button id="before" type="button" hidden></button>
-      <a id="save" class="button">Download WAV</a>
-      <label for="file" class="button quiet">Add songs</label>
-    </div>
-  </section>
-  <section id="album" aria-labelledby="title" hidden>
-    <div class="sleeve">
-      <canvas id="cover" width="480" height="480" aria-hidden="true"></canvas>
-      <div>
-        <h2 id="title"></h2>
-        <p id="count"></p>
-        <div class="deck">
-          <button id="through" type="button">Play from the top</button>
-          <button id="zip" type="button">Download all</button>
-          <button id="clear" type="button" class="quiet">Clear</button>
-        </div>
-      </div>
-    </div>
-    <ol id="songs"></ol>
-  </section>
-  <p id="say" role="status"></p>
+  <canvas id="strip" role="img" aria-label="The song on its tape; what is cut out of it just now is lit"></canvas>
+  <div id="sheet">
+    <canvas id="code" role="img" aria-label="The remix, as code, edited while it plays"></canvas>
+    <textarea id="hand" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="the code of the remix"></textarea>
+    <section id="door" aria-label="choose a song">
+      <p><span class="dim">const</span> song = tape(<button id="choose" type="button">choose a song</button>)</p>
+      <p class="dim">// an MP3 or a WAV, or several. or drop them anywhere here.</p>
+      <p class="dim">// it is cut up on this device, and sent nowhere.</p>
+      <p id="wrong" role="alert"></p>
+    </section>
+    <section id="work" aria-label="at work" hidden>
+      <p><span class="dim">const</span> song = tape(<span id="which"></span>)</p>
+      <p data-stage="read"><span>// read it</span><progress max="1" value="0"></progress></p>
+      <p data-stage="apart"><span>// take the voice and the drums out</span><progress max="1" value="0"></progress></p>
+      <p data-stage="listen"><span>// find the beat, the chords, the hook</span><progress max="1" value="0"></progress></p>
+      <p data-stage="write"><span>// write</span><progress max="1" value="0"></progress></p>
+      <p><button id="hurry" type="button">don't wait, guess the voice</button> <button id="cancel" type="button">cancel</button></p>
+    </section>
+    <button id="run" type="button" hidden>run</button>
+  </div>
 </main>
-<audio id="sound" preload="auto"></audio>
+<aside aria-label="commits"><h2 id="title"></h2><ol id="log"></ol></aside>
+<div id="line"><output id="time" for="seek">0:00</output><input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="where in the remix"><output id="long">0:00</output></div>
+<footer>
+  <button id="play" type="button">play</button>
+  <p id="says" aria-live="off"><span id="git">git commit -m</span> <span id="why"></span><input id="mine" hidden maxlength="80" spellcheck="false" autocomplete="off" aria-label="commit message"></p>
+  <button id="edit" type="button">edit</button>
+  <button id="again" type="button">another</button>
+  <button id="save" type="button">save wav</button>
+</footer>
+<div id="drop" aria-hidden="true">let go</div>
 <script type="module" src="studio/app.js"></script>
 </body>
 </html>

@@ -12,18 +12,21 @@ import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm" };
-const OPEN = /^(index\.html|style\.css|(music|players|remix|studio|vendor|models)\/[\w./-]+)$/;
+const OPEN = /^(index\.html|style\.css|remix\.js|(music|players|engine|ghost|hear|write|studio|vendor|models)\/[\w./-]+)$/;
 /** A page that has been told this cannot send anything anywhere but here, where nobody takes it. */
-const SHUT = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src data:; media-src blob:; connect-src 'self'";
+const SHUT = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; media-src blob:; connect-src 'self'; frame-src 'self'";
+/** And the frame in which code runs that anybody may have typed: it has no origin, it reaches nothing, and only there may text become a program. */
+const CAGE = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:";
 /** Shut off from every other page: only so does a browser let one use several processors at once. */
 const ALONE = { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "same-origin" };
+const NOT_ALONE = process.env.NOT_ALONE;
 
 async function answer(request, response) {
   const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname)).replace(/^\/+/, "") || "index.html";
   try {
     if (!OPEN.test(path) || path.includes("..")) throw new Error("not here");
     const body = await readFile(join(here, path));
-    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": "no-store", "content-security-policy": SHUT, ...ALONE });
+    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": "no-store", "content-security-policy": path === "studio/sandbox.html" ? CAGE : SHUT, ...(NOT_ALONE ? {} : ALONE) });
     response.end(body);
   } catch { response.writeHead(404).end("not here"); }
 }

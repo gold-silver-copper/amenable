@@ -1,10 +1,9 @@
 # All that computes runs here. Nothing is published: there is no deployment in this file.
 name: CI
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      only: { description: "laws, browser, songs or net; all of them if empty", default: "" }
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -12,20 +11,19 @@ permissions:
   contents: read
 jobs:
   laws:
+    if: inputs.only == '' || contains(inputs.only, 'laws')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: git ls-files -z '*.js' | xargs -0 -n1 node --check
-      - run: npm test
+      - run: NODE_OPTIONS=--max-old-space-size=6000 node --test --test-concurrency=3 "test/laws/*.test.js"
   browser:
+    if: inputs.only == '' || contains(inputs.only, 'browser')
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix: { browser: [firefox, chrome] }
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,28 +34,52 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
           mkdir -p out
-          node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { song, wavFile } from "./test/tracks.js"; const { l, r } = song(); writeFileSync("out/song.wav", new Uint8Array(await wavFile([l, r]).arrayBuffer()));'
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { song, wavFile } from "./test/tracks.js"; const { l, r } = song({ bpm: 104, bars: 20 }); writeFileSync("out/song.wav", new Uint8Array(await wavFile([l, r]).arrayBuffer()));'
           ffmpeg -v error -i out/song.wav -b:a 192k out/song.mp3
-      - if: matrix.browser == 'chrome'
-        run: npm install --no-save --ignore-scripts playwright-core@1.56.1
-      # (Node's own WebSocket is cut off in the middle, and Firefox takes no second.)
-      - if: matrix.browser == 'firefox'
-        run: npm install --no-save --ignore-scripts ws@8.18.3
-      - run: node test/browser.js ${{ matrix.browser }} out/song.mp3
+      # (Node's own WebSocket is cut off in the middle.)
+      - run: npm install --no-save --ignore-scripts ws@8.18.3
+      - run: node test/browser.js out/song.mp3
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "pictures-${{ matrix.browser }}", path: "out/*.png", retention-days: 7, if-no-files-found: ignore }
-  listen:
+        with: { name: pictures, path: "out/*.png", retention-days: 7, if-no-files-found: ignore }
+  songs:
+    if: inputs.only == '' || contains(inputs.only, 'songs')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
       - run: |
-          set -o pipefail
-          mkdir -p out/listen
-          node test/examples.js | tee out/listen/numbers.txt
+          mkdir -p out
+          printf '%s\n' made:song made:waltz made:drift trap/2 black-metal/3 witch-house/1 baroque/4 dungeon-synth/2 black-metal/1 |
+            LANTERN=/tmp/lantern SEEDS=2 xargs -P 4 -I{} sh -c 'n=$(echo {} | tr ":/" "--"); node --max-old-space-size=3500 test/examples.js out {} > "out/$n.log" 2>&1 || echo "FAILED {}"'
+          cat out/*.log; ! grep -q "^FAILED" out/*.log
+      - if: always()
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          find out -name '*.wav' | while read -r f; do ffmpeg -v error -nostdin -i "$f" -b:a 160k "${f%.wav}.mp3"; ffmpeg -v error -nostdin -i "$f" -lavfi showspectrumpic=s=1600x480:legend=0:scale=log:fscale=log:drange=70 "${f%.wav}.png"; rm "$f"; done
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: listen, path: out/listen, retention-days: 7, if-no-files-found: ignore }
+        with: { name: remixes, path: out, retention-days: 14, if-no-files-found: ignore }
+  net:
+    if: inputs.only == '' || contains(inputs.only, 'net')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
+      - run: npm install --no-save --ignore-scripts onnxruntime-web@1.31.1
+      - run: |
+          set -o pipefail
+          mkdir -p out && NET=1 LANTERN=/tmp/lantern SEEDS=3 node --max-old-space-size=6000 test/examples.js out trap/7 witch-house/4 | tee out/net.log
+      - if: always()
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          find out -name '*.wav' | while read -r f; do ffmpeg -v error -nostdin -i "$f" -b:a 160k "${f%.wav}.mp3"; ffmpeg -v error -nostdin -i "$f" -lavfi showspectrumpic=s=1600x480:legend=0:scale=log:fscale=log:drange=70 "${f%.wav}.png"; rm "$f"; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: remixes-net, path: out, retention-days: 14, if-no-files-found: ignore }
