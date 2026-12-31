@@ -32,7 +32,7 @@ export function call(how, args, indent = 2) {
 /** A row that is too long, broken at the commas of its first list. */
 function wrapped(text, indent) {
   const pad = " ".repeat(indent), list = text.indexOf("[");
-  if (pad.length + text.length + 1 <= WIDE || list < 0) return pad + text;
+  if (text.includes("\n") || pad.length + text.length + 1 <= WIDE || list < 0) return pad + text;
   const under = " ".repeat(Math.min(indent + list + 1, indent + 10)), parts = [], out = [];
   let depth = 0, own = -1, from = 0;
   for (let i = 0; i < text.length; i++) {

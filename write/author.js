@@ -120,6 +120,9 @@ export function author(heard, seed = 1) {
       else if (way === "zooms") { const z = half; out.push(`run(${here}, ${long - z})`, `zoom(${plus(name, o + late)}, { long: ${z}${rand.chance(0.6) ? ", up: 12" : ""} })`); }
       else if (way === "answers") { out.push(`run(${here}, ${half})`); if (long > half) out.push(rand.chance(0.5) ? `nothing(${long - half})` : `from(${plus(name, o + first)}, [${cut}(0), ...nothing(${long - half - 1})])`); }
       else if (way === "turns") { if (long > half) out.push(`run(${here}, ${half})`, `${back}(${here}, ${half - 2})`, `${stairs}(${plus(name, o + first)})`); else out.push(`${back}(${here}, ${half})`); }
+      else if (way === "brakes") out.push(`run(${here}, ${long - tail})`, `brake(${plus(name, o + long - tail)}, ${tail})`);
+      else if (way === "falls") { const w = all.find((i) => i >= long - tail) ?? long - tail; out.push(`run(${here}, ${long - tail})`, `[${rand.pick("0, -2, -5, -12", "0, -3, -7, -12", "12, 7, 3, 0", "0, 5, 7, 12").split(", ").slice(4 - tail).join(", ")}]\n${" ".repeat(6)}.map(n => slice(${plus(name, o + w)}, { up: n }))`); }
+      else if (way === "swarms") { out.push(`run(${here}, ${long - tail})`, `slice(${plus(name, o + (all.find((i) => i >= long - half) ?? 0))},\n      { times: ${rand.pick(12, 16, 24)}, climb: ${rand.pick(7, 12, 19, -12)}, long: ${tail} })`); }
       else if (way === "trails") { const s = rand.pick(3, 3, 5); out.push(`run(${here}, ${long - half})`, `stagger(${plus(name, o + late)}, { steps: ${s}, long: ${half} })`); }
       else {
         // From word to word: mostly as they come, but what is strong is said again, and what follows it waits.
@@ -138,7 +141,7 @@ export function author(heard, seed = 1) {
     return out;
   };
   /** Ways of cutting, in an order of this remix's own; each asked for once before any comes again. */
-  const hands = rand.shuffle(["ends", "picks", "begins", "zooms", "turns", "trails", "picks", "answers"]);
+  const hands = rand.shuffle(["ends", "picks", "begins", "zooms", "turns", "trails", "picks", "answers", "brakes", "falls", "swarms"]);
   let hand = 0;
   const nextWays = (many) => Array.from({ length: many }, () => hands[hand++ % hands.length]);
 
@@ -209,18 +212,19 @@ export function author(heard, seed = 1) {
     half: () => { const { half: h } = tongue, e = Array.from({ length: half / 2 }, (_, i) => i); drummer([`[${e.join(", ")}].map(n => ${h}(n))`, `[${e.map((i) => i + half / 2).join(", ")}].map(n => ${h}(n))`]); S.off("tops", "stomp"); return "half"; },
     rust: () => { const { rust } = tongue, rows = deal(2, 2); drummer([`[${Array.from({ length: half / 2 }, (_, i) => `${rust}(${2 * i})`).join(", ")}]`, ...rows.slice(0, 1)]); return "rust"; },
     drill: () => { drummer([...deal(3, 2), ...deal(3, 2)]); return "drill"; },
+    breath: (name) => { const { cut, back } = tongue, rows = deal(2, 3), s = snareOf(); drummer([...rows, `[0, ...nothing(${half - 3}), ${back}(${s}), ${cut}(${s}, 8)]`]); if (S.has("bed")) deck("bed", "bed", [...whole(name, 2, (gone[name] ?? 4) - 4), `run(${plus(name, 2 * half)}, ${half})`, `nothing(${half})`]); return "breath"; },
     fewer: () => { S.off(...rand.pick([["tops", "colour"], ["stomp", "tops"], ["bed"]])); return "fewer"; },
     keyUp: () => { const by = higher ? 0 : rand.pick(2, 3, 2, 1); facts.lift = LIFTS[by] ?? ""; lifted(by); rebass(); return by ? "keyUp" : "keyDown"; },
   };
   /** The next thing to do of those that can be done now: what was done longest ago, or never. */
   const change = (name, not = []) => {
-    const can = { tops: !S.has("tops"), stomp: !S.has("stomp"), colour: !S.has("colour"), fewer: ["tops", "colour", "stomp", "bed"].filter((x) => S.has(x)).length > 2, bass: S.has("low"), half: S.has("amen"), rust: S.has("amen"), drill: S.has("amen"), kit: S.has("amen"), rechop: S.has("amen"), goesOn: (gone[name] ?? 4) + 4 <= there_(name), keyUp: did.length > 5 && !did.includes("keyUp") };
+    const can = { tops: !S.has("tops"), stomp: !S.has("stomp"), colour: !S.has("colour"), fewer: ["tops", "colour", "stomp", "bed"].filter((x) => S.has(x)).length > 2, bass: S.has("low"), half: S.has("amen"), rust: S.has("amen"), drill: S.has("amen"), breath: S.has("amen"), kit: S.has("amen"), rechop: S.has("amen"), goesOn: (gone[name] ?? 4) + 4 <= there_(name), keyUp: did.length > 5 && !did.includes("keyUp") };
     const age = (x) => { const k = did.lastIndexOf(x); return k < 0 ? 99 : did.length - k; }, all = Object.keys(changes).filter((x) => can[x] !== false && !not.includes(x) && age(x) > 2);
     const sorted_ = rand.shuffle(all).sort((a, b) => Math.min(8, age(b)) - Math.min(8, age(a))), pick = sorted_[rand.int(0, Math.min(2, sorted_.length - 1))] ?? "rechop";
     did.push(pick);
     // (With what is done there is often something small beside it: a hand is never idle.)
     const what = changes[pick](name);
-    if (rand.chance(0.45) && !["rechop", "kit", "half", "drill", "rust"].includes(pick) && S.has("amen")) drummer(deal(rand.pick(1, 2, 2, 3), 2));
+    if (rand.chance(0.45) && !["rechop", "kit", "half", "drill", "rust", "breath"].includes(pick) && S.has("amen")) drummer(deal(rand.pick(1, 2, 2, 3), 2));
     return what;
   };
 
