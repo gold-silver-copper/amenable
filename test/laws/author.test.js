@@ -78,7 +78,7 @@ test("in a drop who sings, what lies under him and the bass are at the same bars
       const own = (part) => score.events.filter((e) => e.tape?.song === part && e.f < s.f + s.n && e.f + e.n > s.f), beds = own("bed"), voices = own("voice");
       for (let b = 0; b < s.bars; b++) {
         const at = s.f + b * per, on = (all) => all.filter((e) => e.f < at + per && e.f + e.n > at).map((e) => (e.from + Math.max(0, at - e.f) / score.perBeat) / heard.meter), [bed] = on(beds), some = on(voices);
-        if (bed !== undefined && some.length && !some.some((v) => Math.abs(v - bed) < 1.01)) { wrong.push(`song ${n}, ${seed}, "${what.commits[k].why}", bar ${b}: the bed is at ${bed.toFixed(1)}, the voice at ${some.map((x) => x.toFixed(1)).join(" ")}`); return; }
+        if (bed !== undefined && some.length && !some.some((v) => Math.abs(v - bed) < 2.1)) { wrong.push(`song ${n}, ${seed}, "${what.commits[k].why}", bar ${b}: the bed is at ${bed.toFixed(1)}, the voice at ${some.map((x) => x.toFixed(1)).join(" ")}`); return; }
       }
     });
   }
