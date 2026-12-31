@@ -53,7 +53,7 @@ jobs:
       - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
       - run: |
           mkdir -p out
-          printf '%s\n' made:song made:waltz made:jingle trap/2 black-metal/3 witch-house/1 baroque/4 dungeon-synth/2 black-metal/1 |
+          printf '%s\n' made:song made:waltz made:long made:jingle trap/2 black-metal/3 witch-house/1 baroque/4 dungeon-synth/2 black-metal/1 |
             LANTERN=/tmp/lantern SEEDS=2 xargs -P 4 -I{} sh -c 'n=$(echo {} | tr ":/" "--"); node --max-old-space-size=3500 test/examples.js out {} > "out/$n.log" 2>&1 || echo "FAILED {}"'
           cat out/*.log; ! grep -q "^FAILED" out/*.log
       - if: always()

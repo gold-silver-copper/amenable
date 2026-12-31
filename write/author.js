@@ -355,7 +355,7 @@ export function author(heard, seed = 1) {
 
   // ---- The whole of it ----
   /** A long song has more to say: other places of it, each with air before it, until only the last is left. */
-  const more = (...names) => { for (let k = 0; left() * barSeconds > 64 && k < 2; k++) { const name = names[k % names.length]; quiet(rand.pick(4, 4, 8)); lead_(name, k ? ["none"] : []); drop(name, left() > 60 ? 3 : 2); } };
+  const more = (...names) => { for (let k = 0; left() * barSeconds > 64 && k < 2 && commits.length < 17; k++) { const name = names[k % names.length]; quiet(rand.pick(4, 4, 8)); lead_(name, k ? ["none"] : []); drop(name, left() > 60 ? 3 : 2); } };
   const forms = {
     /** Up to the door, through it, a long look back, and all of it again. */
     door() { begins[intro](); lead_("hook"); drop("hook", 3); if (left() > 46) { quiet(8); lead_(p2, ["none"]); drop(p2, 3); } more(p3, p2); quiet(4); if (left() > 24) returns(4); lead_("hook"); drop("hook", last4(), { again: true }); ends[outro](); },
@@ -370,7 +370,7 @@ export function author(heard, seed = 1) {
     /** Two places against each other, turn about. */
     quarrel() { drop(p2, 2, { says: "cold" }); lead_("hook", ["none", "ladder"]); drop("hook", 2); quiet(4); lead_(p2); drop(p2, 2); if (left() > 38) { lead_(p3, ["none"]); drop(p3, 2); } more("hook", p3); quiet(4); lead_("hook"); drop("hook", last4(), { again: true }); ends[outro](); },
   };
-  const last4 = () => clamp(Math.round((left() - 4) / 4), 2, Math.round(33 / (4 * barSeconds)));
+  const last4 = () => clamp(Math.round((left() - 4) / 4), 2, Math.max(3, Math.min(Math.round(33 / (4 * barSeconds)), 28 - commits.length)));
   const form = turn(Object.keys(forms), "form");
   forms[form]();
   // (Fifteen commits are the fewest somebody can follow with pleasure: a short song is taken up again.)

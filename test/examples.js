@@ -12,7 +12,7 @@ import * as TRACKS from "./tracks.js";
 const [out, ...names] = process.argv.slice(2), seeds = Number(process.env.SEEDS ?? 2), folder = process.env.LANTERN, from = (file) => import(pathToFileURL(resolve(folder, file)));
 mkdirSync(out, { recursive: true });
 async function songOf(name) {
-  if (name.startsWith("made:")) return { ...{ song: () => TRACKS.song({ bpm: 128, bars: 64 }), waltz: () => TRACKS.waltz(156, 90), drift: () => TRACKS.song({ bpm: 92, to: 99, bars: 40 }), jingle: () => TRACKS.song({ bpm: 140, bars: 20 }) }[name.slice(5)]() };
+  if (name.startsWith("made:")) return { ...{ song: () => TRACKS.song({ bpm: 128, bars: 64 }), waltz: () => TRACKS.waltz(156, 90), drift: () => TRACKS.song({ bpm: 92, to: 99, bars: 40 }), long: () => TRACKS.song({ bpm: 133, bars: 280 }), jingle: () => TRACKS.song({ bpm: 140, bars: 20 }) }[name.slice(5)]() };
   const [genre, number] = name.split("/"), { default: exported } = await from(`songs/${genre}.js`), { perform, readKey, write } = await from("music/song.js"), { Renderer } = await from("engine/render.js"), made = write(exported, name), score = perform(made), l = new Float32Array(score.frames), r = new Float32Array(score.frames);
   new Renderer(score, made).fill(l, r);
   return { l, r, known: { score, key: readKey(made.key), named: made.key } };
