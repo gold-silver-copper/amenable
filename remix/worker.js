@@ -22,7 +22,7 @@ let kept = new Map(), keep = true;
 const KEPT = 300 * RATE;
 /** How long the net may say nothing, in ms, before it is given up: far longer than it is over one piece. */
 const SILENT = 90000;
-/** Whoever takes it apart (band.js), and who is told what comes of it: nobody, once it is not waited for any more. */
+/** Whoever takes it apart (band.js): one for all tracks, for a browser may keep the memory of each that is ended. And who is told what comes of it: nobody, once it is not waited for any more. */
 let band = null, asked = null;
 const dismissed = () => { band?.terminate(); band = null; };
 /** Asks the net for the voice and the drums of a track; nothing if this browser cannot run it, or has not the memory: then they are guessed at (stems.js). */
@@ -30,13 +30,11 @@ function partsOf(id, { l, r }) {
   return new Promise((done) => {
     let patience;
     const wait = () => { clearTimeout(patience); patience = setTimeout(() => over(null, "it fell silent"), SILENT); };
-    const over = (parts, why) => { asked.end(); dismissed(); if (why) console.warn(`The band was not taken apart by the net: ${why}`); done(parts); };
+    const over = (parts, why) => { asked.end(); if (why) { dismissed(); console.warn(`The band was not taken apart by the net: ${why}`); } done(parts); };
     asked = { id, wait, over, end() { clearTimeout(patience); asked = null; }, leave() { asked.end(); done(null); } };
     if (!band) {
       band = new Worker(new URL("./band.js", import.meta.url), { type: "module" });
       band.onmessage = ({ data }) => {
-        // (It has stopped as it was told to, and nobody has asked it for anything since.)
-        if (data.stopped && !asked) dismissed();
         if (data.id !== asked?.id || data.stopped) return;
         asked.wait();
         if (data.part !== undefined) postMessage({ id: data.id, stage: "apart", part: data.part }); else asked.over(data.wrong ? null : { vl: data.vl, vr: data.vr, dl: data.dl, dr: data.dr, grain: GRAIN }, data.wrong);
