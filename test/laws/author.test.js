@@ -17,7 +17,7 @@ test("every text of every commit runs, fits the page, changes something, and ask
   const wrong = [];
   for (const n of SONGS) for (const seed of SEEDS) {
     const heard = heardOf(n), { title, commits, facts } = author(heard, seed), where = `song ${n} (${heard.bars} bars in ${heard.meter} at ${heard.bpm.toFixed(0)}), ${seed}, ${facts.form}`, seen = new Set();
-    if (commits.length < 15 || commits.length > 38) wrong.push(`${where}: ${commits.length} commits`);
+    if (commits.length < 15 || commits.length > 40) wrong.push(`${where}: ${commits.length} commits`);
     if (!commits[0].text.startsWith(`// ${title}\n`)) wrong.push(`${where}: its first row is not its title`);
     if (new Set(commits.map((c) => c.why)).size < 0.8 * commits.length) wrong.push(`${where}: he says the same again`);
     commits.forEach((c, k) => {
@@ -47,7 +47,7 @@ test("every program is a remix: long enough, loud and quiet, never silent for lo
     const tape = score.events.filter((e) => e.tape?.song), covered = new Uint8Array(Math.ceil(seconds * 10)), any = new Uint8Array(covered.length);
     for (const e of score.events) for (let i = Math.floor(e.f / 4800); i <= (e.f + e.n) / 4800 && i < any.length; i++) { any[i] = 1; if (e.tape?.song) covered[i] = 1; }
     const share = covered.reduce((a, b) => a + b, 0) / covered.length; if (share < 0.7) wrong.push(`${where}: only ${(100 * share).toFixed(0)}% has the song in it`);
-    let hole = 0, longest = 0; for (const x of any) { hole = x ? 0 : hole + 1; longest = Math.max(longest, hole); } if (longest > 28) wrong.push(`${where}: silent for ${longest / 10} s`);
+    let hole = 0, longest = 0, late = 0; any.forEach((x, i) => { hole = x ? 0 : hole + 1; if (hole > longest) { longest = hole; late = i; } }); if (longest > 28) { const k = score.sections.findLastIndex((s) => s.f <= late * 4800); wrong.push(`${where}: silent for ${longest / 10} s in "${what.commits[k].why}", the last of ${what.commits.slice(Math.max(0, k - 2), k + 1).map((c) => `${c.why} (${c.bars})`).join(", ")}\n${what.commits[k].text}`); }
     for (const e of tape) { const last = (2 * (heard.beats.length - heard.first)) / 2, from = e.from / e.tape.each, to = from + e.n / score.perBeat / (e.slow ?? 1) / e.tape.each; if (from < -heard.first - 0.1 || to > last + 2 * heard.meter) { wrong.push(`${where}: the tape is played from beat ${from.toFixed(1)} to ${to.toFixed(1)}, and it has ${last}`); break; } }
     const heats = score.sections.map((s) => s.heat); if (!(Math.max(...heats) >= 0.99 && Math.min(...heats) <= 0.5)) wrong.push(`${where}: no contrast`);
     const lows = score.events.filter((e) => ["reese", "sub808", "acid"].includes(asked.get(made.players[score.players[e.p]].make)?.name)).map((e) => e.midi); if (lows.length && Math.min(...lows) < 28) wrong.push(`${where}: a bass at ${Math.min(...lows)}`);

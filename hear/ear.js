@@ -142,7 +142,23 @@ function exact(looks, sides, frames) {
     weigh = found.map((f, i) => clamp(f.sure, 0.02, 4) / (1 + ((f.at - now[i]) / 420) ** 2));
   }
   for (let i = 1; i < now.length; i++) if (now[i] < now[i - 1] + 2400) now[i] = now[i - 1] + 2400;
-  return now;
+  return bridged(now, weigh);
+}
+/** Where nothing is struck for a while nobody can hear a beat, but it goes on: from the last that was heard to the next as evenly as it went about there. */
+function bridged(beats, weigh) {
+  const usual = under(weigh, 0.5), held = weigh.map((_, i) => mean(weigh.slice(Math.max(0, i - 2), i + 3)) > 0.4 * usual), out = [], steps = (a, b) => beats.slice(Math.max(1, a), b).map((x, i) => x - beats[Math.max(1, a) + i - 1]).filter((_, i) => held[Math.max(1, a) + i]);
+  for (let i = 0; i < beats.length;) {
+    if (held[i]) { out.push(beats[i++]); continue; }
+    let j = i; while (j < beats.length && !held[j]) j++;
+    const near = steps(i - 24, i).concat(steps(j + 1, j + 25)), p = near.length > 6 ? under(near, 0.5) : 0;
+    // (A place of its own, with nothing on one side of it, goes on as it was next to it.)
+    if (j - i < 6 || !p) { while (i < j) out.push(beats[i++]); continue; }
+    if (i && j < beats.length) { const n = Math.round((beats[j] - out.at(-1)) / p), from = out.at(-1), one = (beats[j] - from) / n; if (n > 1 && Math.abs(one / p - 1) < 0.06) for (let k = 1; k < n; k++) out.push(from + k * one); else for (let k = i; k < j; k++) out.push(beats[k]); }
+    else if (i) { const end = beats.at(-1); while (out.at(-1) + p < end + 0.5 * p) out.push(out.at(-1) + p); }
+    else { const first = []; for (let x = beats[j] - p; x > -0.4 * p; x -= p) first.unshift(x); out.push(...first); }
+    i = j;
+  }
+  return out;
 }
 
 // ---- Notes ----
