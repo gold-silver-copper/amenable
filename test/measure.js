@@ -1,95 +1,89 @@
-// node test/measure.js FILE...: what a mix is like in numbers, a row a file.
-// Of its loud half: how much of it lies in each band (dB, against the whole),
-// how wide each is (side against mid, dB), how far peaks stand over the level,
-// how much the sound changes from one moment to the next, and its form.
-import { spawnSync } from "node:child_process";
-import { basename } from "node:path";
+// What an ear would notice, in numbers. Nobody who works on this can hear it.
+import { Fft, hann } from "../ears/fft.js";
+import { Biquad } from "../players/dsp.js";
 
-const RATE = 48000, N = 4096;
-const BANDS = [[25, 60], [60, 120], [120, 250], [250, 500], [500, 1000], [1000, 2000], [2000, 4000], [4000, 8000], [8000, 16000]];
-const window_ = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+const RATE = 48000;
 const db = (x) => 10 * Math.log10(Math.max(x, 1e-12));
+const at = (all, p) => { const s = [...all].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? 0; };
 
-function fft(re, im) {
-  for (let i = 1, j = 0; i < N; i++) {
-    let bit = N >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+/** Loudness as ITU-R BS.1770 has it: `all` of it, and that of each stretch of three seconds, one every second. */
+export function loudness({ l, r }) {
+  const step = RATE / 10, many = Math.floor(l.length / step), tenth = new Float64Array(many);
+  for (const x of [l, r]) {
+    const shelf = new Biquad(RATE, "shelf", 1682, 0.707, 4), high = new Biquad(RATE, "high", 38, 0.5);
+    for (let k = 0; k < many; k++) { let e = 0; for (let i = k * step; i < (k + 1) * step; i++) { const y = high.run(shelf.run(x[i])); e += y * y; } tenth[k] += e / step; }
   }
-  for (let len = 2; len <= N; len <<= 1) {
-    const [wr, wi] = [Math.cos((2 * Math.PI) / len), -Math.sin((2 * Math.PI) / len)];
-    for (let i = 0; i < N; i += len) {
-      let [cr, ci] = [1, 0];
-      for (let k = 0; k < len / 2; k++) {
-        const [a, b] = [i + k, i + k + len / 2];
-        const [xr, xi] = [re[b] * cr - im[b] * ci, re[b] * ci + im[b] * cr];
-        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
-        [cr, ci] = [cr * wr - ci * wi, cr * wi + ci * wr];
-      }
+  const over = (from, n) => { let s = 0; for (let k = from; k < from + n; k++) s += tenth[k]; return s / n; }, lufs = (e) => -0.691 + db(e), blocks = Array.from({ length: Math.max(1, many - 3) }, (_, k) => over(k, 4)).filter((e) => lufs(e) > -70), gate = lufs(blocks.reduce((a, b) => a + b, 0) / blocks.length) - 10, kept = blocks.filter((e) => lufs(e) > gate);
+  const short = []; for (let k = 0; k + 30 <= many; k += 10) short.push(lufs(over(k, 30)));
+  return { all: lufs(kept.reduce((a, b) => a + b, 0) / kept.length), short };
+}
+
+/** Steps in the sound that no drum makes: a sample far off the line its neighbours lie on, where all about it is smooth. Where they are, in seconds. */
+export function clicks({ l, r }) {
+  const out = [];
+  for (const x of [l, r]) for (let i = 70, last = -RATE; i < x.length - 70; i++) {
+    const d = Math.abs(x[i] - x[i - 1]);
+    if (d < 0.12 || i - last < 2400) continue;
+    let e = 0;
+    for (let k = 3; k < 60; k++) e += (x[i - k] - x[i - k - 1]) ** 2 + (x[i + k] - x[i + k - 1]) ** 2;
+    if (d > 14 * Math.sqrt(e / 114)) { out.push(i / RATE); last = i; }
+  }
+  return out;
+}
+/** Silences of so many seconds and more, under -52 dB, but for the end: `[from, seconds]`. */
+export function holes({ l, r }, least = 0.7) {
+  const out = [], step = 480;
+  let from = null, end = l.length; while (end > 0 && Math.abs(l[end - 1]) < 0.002) end--;
+  for (let i = 0; i + step <= end; i += step) { let top = 0; for (let k = i; k < i + step; k++) top = Math.max(top, Math.abs(l[k]), Math.abs(r[k])); if (top < 0.0025) from ??= i; else { if (from !== null && i - from > least * RATE) out.push([from / RATE, (i - from) / RATE]); from = null; } }
+  return out;
+}
+
+const N = 2048, HOP = 480, EDGES = [30, 60, 120, 240, 480, 960, 1920, 3840, 7680, 16000];
+/** Look by look: how much begins, the power in nine bands an octave wide, and the twelve notes. */
+export function looks({ l, r }) {
+  const fft = new Fft(N), w = hann(N), re = new Float64Array(N), im = new Float64Array(N), many = Math.floor((l.length - N) / HOP), struck = new Float32Array(many), bands = [], notes = [];
+  let was = new Float64Array(N / 2);
+  for (let t = 0; t < many; t++) {
+    for (let i = 0; i < N; i++) { re[i] = 0.5 * (l[t * HOP + i] + r[t * HOP + i]) * w[i]; im[i] = 0; }
+    fft.run(re, im);
+    const now = new Float64Array(N / 2), band = new Float32Array(9), note = new Float32Array(12);
+    for (let i = 1; i < N / 2; i++) {
+      const p = re[i] ** 2 + im[i] ** 2, f = (i * RATE) / N; now[i] = Math.log1p(10 * Math.sqrt(p)); if (now[i] > was[i]) struck[t] += now[i] - was[i];
+      const k = EDGES.findIndex((e) => f < e) - 1; if (k >= 0) band[k] += p;
+      if (f > 250 && f < 2500) note[((Math.round(12 * Math.log2(f / 440)) % 12) + 21) % 12] += Math.sqrt(p) / f;
     }
+    was = now; bands.push(band); notes.push(note);
   }
+  return { struck, bands, notes };
 }
-
-export function measure(L, R) {
-  const frames = [];
-  let past = null;
-  for (let at = 0; at + N <= L.length; at += N / 2) {
-    // (Mid in the real part and side in the imaginary: one transform for both.)
-    const [re, im] = [new Float64Array(N), new Float64Array(N)];
-    let peak = 0, power = 0;
-    for (let i = 0; i < N; i++) {
-      const [l, r] = [L[at + i], R[at + i]];
-      re[i] = 0.5 * (l + r) * window_[i]; im[i] = 0.5 * (l - r) * window_[i];
-      peak = Math.max(peak, Math.abs(l), Math.abs(r)); power += (l * l + r * r) / 2;
-    }
-    fft(re, im);
-    const mid = BANDS.map(() => 0), side = BANDS.map(() => 0);
-    BANDS.forEach(([a, b], k) => {
-      for (let i = Math.ceil((a * N) / RATE); i < (b * N) / RATE; i++) {
-        const j = N - i;
-        mid[k] += ((re[i] + re[j]) ** 2 + (im[i] - im[j]) ** 2) / 4;
-        side[k] += ((im[i] + im[j]) ** 2 + (re[i] - re[j]) ** 2) / 4;
-      }
-    });
-    const now = mid.map((m, k) => db(m + side[k]));
-    const moved = past ? now.reduce((s, x, k) => s + Math.min(20, Math.abs(x - past[k])), 0) / now.length : 0;
-    past = now;
-    frames.push({ mid, side, level: power / N, peak, moved });
-  }
-  const levels = frames.map((f) => f.level).sort((a, b) => a - b);
-  const loud = frames.filter((f) => f.level >= levels[levels.length >> 1]);
-  const sum = (key, k) => loud.reduce((s, f) => s + f[key][k], 0);
-  const mids = BANDS.map((_, k) => sum("mid", k)), sides = BANDS.map((_, k) => sum("side", k));
-  const all = mids.reduce((a, b) => a + b) + sides.reduce((a, b) => a + b);
-  // The form: seconds of level, their spread.
-  const each = [];
-  for (let i = 0; i + 23 <= frames.length; i += 23) each.push(db(frames.slice(i, i + 23).reduce((s, f) => s + f.level, 0) / 23));
-  each.sort((a, b) => a - b);
-  return {
-    bands: mids.map((m, k) => db((m + sides[k]) / all)), wide: mids.map((m, k) => db(sides[k] / m)),
-    level: db(loud.reduce((s, f) => s + f.level, 0) / loud.length),
-    punch: loud.reduce((s, f) => s + 20 * Math.log10(f.peak) - db(f.level), 0) / loud.length,
-    moved: loud.reduce((s, f) => s + f.moved, 0) / loud.length,
-    range: each[Math.floor(each.length * 0.95)] - each[Math.floor(each.length * 0.1)],
-  };
+/** How much more begins on the sixteenths of the score than between them, as a ratio: 1 if the drums do not care; and the same of the beats alone. */
+export function onBeat({ struck }, bars) {
+  const mean = (all) => all.reduce((a, b) => a + b, 0) / Math.max(1, all.length), near = (f) => { const t = Math.round((f - N / 2 + 400) / HOP); let m = 0; for (let d = -1; d <= 1; d++) m = Math.max(m, struck[t + d] ?? 0); return m; }, on = [], off = [], beats = [];
+  for (const b of bars) if (!b.rings) for (let k = b.first; k < b.S; k++) { const f = b.f + (k - b.first) * b.step; if (k % 4 === 0) beats.push(near(f)); if (k % 2 === 0) on.push(near(f)); off.push(near(f + b.step / 2)); }
+  return { steps: mean(on) / mean(off), beats: mean(beats) / mean(off) };
 }
-
-export function decode(file) {
-  const { stdout } = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-f", "f32le", "-ac", "2", "-ar", String(RATE), "-"], { maxBuffer: 2 ** 30 });
-  const both = new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + (stdout.length & ~7)));
-  const [L, R] = [new Float32Array(both.length / 2), new Float32Array(both.length / 2)];
-  for (let i = 0; i < L.length; i++) { L[i] = both[2 * i]; R[i] = both[2 * i + 1]; }
-  return [L, R];
+/** How like two remixes are: their loudness and their colour from beginning to end, in a hundred pieces each. 1 is the same. */
+export function likeness(a, b) {
+  const face = ({ bands }) => { const v = []; for (let k = 0; k < 100; k++) { const from = Math.floor((k * bands.length) / 100), to = Math.floor(((k + 1) * bands.length) / 100); for (let i = 0; i < 9; i++) { let s = 0; for (let t = from; t < to; t++) s += bands[t][i]; v.push(db(s / (to - from))); } } for (let i = 0; i < 9; i++) { let m = 0; for (let k = 0; k < 100; k++) m += v[9 * k + i] / 100; for (let k = 0; k < 100; k++) v[9 * k + i] -= m; } return v; }, [x, y] = [face(a), face(b)];
+  let [xy, xx, yy] = [0, 1e-9, 1e-9]; for (let i = 0; i < x.length; i++) { xy += x[i] * y[i]; xx += x[i] ** 2; yy += y[i] ** 2; }
+  return xy / Math.sqrt(xx * yy);
 }
-const row = (name, m) => `${name.slice(0, 26).padEnd(26)} ${m.bands.map((x) => x.toFixed(0).padStart(4)).join("")} | ${m.wide.map((x) => x.toFixed(0).padStart(4)).join("")} | ${[m.level, m.punch, m.moved, m.range].map((x) => x.toFixed(1).padStart(6)).join("")}`;
-export const head = `${"".padEnd(26)} ${["25", "60", "120", "250", "500", "1k", "2k", "4k", "8k"].map((x) => x.padStart(4)).join("")} | width in the same bands               |  level punch moved range`;
-export const mean = (all) => {
-  const of = (f) => all.reduce((s, m) => s + f(m), 0) / all.length;
-  return { bands: BANDS.map((_, k) => of((m) => m.bands[k])), wide: BANDS.map((_, k) => of((m) => m.wide[k])), level: of((m) => m.level), punch: of((m) => m.punch), moved: of((m) => m.moved), range: of((m) => m.range) };
-};
-if (process.argv[1]?.endsWith("measure.js")) {
-  console.log(head);
-  const all = process.argv.slice(2).map((f) => { const m = measure(...decode(f)); console.log(row(basename(f), m)); return m; });
-  if (all.length > 1) console.log(row("mean", mean(all)));
+/** How much of the time the song goes on by itself for a beat and more, unturned and at its own pitch; and for a bar's half and more: parts of the whole, from the score. */
+export function plain(bars) {
+  let [all, beat, half, voice] = [0, 0, 0, 0];
+  for (const b of bars) if (!b.rings) { const n = b.S - b.first, sum = (row, least) => row.reduce((s, [at, len, , how]) => s + (len >= least && !(how & 7) ? Math.min(len, b.S - at) : 0), 0); all += n; beat += Math.min(n, Math.max(sum(b.drawn.song, 4), sum(b.drawn.voice, 4))); half += Math.min(n, Math.max(sum(b.drawn.song, b.S / 2), sum(b.drawn.voice, b.S / 2))); voice += Math.min(n, sum(b.drawn.voice, b.S / 2)); }
+  return { beat: beat / all, half: half / all, voice: voice / all };
+}
+/** Whether its notes are the song's: how alike the notes of each bar are with those of the place in the song it was taken from, against any other place, as how often the right one wins. */
+export function songIn(remix, song, bars, semis) {
+  const sum = (notes, from, to) => { const v = new Float32Array(12); for (let t = Math.max(0, from); t < Math.min(notes.length, to); t++) for (let i = 0; i < 12; i++) v[i] += notes[t][i]; return v; }, like = (a, b) => { let [xy, xx, yy] = [0, 1e-12, 1e-12]; const [m, n] = [a, b].map((v) => v.reduce((x, y) => x + y) / 12); for (let i = 0; i < 12; i++) { xy += (a[i] - m) * (b[i] - n); xx += (a[i] - m) ** 2; yy += (b[i] - n) ** 2; } return xy / Math.sqrt(xx * yy); }, turned = (v, by) => v.map((_, i) => v[(((i - by) % 12) + 12) % 12]);
+  let [same, other, n] = [0, 0, 0];
+  for (const b of bars) if (!b.rings && b.n > 20000) { const mine = sum(remix.notes, Math.round(b.f / HOP), Math.round((b.f + b.n) / HOP)), by = Math.round(semis), here = (f) => turned(sum(song.notes, Math.round(f / HOP), Math.round((f + b.n) / HOP)), by); same += like(mine, here(b.at)); other += like(mine, here((b.at + 0.37 * song.notes.length * HOP) % (song.notes.length * HOP - b.n))); n++; }
+  return { same: same / n, other: other / n };
+}
+export function row(name, sound, bars) {
+  const { all, short } = loudness(sound), seen = looks(sound); let peak = 0; for (const x of [sound.l, sound.r]) for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
+  const beat = onBeat(seen, bars), c = clicks(sound), h = holes(sound), p = plain(bars), loud = seen.bands.filter((b) => b.reduce((x, y) => x + y) > 0), whole = Array.from({ length: 9 }, (_, i) => loud.reduce((s, b) => s + b[i], 0)), power = whole.reduce((a, b) => a + b);
+  console.log(`MIX ${name.padEnd(22)} ${(sound.l.length / RATE).toFixed(0).padStart(4)} s | ${all.toFixed(1).padStart(6)} LUFS, loud ${at(short, 0.92).toFixed(1).padStart(6)} middle ${at(short, 0.5).toFixed(1).padStart(6)} quiet ${at(short, 0.08).toFixed(1).padStart(6)} | peak ${(20 * Math.log10(peak)).toFixed(1)} | on the step x${beat.steps.toFixed(2)}, beat x${beat.beats.toFixed(2)} | clicks ${c.length}${c.length ? ` (${c.slice(0, 5).map((x) => x.toFixed(2)).join(" ")})` : ""} holes ${h.map(([a, n]) => `${a.toFixed(1)}+${n.toFixed(1)}`).join(" ") || 0} | plain ${(100 * p.beat).toFixed(0)}%/${(100 * p.half).toFixed(0)}%/${(100 * p.voice).toFixed(0)}% | bands ${whole.map((x) => db(x / power).toFixed(0).padStart(3)).join(" ")}`);
+  return seen;
 }

@@ -1,12 +1,10 @@
-// The parts drums and the desk are built of. Each works on numbers or on a
+// Muzyka's: the parts players and the desk are built of. Each works on numbers or on a
 // stretch of a Float32Array; none allocates once made.
 
 export const TAU = 2 * Math.PI;
 export const db = (x) => 10 ** (x / 20);
 export const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-/** Seconds of silence after which a note that was to be slid into is struck again: one that ends just as the next begins is not over. */
-export const HOLE = 0.004;
 /** What a one-pole keeps each sample to be 63% there in `s` seconds. */
 export const keep = (s, rate) => Math.exp(-1 / Math.max(1, s * rate));
 
@@ -49,7 +47,6 @@ export const saw = (phase, step) => 2 * phase - 1 - blep(phase, step);
 export const square = (phase, step) => (phase < 0.5 ? 1 : -1) + blep(phase, step) - blep(phase < 0.5 ? phase + 0.5 : phase - 0.5, step);
 /** A phase one step on. */
 export const on = (phase, step) => { const p = phase + step; return p >= 1 ? p - 1 : p; };
-
 /** Low, band and high at once (Zavalishin's state variable filter). */
 export class Svf {
   constructor(rate, f = 1000, q = 0.7) { this.rate = rate; this.a = this.b = this.low = this.band = this.high = 0; this.set(f, q); }
@@ -156,49 +153,8 @@ export class Room {
   }
 }
 
-/** An echo from side to side, duller each time. */
-export class Echo {
-  constructor(rate, seconds, again = 0.45) {
-    this.l = new Float32Array(Math.max(1, Math.round(seconds * rate)));
-    this.r = new Float32Array(this.l.length);
-    this.at = 0; this.a = 0; this.b = 0; this.again = again;
-  }
-  run(inL, inR, L, R, from, to) {
-    const { l, r, again } = this;
-    let { at, a, b } = this;
-    for (let i = from; i < to; i++) {
-      const x = l[at], y = r[at];
-      a += (x - a) * 0.35; b += (y - b) * 0.35;
-      l[at] = (inL[i] + inR[i]) * 0.6 + b * again + 1e-18;
-      r[at] = a * 0.9;
-      if (++at === l.length) at = 0;
-      L[i] += a; R[i] += b;
-    }
-    this.at = at; this.a = a; this.b = b;
-  }
-}
-
-/** One of a list of kinds by its name, or an error that says which there are. */
-export function chosen(all, name, what) {
-  if (!Object.hasOwn(all, name)) throw new RangeError(`no ${what} "${name}" (there are ${Object.keys(all).join(", ")})`);
-  return all[name];
-}
-
-/** What a gesture asks for `x` of the way through its note: a line from point to point. */
-export function asks(gesture, x) {
-  if (!gesture) return 0;
-  const { points, from, to } = gesture, last = points.length - 1, at = clamp(from + (to - from) * x, 0, 1) * last, i = Math.min(at | 0, last - 1);
-  return last ? points[i] + (points[i + 1] - points[i]) * (at - i) : points[0];
-}
-
-/**
- * A player: how its strip stands (`level` in dB, alike for all: `trim` is what
- * makes them so), and `make({ rate, bpm, clock })`, which gives
- * `{ note(event), run(L, R, from, to) }`. A song may bring one of its own. `can` is
- * what it can be asked for, each with what that does: gestures by name, and `tone`,
- * the words a note may say. Nothing else may be asked of it.
- */
-export function player(make, strip = {}, can) {
-  const { level = 0, pan = 0, room = -60, echo = -60, duck = 0, cut = 20, octave = 4, loose = 0, rings = false, drums = false, press = 0, trim = 0 } = strip;
-  return Object.freeze({ make, level, pan, room, echo, duck, cut, octave, loose, rings, drums, press, trim, can });
+/** A sound `t` of the way from its sample `k` to the next, by the four about it. */
+export function between(x, k, t) {
+  const a = x[k ? k - 1 : 0], b = x[k], c = x[k + 1], d = x[k + 2 < x.length ? k + 2 : k + 1];
+  return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 }
