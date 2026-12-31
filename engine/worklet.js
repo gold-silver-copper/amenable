@@ -62,7 +62,7 @@ class Out extends AudioWorkletProcessor {
     const { s, o, last } = this;
     for (let i = 0; i < L.length; i++) {
       const due = this.next?.due ?? Infinity;
-      if (due < Infinity && (!this.now || this.now.frame >= due || this.now.over)) { this.turn(this.next); this.next = null; }
+      if (due < Infinity && (this.next.have || this.next.ended) && (!this.now || this.now.frame >= due || this.now.over)) { this.turn(this.next); this.next = null; }
       let a = 0, b = 0;
       const n = this.now;
       if (n?.next(s)) {

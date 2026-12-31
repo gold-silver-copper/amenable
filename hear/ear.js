@@ -63,7 +63,7 @@ function standing(x, half = 50) {
 /** Tempos that are tried, a hundredth apart; seconds that are heard at once, and between two such. */
 const TEMPOS = Array.from({ length: 131 }, (_, i) => 55 * 1.01 ** i), WIDE = 12, EVERY = 1.5;
 /** The looks between two beats at each time, by which tempo is the likeliest there and changes the least. */
-function pace(o) {
+function pace(o, turning) {
   const n = o.length, wide = Math.min(n, WIDE * PER), hop = EVERY * PER, many = Math.max(1, Math.ceil((n - wide) / hop) + 1), scores = [], most = Math.ceil((4 * 60 * PER) / TEMPOS[0]) + 2;
   for (let w = 0; w < many; w++) {
     const from = Math.min(n - wide, w * hop), ac = new Float32Array(most);
@@ -77,7 +77,7 @@ function pace(o) {
     }));
   }
   // The likeliest way through: from one window to the next it hardly changes, and to twice or half as fast it goes only for a reason.
-  const all = TEMPOS.length, back = [], global = Float32Array.from(TEMPOS, (_, i) => mean(scores.map((s) => s[i])));
+  const all = TEMPOS.length, back = [], global = Float32Array.from(TEMPOS, (bpm, i) => mean(scores.map((s) => s[i])) + 0.5 * turning(60 / bpm));
   const cost = (d) => (d === 0 ? 0 : d <= 4 ? 0.012 * d : 0.12 + 0.002 * d);
   let best = scores[0].map((x, i) => x + 0.6 * global[i]);
   for (let w = 1; w < many; w++) {
@@ -90,6 +90,15 @@ function pace(o) {
   for (let w = many - 2; w >= 0; w--) way.unshift((i = back[w][i]));
   const sure = mean(way.map((k, w) => scores[w][k])) / (mean(scores.map((s) => mean(s))) + 1e-9);
   return { at: (t) => { const x = clamp((t - wide / 2) / hop, 0, many - 1), k = Math.min(many - 1, Math.floor(x)), j = Math.min(many - 1, k + 1), a = TEMPOS[way[k]], b = TEMPOS[way[j]]; return (60 * PER) / (Math.abs(Math.log2(a / b)) < 0.1 ? a + (b - a) * (x - k) : a); }, sure };
+}
+/** How far chords change so many seconds apart, for a beat of that many: a bar is where they do. Of three beats, or of four. */
+function turnings({ notes, looks, per }) {
+  const half = Math.round(0.4 * per), sums = new Float64Array(12 * (looks + 1)), n = Math.max(0, looks - 2 * half), x = new Float64Array(n);
+  for (let t = 0; t < looks; t++) for (let k = 0; k < 12; k++) sums[12 * (t + 1) + k] = sums[12 * t + k] + notes[12 * t + k];
+  const some = (a, b) => Array.from({ length: 12 }, (_, k) => sums[12 * b + k] - sums[12 * a + k]);
+  for (let t = 0; t < n; t++) x[t] = 1 - alike(some(t, t + half), some(t + half, t + 2 * half));
+  const m = mean(x), y = x.map((v) => v - m), zero = mean(y.map((v) => v * v)) || 1, ac = (lag) => { let s = 0; for (let i = 0; i + lag < n; i++) s += y[i] * y[i + lag]; return s / Math.max(1, n) / zero; }, known = new Map(), at = (lag) => { const k = Math.floor(lag), get = (j) => { if (!known.has(j)) known.set(j, ac(j)); return known.get(j); }; return get(k) + (get(k + 1) - get(k)) * (lag - k); };
+  return (beat) => Math.max(0, Math.max(at(4 * beat * per) + 0.6 * at(8 * beat * per), at(3 * beat * per) + 0.6 * at(6 * beat * per)));
 }
 /** The looks the beats are on: strokes as strong as can be had, as evenly apart as the tempo asks (Ellis 2007, with a tempo that moves). */
 function beaten(o, period) {
@@ -192,18 +201,18 @@ export function listened(tape, tell = () => {}) {
   const drums = strokes(d, frames, grain); tell(0.4);
   const voice = strokes(v, frames, grain); tell(0.55);
   // ---- Beats ----
-  const o = standing(whole.flux), p = standing(drums.flux), beaters = clamp((db(mean(drums.loud)) - db(mean(whole.loud)) + 18) / 12, 0, 1), both = o.map((x, i) => x + 0.9 * beaters * p[i]);
-  const { at: period, sure } = pace(both);
+  const heardNotes = pitches([[a, 1], [d, -0.8]], frames, grain), { notes, bass, tuning, per } = heardNotes; tell(0.7);
+  const o = standing(whole.flux), p = standing(drums.flux), deep = standing(whole.low), beaters = clamp((db(mean(drums.loud)) - db(mean(whole.loud)) + 18) / 12, 0, 1), both = o.map((x, i) => x + 0.9 * beaters * p[i] + 0.5 * deep[i]);
+  const { at: period, sure } = pace(both, turnings(heardNotes));
   let looks = beaten(both, period);
   let beats = exact(looks, [a[0], a[1]], frames);
   const tempo = () => (60 * RATE) / under(beats.slice(1).map((x, i) => x - beats[i]), 0.5);
   // (Whoever nods slowly is met half way, and what is counted twice as fast as anybody walks, too.)
   if (tempo() < 78) beats = beats.flatMap((x, i) => (i + 1 < beats.length ? [x, (x + beats[i + 1]) / 2] : [x]));
-  tell(0.65);
+  tell(0.8);
   const many = beats.length, look = (x) => clamp(Math.round(x / STEP), 0, whole.looks - 1), around = (x, f, ahead = 5, behind = 3) => { let m = 0; for (let t = look(x) - behind; t <= look(x) + ahead; t++) m = Math.max(m, f[t] ?? 0); return m; };
   const energy = (f, x, y) => { let s = 0, n = 0; for (let t = look(x); t < Math.max(look(x) + 1, look(y)); t++) { s += f[t]; n++; } return s / n; };
   // ---- What notes ----
-  const heardNotes = pitches([[a, 1], [d, -0.8]], frames, grain), { notes, bass, tuning, per } = heardNotes; tell(0.85);
   const twelve = (f, x, y) => { const out = new Float64Array(12), i = clamp(Math.floor((x / RATE) * per), 0, heardNotes.looks - 1), j = clamp(Math.ceil((y / RATE) * per), i + 1, heardNotes.looks); for (let t = i; t < j; t++) for (let k = 0; k < 12; k++) out[k] += f[12 * t + k]; return out.map((z) => z / (j - i)); };
   const sums = (f) => { const out = new Float64Array(12); for (let i = 0; i < f.length; i++) out[i % 12] += f[i]; return out; }, key = keyOf(sums(notes), sums(bass));
   // ---- Bars ----

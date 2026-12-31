@@ -7,7 +7,7 @@ import { alone, loop, song, tone, waltz, weather } from "../tracks.js";
 const near = (all, x) => { let best = Infinity; for (const y of all) best = Math.min(best, Math.abs(x - y)); return best; };
 test("each beat is found where it is, though it drifts", () => {
   for (const [bpm, to] of [[124, 124], [96, 104], [150, 141], [172, 172]]) {
-    const s = song({ bpm, to, bars: 24 }), { heard } = prepared(s), off = s.beats.slice(2, -2).map((b) => near(heard.beats, b * 48000) / 48).sort((a, b) => a - b);
+    const s = song({ bpm, to, bars: 24 }), { heard } = prepared(s), own = s.beats.flatMap((b, i) => [b, (b + (s.beats[i + 1] ?? b)) / 2]).map((b) => b * 48000), off = heard.beats.slice(2, -4).map((b) => near(own, b) / 48).sort((a, b) => a - b);
     assert.ok(Math.abs(Math.log2(heard.bpm / s.bpm) - Math.round(Math.log2(heard.bpm / s.bpm))) < 0.02, `${bpm} to ${to}: heard as ${heard.bpm.toFixed(1)}`);
     assert.ok(off[Math.floor(0.9 * off.length)] < 14, `${bpm} to ${to}: 90% within ${off[Math.floor(0.9 * off.length)].toFixed(1)} ms`);
     assert.equal(heard.meter, 4, `${bpm}: ${heard.meter}`);

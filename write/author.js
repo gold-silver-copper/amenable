@@ -258,6 +258,12 @@ export function author(heard, seed = 1) {
       if (kind === "trap" && k === 1) { S.off("slow"); drummer(deal(2, 2)); heat(1); commit(4, "joins"); continue; }
       if (kind === "blast" && k === 1) { S.off("blast"); drummer(deal(wild, 2)); commit(4, "rechop"); continue; }
       if (kind === "answer" && k === 1) { S.turn("bed", "level"); leads(whole(name, 4)); drummer(deal(2, 2)); commit(4, "restyle"); continue; }
+      // (A long one has a window in it: everybody out for two bars, and up the stairs again.)
+      if (n4 >= 5 && k === n4 >> 1) {
+        const were = ["stomp", "tops", "low", "colour", "bed"].filter((x) => S.has(x));
+        S.off("amen", ...were.filter((x) => x !== "bed")); heat("0.6"); commit(2, "window");
+        drummer([ladders(rand, taped_, { meter, say: tongue }), ladders(rand, taped_, { meter, say: tongue })]); commit(2, "ladder"); S.on(...were); heat(1); drummer(deal(3, 2)); continue;
+      }
       commit(4, change(name, span === 8 && k === 1 ? ["goesOn"] : []), k % 2 === 0 ? { anew: true } : {});
     }
   };
@@ -286,7 +292,7 @@ export function author(heard, seed = 1) {
       S.only(); leads([`zoom(${spotOf}, { long: ${2 * half}, first: 4, up: ${rand.pick(7, 12, 12)} })`]); S.turn(lead, "filter", "t => 0.45 + t / 2"); heat("0.62");
       commit(2, "zoom", { anew: true, hush: 1 / 2 });
     } else if (how === "word") {
-      S.only(); leads([`from(${spotOf}, [0, ...nothing(${half - 1})])`, `from(${spotOf}, [0, 0, ...nothing(${half - 2})])`]); heat("0.5");
+      S.only(); leads([`from(${spotOf}, [0, ...nothing(${half - 1})])`, `from(${spotOf}, [0, 0, ...nothing(${half - 2})])`], { room: -8, echo: -5 }); heat("0.5");
       commit(2, only, { anew: true, hush: 1 });
     } else if (how === "suck") {
       S.only(); S.gone("all"); deck("all", "all", [`${tongue.back}(${name}, ${2 * half})`], {}); S.turn("all", "filter", "t => 0.2 + 0.8 * t * t"); heat("0.6");

@@ -59,6 +59,7 @@ export const SAYS = {
   rust: [() => "leave the drums out in the rain", () => "eight bits is plenty", () => "it is meant to sound like that. it is now"],
   drill: [() => "all rolls. no bread", () => "he cannot stop either", () => "sew it shut", () => "every hole at once"],
   breath: [() => "cut a hole in it and look through", () => "nobody told him to stop. he stopped", () => "leave one bar open", () => "mind the gap", () => "he has dropped a stick"],
+  window: [() => "everybody out for two bars", () => "come up for air", () => "somebody has opened a window", () => "hear it think"],
   goesOn: [(x) => `and how it goes on, at ${x.on}`, () => "turn the page", () => "the second half of the sentence", () => "let it finish. it has manners"],
   fewer: [() => "take something away. see who notices", () => "less. then we will talk", () => "he can hear himself again"],
   // ---- Where it is quiet ----
