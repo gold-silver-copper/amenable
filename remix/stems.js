@@ -119,8 +119,8 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
   return new Strokes(kept, sum ? hits / sum : 0, !!kept.get([...wanted][0])?.clean);
 }
 
-/** How much of all that sounds must be voice, over two seconds, before it is held for one that sings: from none of it to all. */
-const SINGS = [0.02, 0.08];
+/** How much of all that sounds must be voice, over two seconds or over half of one, before it is held for one that sings: from none of it to all. */
+const SINGS = [0.01, 0.04];
 /**
  * A net knows singers, and finds nobody in a piece where a horn or a synth leads. So where none sings, whoever is guessed to lead (above)
  * is put in the voice's place in `parts`. (A piece at a time, and none of it is kept: a whole track of it would be too much.)
@@ -132,7 +132,7 @@ function* led(track, heard, { vl, vr, grain }) {
     for (let i = c * step; i < Math.min(l.length, (c + 1) * step); i += 3) { v += (vl[i] * grain) ** 2 + (vr[i] * grain) ** 2; a += l[i] ** 2 + r[i] ** 2; }
     voice[c + 1] = voice[c] + v; all[c + 1] = all[c] + a;
   }
-  const sings = Float32Array.from({ length: many }, (_, c) => { const a = Math.max(0, c - 10), b = Math.min(many, c + 10); return clamp(((voice[b] - voice[a]) / (all[b] - all[a] + 1e-9) - SINGS[0]) / (SINGS[1] - SINGS[0]), 0, 1); });
+  const sings = Float32Array.from({ length: many }, (_, c) => { const much = (far) => { const a = Math.max(0, c - far), b = Math.min(many, c + far + 1); return (voice[b] - voice[a]) / (all[b] - all[a] + 1e-9); }; return clamp((Math.max(much(10), much(2)) - SINGS[0]) / (SINGS[1] - SINGS[0]), 0, 1); });
   const pieces = Math.ceil(l.length / PIECE), most = (x) => Math.max(-32767, Math.min(32767, x));
   for (let k = 0; k < pieces; k++) {
     const from = k * PIECE, to = Math.min(l.length, from + PIECE);
