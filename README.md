@@ -8,7 +8,8 @@ are remixed one after another while you listen; press one that is not done and i
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
-There is nothing to install and nothing is built. It began as a copy of [Lantern](https://github.com/gold-silver-copper/lantern)
+There is nothing to install and nothing is built. What takes the band apart comes with it: a net of 23 MB (`models/`, MIT) and the engine it runs in,
+15 MB (`vendor/ort/`, ONNX Runtime Web, MIT). It takes about as long as a remix does, or longer, but only once for a song. It began as a copy of [Lantern](https://github.com/gold-silver-copper/lantern)
 (`db3aba6`), whose drums and DSP it plays; all the other genres are gone from it.
 
 ## What becomes of a track
@@ -20,7 +21,8 @@ There is nothing to install and nothing is built. It began as a copy of [Lantern
 3. **Written** (`remix/write.js`, `remix/breaks.js`). A pace of 160 to 206 near which the track need hardly be bent. Two
    breaks nobody has played before, whose feet go where the track has its own. The remix goes the way the track goes:
    its parts in their order, a drop where it is loud and a breath where it is quiet (one too short for that is given a form).
-   Who leads is told from his band first (`remix/stems.js`), so that the knife knows where he takes breath. It is said plainly, then with a finger on the record, then torn up; the knife waits for the gaps in it, and what the knife does to the track in
+   His voice and the drums are taken out of the band first, by a net that has learnt how (`remix/parts.js`, `remix/band.js`: SCNet, by Tong and others, 2024). It knows only singers;
+   where nobody sings, or no net can be had, whoever leads is guessed at (`remix/stems.js`). So the knife knows where he takes breath. It is said plainly, then with a finger on the record, then torn up; the knife waits for the gaps in it, and what the knife does to the track in
    a beat the drummer knows of in that beat.
 4. **Played** (`remix/stems.js`, `remix/render.js`). Whoever leads is taken out of the track and goes on
    whole while the band under him is cut; the track's own drums are taken down where the breaks play. The
@@ -42,7 +44,7 @@ same remix.
 ## Checking
 
     npm test                         # what has to be true of every score and sound
-    node test/browser.js firefox     # the page as somebody uses it (or chrome, with playwright-core)
+    node test/browser.js firefox     # the page as somebody uses it (with ws; or chrome, with playwright-core)
     npm run examples                 # out/listen: tracks, takes, and what a take must be better than
 
 These run in CI (`.github/workflows/ci.yml`), which keeps the examples and pictures for a week.

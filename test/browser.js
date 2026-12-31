@@ -2,16 +2,13 @@
 // It says what holds and what does not, and leaves pictures in out/.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { freemem } from "node:os";
 import { serve } from "../serve.js";
 import { firefox } from "./firefox.js";
 import { loop, song, wavFile } from "./tracks.js";
 
 const [which = "firefox", mp3] = process.argv.slice(2), server = await serve(0), site = `http://localhost:${server.address().port}/`;
 let failed = 0;
-const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`${holds ? "holds" : "FAILS"}  ${what}${seen === "" ? "" : `  (${seen})`}  [${(freemem() / 2 ** 30).toFixed(1)} GB free]`); };
-// (A machine that has no memory left answers nothing: how much there is, all the while.)
-let least = Infinity; setInterval(() => { const free = freemem() / 2 ** 30; if (free < least - 0.5) { least = free; console.log(`  ${free.toFixed(1)} GB free`); } }, 500).unref();
+const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`${holds ? "holds" : "FAILS"}  ${what}${seen === "" ? "" : `  (${seen})`}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync("out", { recursive: true });
 
@@ -32,16 +29,7 @@ const give = (name, bytes) => b.run((name, text) => {
   all.items.add(new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], name));
   input.files = all.files; input.dispatchEvent(new Event("change"));
 }, name, Buffer.from(bytes).toString("base64"));
-/** What the page says of itself. (Of the browser whose line was cut it is asked again: that is no fault of the page, and its own clock says so.) */
-const state = async () => {
-  for (;;) {
-    try { return await looked(); } catch (error) {
-      if (!/line to firefox was cut/.test(error.message)) throw error;
-      console.log(`  ${error.message}; since it was last looked at, the page was never held up for more than ${await b.run(() => Math.round(globalThis.gap ?? -1))} ms`);
-    }
-  }
-};
-const looked = () => b.run(() => { const by = (id) => document.getElementById(id), s = by("sound"); return { state: document.body.dataset.state, say: by("say").textContent, facts: by("facts").textContent, take: amenable.shown?.remix.take ?? 0, busy: !!amenable.queue.job, name: amenable.shown?.name ?? "", ready: amenable.queue.songs.filter((x) => x.remix).length, songs: amenable.queue.songs.length, long: s.duration || 0, seconds: amenable.shown?.remix.seconds ?? 0, at: s.currentTime, paused: s.paused, stage: by("stage").textContent, again: by("again").textContent, button: by("play").textContent, same: s.src === by("save").href && s.src !== "" }; });
+const state = () => b.run(() => { const by = (id) => document.getElementById(id), s = by("sound"); return { state: document.body.dataset.state, say: by("say").textContent, facts: by("facts").textContent, take: amenable.shown?.remix.take ?? 0, busy: !!amenable.queue.job, name: amenable.shown?.name ?? "", ready: amenable.queue.songs.filter((x) => x.remix).length, songs: amenable.queue.songs.length, long: s.duration || 0, seconds: amenable.shown?.remix.seconds ?? 0, at: s.currentTime, paused: s.paused, stage: by("stage").textContent, again: by("again").textContent, button: by("play").textContent, same: s.src === by("save").href && s.src !== "" }; });
 const until = async (test, ms = 300000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(50)) { const s = await state(); if (test(s)) return s; } return null; };
 const click = (id) => b.run((id) => document.getElementById(id).click(), id);
 const wav = async ({ l, r }) => Buffer.from(await wavFile([l, r]).arrayBuffer());

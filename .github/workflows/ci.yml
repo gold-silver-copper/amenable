@@ -40,6 +40,9 @@ jobs:
           ffmpeg -v error -i out/song.wav -b:a 192k out/song.mp3
       - if: matrix.browser == 'chrome'
         run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      # (Node's own WebSocket is cut off in the middle, and Firefox takes no second.)
+      - if: matrix.browser == 'firefox'
+        run: npm install --no-save --ignore-scripts ws@8.18.3
       - run: node test/browser.js ${{ matrix.browser }} out/song.mp3
       - if: always()
         uses: actions/upload-artifact@v4
