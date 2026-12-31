@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
+      - run: npm install --no-save --ignore-scripts onnxruntime-web@1.31.1
       - run: curl -sL -o /tmp/other.onnx https://huggingface.co/ossia-music/scnet-onnx/resolve/main/scnet.onnx && echo "e4f1dfaa55ff228381e1d6278488c00683d5268efbda2bf4f084c88ffb9f3656  /tmp/other.onnx" | sha256sum -c && node test/same-net.js models/scnet-small.onnx /tmp/other.onnx
       - run: |
           mkdir -p out/real
