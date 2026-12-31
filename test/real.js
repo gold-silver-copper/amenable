@@ -10,6 +10,7 @@ import { render, wavOf } from "../remix/render.js";
 import { TOLD, struckOf, told } from "../remix/stems.js";
 import { write } from "../remix/write.js";
 import { head, measure } from "./measure.js";
+import { net, partsOf } from "./net.js";
 import { whole } from "./tracks.js";
 
 const [folder, genre, number = "1", takes = "2"] = process.argv.slice(2), from = (file) => import(pathToFileURL(resolve(folder, file)));
