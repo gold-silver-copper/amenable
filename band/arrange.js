@@ -144,16 +144,17 @@ export function arrange(heard, seed = 1, { cast = {}, mute = [] } = {}) {
     return { lines, levels, lids };
   }
 
-  /** Quiet scenes are quiet: everybody's fader goes down by as much. */
-  const RIDES = { q: -6, m: -2.5, l: 0, f: 0 }, ridden = (levels, lines, kind) => Object.fromEntries(Object.keys(lines).map((k) => [k, (levels[k] ?? 0) + RIDES[kind]]));
+  /** Quiet scenes are quiet: everybody's fader goes down by as much, but one or two alone are quiet already. */
+  const RIDES = { q: -6, m: -2.5, l: 0, f: 0 }, ridden = (levels, lines, kind) => Object.fromEntries(Object.keys(lines).map((k) => [k, (levels[k] ?? 0) + (kind === "q" && Object.keys(lines).length < 3 ? -2.5 : RIDES[kind])]));
   // ---- The scenes ----
   const listed = (all, by, rand) => { const fit = all.filter((s) => !s.sung || sung || (heard.guess && !QUIET.includes(s))), shuffled = its.fork(all[0].name).shuffle(fit), from = turn(shuffled, by); return () => { const s = from.shift(); from.push(s); return s; }; };
   const next = { q: listed(QUIET, 3 * (seed - 1), rand), m: listed(MIDDLE, 3 * (seed - 1), rand), l: listed(LOUD, 3 * (seed - 1), rand), f: listed(FINALE, seed - 1, rand) };
   const plan = [...order.scenes].map((letter) => { const small = letter.toLowerCase(), scene = next[small](); return { ...scene, kind: small, len: letter === small ? whole / 2 : whole }; });
   const seconds = (beats) => (beats * 60) / tempo, total = () => seconds(plan.reduce((s, x) => s + x.len, 0));
+  // (A drop is only loud after something quiet: one of each stays.)
   // As long as the song, about, but no shorter than a minute and no longer than anybody stays.
   const aim = clamp(heard.seconds * rand.between(0.85, 1.05), 62, 185) - 11;
-  for (const want of ["m", "q", "l", "m", "q", "l", "l"]) { if (total() <= aim) break; const k = plan.findLastIndex((x, i) => x.kind === want && i > 0 && (want !== "l" || plan.filter((y) => y.kind === "l").length > 1)); if (k > 0) plan.splice(k, 1); }
+  for (const want of ["m", "q", "l", "m", "q", "l", "l"]) { if (total() <= aim) break; const k = plan.findLastIndex((x, i) => x.kind === want && i > 0 && (want === "m" || plan.filter((y) => y.kind === want).length > 1)); if (k > 0) plan.splice(k, 1); }
   if (total() > aim + 8) for (const x of plan) if (total() > aim + 8 && x.len === whole && x.kind !== "f") x.len = whole / 2;
   while (total() < 50) plan.splice(plan.length - 1, 0, { ...next.l(), kind: "l", len: whole });
   // (A singer who is high already is not lifted out of his voice.)

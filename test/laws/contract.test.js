@@ -9,7 +9,7 @@ const right = ({ l, r, notes }, what) => {
   const m = measured(l, r, 180);
   assert.equal(l.length, r.length); assert.equal(m.bad, 0, `${what}: a sample that is no number`); assert.ok(m.peak < 1, `${what}: ${m.peak}`);
   assert.ok(m.seconds >= 60 && m.seconds <= 240, `${what}: ${m.seconds} s\n${notes}`); assert.ok(m.hole < 3, `${what}: a hole of ${m.hole} s`);
-  assert.ok(m.loud > -15 && m.loud < -6, `${what}: ${m.loud} LUFS`); assert.ok(notes.length > 100);
+  assert.ok(m.loud > -15 && m.loud < -6, `${what}: ${m.loud} LUFS`); assert.ok(m.loud - m.quiet > 4, `${what}: its quiet is only ${(m.loud - m.quiet).toFixed(1)} dB under its loud`); assert.ok(notes.length > 100);
   console.log(`   ${what}: ${m.seconds.toFixed(0)} s, ${m.loud.toFixed(1)} LUFS, quiet ${m.quiet.toFixed(1)}, peak ${m.peak.toFixed(2)}, clicks ${m.jumps}, hole ${m.hole.toFixed(2)}`);
 };
 const mark = (x) => { let h = 0; for (let i = 0; i < x.length; i++) h = (Math.imul(h, 31) + Math.round(x[i] * 1e6)) | 0; return h; };
