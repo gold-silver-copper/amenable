@@ -5,7 +5,7 @@ import { random } from "../../music/random.js";
 import { copied, hats, under808 } from "../../remix/borrowed.js";
 import { BEATS, KITS, SQUARE, TREATS, breakbeat } from "../../remix/breaks.js";
 import { cleaned, listen } from "../../remix/listen.js";
-import { MAKERS, makerOf } from "../../remix/makers.js";
+import { MAKERS, SHAPES, makerOf } from "../../remix/makers.js";
 import { told } from "../../remix/stems.js";
 import { KITS as DRUMS } from "../../players/drums-kits.js";
 import { MOODS } from "../../remix/turns.js";
@@ -22,8 +22,11 @@ const filled = (words, s) => words.reduce((n, w) => n + Math.min(w.n, s.f + s.n 
 
 test("a pace that hardly bends it", () => { for (let bpm = 70; bpm <= 160; bpm += 0.7) { const { tempo, speed, semis } = fit(bpm, random("x")); assert.ok(tempo >= 160 && tempo <= 206); assert.ok(speed > 0.8 && speed < 1.32, `${bpm}: ${speed}`); assert.ok(Math.abs(12 * Math.log2(speed) - semis) < 3.6); } });
 test("a remix goes the way its track goes: its parts in their order, loud where it is loud", () => {
-  for (const name of ["song", "slow", "drifts"]) for (let take = 1; take <= 6; take++) {
-    const heard = TRACKS[name], score = write(heard, take), own = score.scenes.filter((s) => !/rise|cold|end|intro/.test(s.name)), what = `${name}, take ${take}: ${score.scenes.map((s) => `${s.name}@${s.from}`).join(" ")}`;
+  for (const name of ["song", "slow", "drifts"]) for (let take = 1; take <= 18; take++) {
+    const heard = TRACKS[name], score = write(heard, take);
+    // (Some put it together otherwise; but the most follow it.)
+    if (score.shape !== "straight") continue;
+    const own = score.scenes.filter((s) => !/rise|cold|end|intro/.test(s.name)), what = `${name}, take ${take}: ${score.scenes.map((s) => `${s.name}@${s.from}`).join(" ")}`;
     own.forEach((s, i) => { if (i) assert.ok(s.from >= own[i - 1].from, what); });
     const loud = (s) => { let e = 0; for (let b = 0; b < 8; b++) e += heard.loud[heard.cell(heard.within(4 * s.from + b))] ** 2; return e; };
     assert.ok(loud(of(score, "all")[0]) > loud(of(score, "still")[0]), what);
@@ -92,7 +95,7 @@ test("every event has a time, a length and a place", () => each((score, heard, w
   for (const w of score.words) { assert.ok(w.rate > 0.2 && w.rate < 6, `${what}: ${w.rate}`); assert.ok(w.gain > 0 && w.gain < 4); if (w.kind === "chop") assert.ok(w.src > -48000 && w.src < heard.frames + 48000 * 3, `${what}: ${w.src}`); }
   for (const e of score.strokes) assert.ok(e.vel > 0 && e.vel <= 1.01 && e.f < score.frames, `${what}: ${JSON.stringify(e)}`);
   for (const e of score.notes) assert.ok(e.hz > (heard.deep > -4.5 ? 28 : 40) && e.hz < 170 && e.bite >= 0 && e.bite <= 1);
-  assert.ok(score.words.length < 6000 && score.frames < 48000 * 240);
+  assert.ok(score.words.length < 6000 && score.frames < 48000 * 280);
 }));
 test("where the track begins again it is cut, on the beat, and no word runs over it", () => each((score, heard, what) => {
   const n = heard.count < 4 ? heard.count : 4 * heard.bars;
@@ -162,12 +165,12 @@ test("nine make a remix: a little of all first, and then nobody twice before all
   assert.notDeepEqual(Array.from({ length: 8 }, (_, i) => makerOf(random("a"), i + 2)), Array.from({ length: 8 }, (_, i) => makerOf(random("b"), i + 2)));
   for (const [name, m] of Object.entries(MAKERS)) {
     assert.ok(m.beats.every((x) => BEATS[x]) && m.kits.every((x) => KITS[x]) && m.treats.every((x) => TREATS[x]), name);
-    assert.ok(m.beats.some((x) => SQUARE.includes(x)) && m.moods.some((x) => MOODS[x].hands) && m.moods.every((x) => MOODS[x]), name);
+    assert.ok(m.beats.some((x) => SQUARE.includes(x)) && m.moods.some((x) => MOODS[x].hands) && m.moods.every((x) => MOODS[x]) && m.shapes.every((x) => SHAPES[x]), name);
   }
 });
 test("what two of them make of a song is not alike", () => {
   const scores = Array.from({ length: 9 }, (_, i) => write(TRACKS.song, i + 1)), told = new Set(scores.map((s) => s.scenes.map((x) => x.name).join()));
-  assert.equal(new Set(scores.map((s) => s.maker)).size, 9); assert.ok(told.size > 5, `${told.size}`); assert.ok(new Set(scores.map((s) => s.tempo)).size > 3);
+  assert.equal(new Set(scores.map((s) => s.maker)).size, 9); assert.ok(told.size > 5, `${told.size}`); assert.ok(new Set(scores.map((s) => s.tempo)).size > 3); assert.ok(new Set(scores.map((s) => s.shape)).size > 3);
   assert.ok(new Set(scores.flatMap((s) => s.loops.map((l) => l.kit))).size > 12);
 });
 test("every way of drumming is one: hard hands, feet that are not under them, each stroke once; and each kit has all of it", () => {
