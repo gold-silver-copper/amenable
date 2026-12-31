@@ -520,7 +520,7 @@ const SCENES = {
 /** Blocks of a drop, each in a mood of its own (turns.js), and come into in another way than the last drop was. What is said again is known by its first bar, and goes on otherwise. */
 Desk.prototype.drop = function drop(s, phrases, { wild, heat }) {
   const { rand } = this, seen = new Map(), names = Object.keys(MOODS);
-  const fits = (name) => { const mood = MOODS[name]; return s.name === "verse" ? /rolling|machine|full/.test(name) : s.name !== "hook" || mood.hands; };
+  const fits = (name) => { const mood = MOODS[name]; return s.name === "verse" ? /rolling|machine|full/.test(name) : (s.name !== "hook" || mood.hands) && (s.name !== "all" || !/rolling|machine/.test(name)); };
   phrases.slice(0, s.bars / 4).forEach((phrase, k, { length }) => {
     const bar = s.bar + 4 * k, last = k === length - 1, mood = MOODS[this.deal("moods", names, fits)], { tape } = mood, more = clamp(wild + 0.15 + 0.08 * k - (mood.eases ?? 0), 0.1, 1), old = seen.get(phrase);
     const next = spoken(rand, this, { phrase, wild: more, heat, end: last || k % 2 === 1 }), beats = old ? withEnd(old, next, 1) : next;

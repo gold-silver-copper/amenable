@@ -28,7 +28,7 @@ const MIX = { source: 1.25, tape: 0.72, near: 0.72, far: 0.95, trap: 0.9, witch:
  */
 export const FEEL = { falls: 0.9, within: 0.07, beats: 0.9, ring: 1.6 };
 /** What is wanted there: the track against the drums as an ear has them (over 200 Hz), and the bass against all of the drums. */
-export const WANTED = { source: db(-1), bass: db(-4), low: db(0) };
+export const WANTED = { source: db(-1), bass: db(-4), low: db(-1) };
 
 // ---- Pieces of sound ----
 
@@ -222,17 +222,19 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
   for (const [i, loop] of score.loops.entries()) tapes.push(yield* within(taped(loop), 0.3 + 0.015 * i, 0.315 + 0.015 * i));
 
   // Tracks differ, and so do breaks: eight bars of the first drop are played unheard, to see who is in whose way.
-  const all = { heard, track, strokes, spare, tapes, only }, drop = score.scenes.find((s) => s.name === "hook"), trims = { source: 1, bass: 1, low: 1 }, usual = { ...trims };
+  const all = { heard, track, strokes, spare, tapes, only }, drop = score.scenes.find((s) => s.name === "hook"), trims = { source: 1, bass: 1, low: {} }, usual = { ...trims };
   const tried = (scene) => mixed(excerpt(score, scene, Math.min(scene.n, Math.round(128 * score.step))), { ...all, trims: usual }), { meters: [m] } = yield* within(tried(drop), 0.36, 0.38);
   if (m.clear.source && m.clear.drums) trims.source = clamp((WANTED.source * m.clear.drums) / m.clear.source, 0.5, 2.5);
   // The bass and the 808 likewise, each in the first scene that is his.
-  for (const [i, [bus, events, names]] of [["bass", score.notes, [/hook/, /other|all/, /./]], ["low", score.lows, [/trap/, /witch/, /verse/]]].entries()) {
+  for (const [i, [bus, events, names, kind]] of [["bass", score.notes, [/hook/, /other|all/, /./]], ...["trap", "witch", "drop"].map((kind) => ["low", score.lows, [kind === "drop" ? /hook|other|verse|all/ : RegExp(kind)], kind])].entries()) {
     const inside = (e, s) => e.f >= s.f && e.f < s.f + Math.min(s.n, 128 * score.step), scene = names.map((name) => score.scenes.find((s) => name.test(s.name) && events.some((e) => inside(e, s)))).find(Boolean);
     if (!scene) continue;
     // (How loud he is while he speaks: not over the bars he only listens to.)
     const speaks = events.filter((e) => inside(e, scene)).reduce((n, e) => n + e.n, 0) / Math.min(scene.n, 128 * score.step);
     const { meters: [own] } = scene === drop ? { meters: [m] } : yield* within(tried(scene), 0.38 + 0.01 * i, 0.39 + 0.01 * i);
-    if (own[bus] && own.drums) trims[bus] = clamp((WANTED[bus] * own.drums * Math.sqrt(clamp(speaks, 0.02, 1))) / own[bus], 0.25, 3);
+    const much = own[bus] && own.drums ? clamp((WANTED[bus] * own.drums * Math.sqrt(clamp(speaks, 0.02, 1))) / own[bus], 0.15, 3) : 1;
+    // (Long notes and short ones, over a break or over a clap: the 808 is another in each kind of scene.)
+    if (kind) trims.low[kind] = much; else trims[bus] = much;
   }
   const { L, R, meters } = yield* within(mixed(score, { ...all, trims }), 0.42, 0.86), frames = score.frames + EDGE;
   yield* within(mastered(L, R), 0.86, 1);
@@ -249,10 +251,10 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
   const lows = new Seat(score.notes.map((e) => ({ ...e, f: e.f + EDGE })), (e) => new Low({ ...e, gain: e.gain * MIX.bass * trims.bass }));
   const late = (events) => events.map((e) => ({ ...e, f: e.f + EDGE }));
   const kits = ["near", "far", "trap", "witch"].map((kit) => new Chair(new Band(score[kit], RATE), late(score.strokes.filter((e) => e.kit === kit)), MIX[kit]));
-  const sat = (player, events, gain) => new Chair(player.make({ rate: RATE, bpm: score.tempo }), late(events), gain * db(player.trim)), deep808 = sat(sub808({ glide: 0.07, ring: FEEL.ring, drive: 2.6 }), score.lows, MIX.low * trims.low), hall = pairs();
+  const sat = (player, events, gain) => new Chair(player.make({ rate: RATE, bpm: score.tempo }), late(events), gain * db(player.trim)), deep808 = sat(sub808({ glide: 0.07, ring: FEEL.ring, drive: 2.6 }), score.lows, MIX.low), hall = pairs();
   const [lids, sungLids, drumLids] = [new Filters(40, 20000), new Filters(40, 20000), new Filters(25, 20000)], press = new Press(0.4), rooms = new Room(RATE, 2, 0.42, 1.1), echoes = new Echo(RATE, (3 * score.step) / RATE, 0.45);
   const down = keep(0.002, RATE), up = keep(0.09, RATE), meters = score.scenes.map(({ name, f, n }) => ({ name, f, n, source: 0, drums: 0, bass: 0, low: 0, clear: { source: 0, drums: 0 } })), ears = Array.from({ length: 4 }, () => new Svf(RATE, 200));
-  let [follow, away] = [0, 0], s = 0;
+  let [follow, away, under] = [0, 0, 1], s = 0;
   for (let b = 0; b < blocks; b++) {
     const at = b * BLOCK;
     while (score.scenes[s + 1]?.f <= at) s++;
@@ -270,6 +272,8 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
     // (The hotter, the flatter the drums are pressed.)
     press.much += (0.3 + 0.35 * scene.heat - press.much) * 0.05;
     press.run(tape);
+    const lifted = trims.low[/trap|witch/.exec(scene.name)?.[0] ?? "drop"] ?? 1;
+    if (!b) under = lifted;
     echoes.run(...echo, ...wet, 0, BLOCK);
     for (let i = 0; i < BLOCK; i++) {
       const x = Math.min(1, 1.4 * Math.max(Math.abs(front[0][i]), Math.abs(front[1][i])));
@@ -279,7 +283,8 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
       const g = 1 - away * follow, lead = 1 - 0.35 * away * follow, h = 1 - 0.6 * follow;
       const [a, c] = [source[0][i] * g + sung[0][i] * lead, source[1][i] * g + sung[1][i] * lead], [d, e] = [tape[0][i], tape[1][i]], floor = bass[0][i] * h, deep = bass[1][i] * h;
       // (The 808 gives way to the very point of the kick only.)
-      const z = 1 - 0.3 * follow, [ll, lr] = [low[0][i] * z, low[1][i] * z];
+      under += (lifted - under) * 0.0004;
+      const z = under * (1 - 0.3 * follow), [ll, lr] = [low[0][i] * z, low[1][i] * z];
       meter.source += a * a + c * c; meter.drums += d * d + e * e; meter.bass += floor * floor + deep * deep; meter.low += ll * ll + lr * lr;
       ears[0].run(a); ears[1].run(c); ears[2].run(d); ears[3].run(e);
       meter.clear.source += ears[0].high ** 2 + ears[1].high ** 2; meter.clear.drums += ears[2].high ** 2 + ears[3].high ** 2;

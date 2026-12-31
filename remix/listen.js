@@ -306,6 +306,53 @@ function keyOf(chroma) {
   return best;
 }
 
+// ---- Who sings ----
+
+/** Samples from one place in the tune to the next: a look of stems.js. */
+export const STEP = 1024;
+/** Pitches there may be in a tune: a quarter of a semitone apart, from A2. */
+const PITCHES = Array.from({ length: 4 * 40 }, (_, i) => 110 * 2 ** (i / 48));
+/**
+ * The tune of a track, as the one pitch at a time whose overtones stand out the most, and that does not jump about more than a
+ * singer does: Hz at every `STEP` samples.
+ */
+function* tuneOf(x, from, to) {
+  const size = 4096, fft = new Fft(size), window_ = hann(size), re = new Float64Array(size), im = new Float64Array(size), many = Math.floor(x.length / STEP) + 1, mags = [new Float32Array(1100), new Float32Array(1100)];
+  const bins = PITCHES.map((f) => Array.from({ length: 9 }, (_, h) => ((h + 1) * f * size) / RATE)), back = Array.from({ length: many }, () => new Uint8Array(PITCHES.length));
+  let best = new Float32Array(PITCHES.length), next = new Float32Array(PITCHES.length);
+  const reach = 14, said = new Float32Array(PITCHES.length), sums = new Float32Array(1101);
+  for (let t = 0; t < many; t++) {
+    if (t % 2 === 0) {
+      for (let i = 0; i < size; i++) { const a = t * STEP - size / 2 + i, b = a + STEP; re[i] = a >= 0 && a < x.length ? x[a] * window_[i] : 0; im[i] = b >= 0 && b < x.length ? x[b] * window_[i] : 0; }
+      fft.run(re, im);
+      for (let i = 1; i < 1100; i++) { const j = size - i; mags[0][i] = 0.5 * Math.hypot(re[i] + re[j], im[i] - im[j]); mags[1][i] = 0.5 * Math.hypot(im[i] + im[j], re[i] - re[j]); }
+    }
+    const m = mags[t % 2];
+    for (let i = 0; i < 1100; i++) sums[i + 1] = sums[i] + m[i];
+    // What stands out of the forty places about it. (So the bass does not count for more because it is loud.)
+    const out = (p) => { const i = Math.round(p); if (i < 2 || i > 1078) return 0; const about = (sums[i + 21] - sums[Math.max(0, i - 20)]) / 41 + 0.02; return Math.max(0, Math.min(4, Math.max(m[i - 1], m[i], m[i + 1]) / about - 1.2)); };
+    for (let k = 0; k < PITCHES.length; k++) {
+      let s = 0;
+      for (let h = 0; h < 9; h++) s += out(bins[k][h]) * 0.86 ** h;
+      // (Most tunes lie about an octave over middle C.)
+      said[k] = s * Math.exp(-0.5 * (Math.log2(PITCHES[k] / 440) / 1.1) ** 2);
+    }
+    // (To a pitch near by it goes for little, and to any other for as much as a new note is worth.)
+    let first = 0;
+    for (let k = 1; k < PITCHES.length; k++) if (best[k] > best[first]) first = k;
+    for (let k = 0; k < PITCHES.length; k++) {
+      let [much, who] = [best[first] - 4, first];
+      for (let o = Math.max(0, k - reach); o <= Math.min(PITCHES.length - 1, k + reach); o++) { const y = best[o] - 0.15 * Math.abs(o - k); if (y > much) { much = y; who = o; } }
+      next[k] = 0.98 * much + said[k]; back[t][k] = who;
+    }
+    [best, next] = [next, best];
+    if (t % 200 === 0) yield from + ((to - from) * t) / many;
+  }
+  const line = new Float32Array(many);
+  for (let t = many - 1, k = best.indexOf(Math.max(...best)); t >= 0; t--) { line[t] = PITCHES[k]; k = back[t][k]; }
+  return line;
+}
+
 // ---- All of it ----
 
 /** Which of four beats is the first: something low falls on it, the notes change with it, and what cracks does so one and three beats later. */
@@ -362,7 +409,7 @@ export function* listen({ l, r }) {
   const x = yield* single({ l, r }), seen = yield* looked(x, 0, 0.35);
   const period = yield* paced(seen.struck, 0.35, 0.55), found = yield* beaten(seen.struck, period, 0.55, 0.65);
   const grid = gridOf(x, found, period), loop = loopOf(x.length, grid), beats = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
-  const { chroma, bass, pure, tuning } = yield* sung(x, beats, 0.65, 0.95);
+  const { chroma, bass, pure, tuning } = yield* sung(x, beats, 0.65, 0.85), tune = yield* tuneOf(x, 0.85, 0.95);
   const first = !loop && beats.length > 8 ? firstOf(seen, chroma, beats) : 0, cells = (beats.length - 1) * CELLS;
   const [attacks, struck, low, loud, bright] = [new Float64Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells)];
   for (let c = 0; c < cells; c++) {
@@ -378,5 +425,5 @@ export function* listen({ l, r }) {
   const on = Array.from(beats, (b) => Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)));
   const bpm = (60 * RATE * (beats.length - 1)) / (beats.at(-1) - beats[0]);
   // How much the beat can be heard: with none this is about what any other look has.
-  return new Heard({ frames: x.length, beats, first, loop, bpm, sure: mean(on), key: keyOf(chroma), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
+  return new Heard({ frames: x.length, beats, first, loop, bpm, sure: mean(on), key: keyOf(chroma), tuning, tune, chroma, bass, pure, attacks, struck, low, loud, bright });
 }
