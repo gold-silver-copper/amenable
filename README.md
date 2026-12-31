@@ -54,16 +54,16 @@ All of it runs in GitHub's CI (`.github/workflows/ci.yml`, started by hand), and
 
 ## What was measured
 
-On four whole songs of Lantern's that were used for nothing before (trap, black metal, dubstep, witch house), 64 remixes each way, in three runs of which each changed little:
+On four whole songs of Lantern's that were used for nothing before (trap, black metal, dubstep, witch house), 64 remixes each way, in four runs between which the app changed a little:
 
 | the search against | by the critic | by `named` |
 |---|---|---|
-| remixes grown blind | 55 to 57 better | 40 to 45 better (p 0.03 to 0.001) |
-| chance with the same readings, renderings and critic | 30 to 36: no difference | 29 to 32: no difference |
+| remixes grown blind | 55 to 63 better | 40 to 45 better (p 0.03 to 0.001) |
+| chance with the same readings, renderings and critic | 30 to 40: no difference that can be relied on | 29 to 32: no difference |
 
 `named` is how often a tenth of a second of a remix is more like its own song than like another; the critic does not know it, and it was chosen to count before it was run. So the whole (search and critic) is better than chance, and most of that
 is the critic. The search itself shows in the archive: with as many readings its kinds are better in 8 runs of 8, by what is hoped of a score. That does not yet reach the eight bars one hears, for a score foretells how it is judged only by 0.43 (rank
-correlation, songs it was not told of; `test/calibrate.js`). The comparison was lost twice on other songs before the critic asked whether the song is heard over its drums; on these four it was run three times, with the same outcome.
+correlation, songs it was not told of; `test/calibrate.js`). The comparison was lost twice on other songs before the critic asked whether the song is heard over its drums; on these four it was run four times, with the same outcome.
 
 A remix takes about a quarter of the song's length on one core. Nobody has listened to any of this but the critic.
 
@@ -71,6 +71,6 @@ A remix takes about a quarter of the song's length on one core. Nobody has liste
 
 - A hook is guessed by what is loud, comes again and is sung. In a song without a refrain it is some loud phrase.
 - Without the net whoever stands in the middle is taken for the singer, and the cuts are less clean.
-- A track nobody chose is heard in up to five of its drops, the best of four being taken: now and then one drop in it is still one the critic would throw out, and the notes say so.
+- A track nobody chose is heard in up to five of its drops, the best of four being taken: still, in 9 of the 12 tracks last measured one drop or more is one the critic finds fault with (clicks, or the song is hard to hear in it), and the notes say so.
 - One that is grown by the listener is not heard by the critic beyond the eight bars he liked.
 - Four remixes at once must share a pace, so the pace changes only between litters that come of nobody.
