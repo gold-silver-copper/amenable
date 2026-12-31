@@ -27,6 +27,8 @@ const MIX = { source: 1.25, tape: 0.72, near: 0.72, far: 0.95, trap: 0.9, witch:
  * leads sinks from one eighth to the next, where it is hottest; `ring` how long an 808 does, in seconds.
  */
 export const FEEL = { falls: 0.9, within: 0.07, beats: 0.9, ring: 1.6 };
+/** How many dB a scene without any heat stands under the hottest. (With all of them alike a drop is no drop; records swing 7 to 14 dB, and this by itself brought 4 to 7.) */
+const ARC = 6.5;
 /** What is wanted there: the track against the drums as an ear has them (over 200 Hz), and the bass against all of the drums. */
 export const WANTED = { source: db(-1), bass: db(-4), low: db(-1) };
 
@@ -254,7 +256,7 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
   const sat = (player, events, gain) => new Chair(player.make({ rate: RATE, bpm: score.tempo }), late(events), gain * db(player.trim)), deep808 = sat(sub808({ glide: 0.07, ring: FEEL.ring, drive: 2.6 }), score.lows, MIX.low), hall = pairs();
   const [lids, sungLids, drumLids] = [new Filters(40, 20000), new Filters(40, 20000), new Filters(25, 20000)], press = new Press(0.4), rooms = new Room(RATE, 2, 0.42, 1.1), echoes = new Echo(RATE, (3 * score.step) / RATE, 0.45);
   const down = keep(0.002, RATE), up = keep(0.09, RATE), meters = score.scenes.map(({ name, f, n }) => ({ name, f, n, source: 0, drums: 0, bass: 0, low: 0, clear: { source: 0, drums: 0 } })), ears = Array.from({ length: 4 }, () => new Svf(RATE, 200));
-  let [follow, away, under] = [0, 0, 1], s = 0;
+  let [follow, away, under, stands] = [0, 0, 1, 1], s = 0;
   for (let b = 0; b < blocks; b++) {
     const at = b * BLOCK;
     while (score.scenes[s + 1]?.f <= at) s++;
@@ -293,6 +295,10 @@ function* mixed(score, { heard, track, strokes, spare, tapes, only, trims }) {
       if (!mute("bass")) { L[at + i] += floor + ll; R[at + i] += deep + lr; }
     }
     if (!mute("source")) { wet[0].fill(0); wet[1].fill(0); rooms.run(...room, ...wet, 0, BLOCK); for (let i = 0; i < BLOCK; i++) { L[at + i] += wet[0][i]; R[at + i] += wet[1][i]; } }
+    // (It steps up at once, and goes down as a hand on a fader does.)
+    const wants = db(ARC * (scene.heat - 1)), was = b ? stands : wants;
+    stands = wants > was ? was + (wants - was) * 0.6 : was + (wants - was) * 0.08;
+    for (let i = 0; i < BLOCK; i++) { const g = was + ((stands - was) * i) / BLOCK; L[at + i] *= g; R[at + i] *= g; }
     if (b % 50 === 0) yield b / blocks;
   }
   const root = (all, n) => { for (const bus of Object.keys(all)) if (["source", "drums", "bass", "low"].includes(bus)) all[bus] = Math.sqrt(all[bus] / (2 * n)); };

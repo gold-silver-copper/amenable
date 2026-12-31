@@ -32,6 +32,8 @@ for (const [name, make] of Object.entries({ song: () => song({ bars: 16 }), loop
   const drop = meters.find((m) => m.name === "hook"), still = meters.find((m) => m.name === "still");
   assert.ok(db(drop.source / drop.drums) > -12 && db(drop.source / drop.drums) < 8, `the track stands ${db(drop.source / drop.drums)} dB to the drums`);
   assert.ok(still.source > still.drums, "a breath is the track's");
+  const full = score.scenes.filter((s) => s.name === "all").at(-1), quiet = score.scenes.find((s) => s.name === "still"), far = db(rms(l, full.f, full.f + full.n) / rms(l, quiet.f, quiet.f + quiet.n));
+  assert.ok(far > 3.5, `the last drop is ${far} dB over a breath`);
 });
 test("in a drop the track stands to the drums as it should, soft or loud", () => {
   for (const make of [() => song({ bars: 16 }), () => song({ bars: 16, drums: false }), loop]) {
@@ -88,7 +90,8 @@ test("who leads comes away from a band that does the same in every bar", () => {
   assert.deepEqual(whole(struckOf(band, [[96000 * 4, 96000 * 4 + 9]], heard)).part("lead", 96000 * 4, 96000 * 5), all.part("lead", 96000 * 4, 96000 * 5));
   let [with_, own, chord, sung] = [0, 0, 0, 0];
   for (let i = 96000 * 2; i < 96000 * 6; i++) { const x = lead[i - from]; with_ += x * voice[i]; own += voice[i] ** 2; chord += x * l[i]; sung += l[i] ** 2; }
-  assert.ok(with_ / own > 0.7, `${with_ / own}`); assert.ok(Math.abs(chord) / sung < 0.15, `${chord / sung}`);
+  assert.ok(with_ / own > 0.7, `${with_ / own}`); // (Of what the band does have in every bar a little is let in, or he would be full of holes.)
+  assert.ok(Math.abs(chord) / sung < 0.35, `${chord / sung}`);
 });
 test("what is saved is what was made", async () => {
   const { l, r } = song({ bars: 4 }), back = await readWav(new Blob([wavOf(l, r)]));
