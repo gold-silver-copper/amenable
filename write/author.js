@@ -9,7 +9,7 @@ import { SAYS, TITLES } from "./says.js";
 import { Sheet, TONGUES } from "./sheet.js";
 
 const TONICS = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"], clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mod = (x, n) => ((x % n) + n) % n;
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const clock = (at) => { const s = Math.max(0, at); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };
 const LIFTS = { 1: "a semitone", 2: "a tone", 3: "a third", 4: "a third", 5: "a fourth" };
 /** Kits a break may be recorded on, those that stomp, and those of the quick hats. */
 const KITS = ["break", "steel", "wood", "press", "studio", "heavy", "room", "metal", "tight-heavy", "hall", "cellar", "dub"], STOMPS = ["gabber", "machine", "heavy"], TOPS = ["tight", "machine", "dusty", "wide"];
@@ -198,6 +198,11 @@ export function author(heard, seed = 1) {
 
   // ---- What he does while it goes ----
   const did = [];
+  /** Which bars of a place are on all machines just now: who sings, what is under him and the bass have to be at the same ones. */
+  let stands = { from: 0, bars: 4, begun: 0 };
+  const here = () => stands.from + ((bar - stands.begun) % stands.bars);
+  /** Everybody to four bars of it. */
+  const together = (name, from) => { stands = { from, bars: 4, begun: bar }; if (S.has("bed")) deck("bed", "bed", whole(name, 4, from), decks.get("bed")?.is); if (S.has("low")) bass(name, 4, lineNow, from); };
   /** How many bars of a place have been heard already. */
   const gone = {};
   /** Somewhere to be, and how: who drops with what. `n4`: how many times four bars. */
@@ -205,9 +210,9 @@ export function author(heard, seed = 1) {
   let drops = 0;
   const changes = {
     rechop: () => { drummer(deal(clamp(1 + did.length % 3, 1, 3), rand.pick(2, 4))); return "rechop"; },
-    restyle: (name) => { leads(cutUp(name, 4, nextWays(2), 0), {}); return "restyle"; },
-    goesOn: (name) => { const on = gone[name] ?? 4; gone[name] = on + 4; facts.on = clock(at(S.places[name][0] + on / each)); if (sings) deck("voice", "voice", rand.chance(0.5) ? whole(name, 4, on) : cutUp(name, 4, nextWays(2), on), {}); if (S.has("bed")) deck("bed", "bed", whole(name, 4, on), decks.get("bed")?.is); if (!sings) leads(whole(name, 4, on)); if (S.has("low")) bass(name, 4, lineNow, on); return name === "hook" ? "goesOn" : "restyle"; },
-    bass: (name) => { const to = rand.pick(["runs", "off", "threes", "trap"].filter((k) => k !== lineNow)); bass(bassPlace?.[0] ?? name, bassPlace?.[1] ?? 4, to, bassPlace?.[2] ?? 0); return to === "runs" ? "bassRuns" : "bassWalks"; },
+    restyle: (name) => { const o = here(); together(name, o); leads(cutUp(name, 4, nextWays(2), o)); return "restyle"; },
+    goesOn: (name) => { const on = gone[name] ?? 4; stands = { from: on, bars: 4, begun: bar }; gone[name] = on + 4; facts.on = clock(at(S.places[name][0] + on / each)); if (sings) deck("voice", "voice", rand.chance(0.5) ? whole(name, 4, on) : cutUp(name, 4, nextWays(2), on), {}); if (S.has("bed")) deck("bed", "bed", whole(name, 4, on), decks.get("bed")?.is); if (!sings) leads(whole(name, 4, on)); if (S.has("low")) bass(name, 4, lineNow, on); return name === "hook" ? "goesOn" : "restyle"; },
+    bass: (name) => { const to = rand.pick(["runs", "off", "threes", "trap"].filter((k) => k !== lineNow)); bass(name, stands.bars, to, stands.from); return to === "runs" ? "bassRuns" : "bassWalks"; },
     tops: () => { tops(); return "tops"; },
     stomp: () => { stomp(); return "stomps"; },
     kit: () => { kitNow++; drummer(deal(2, 2), { of: beat2 }); return "kit"; },
@@ -215,7 +220,7 @@ export function author(heard, seed = 1) {
     half: () => { const { half: h } = tongue, e = Array.from({ length: half / 2 }, (_, i) => i); drummer([`[${e.join(", ")}].map(n => ${h}(n))`, `[${e.map((i) => i + half / 2).join(", ")}].map(n => ${h}(n))`]); S.off("tops", "stomp"); return "half"; },
     rust: () => { const { rust } = tongue, rows = deal(2, 2); drummer([`[${Array.from({ length: half / 2 }, (_, i) => `${rust}(${2 * i})`).join(", ")}]`, ...rows.slice(0, 1)]); return "rust"; },
     drill: () => { drummer([...deal(3, 2), ...deal(3, 2)]); return "drill"; },
-    breath: (name) => { const { cut, back } = tongue, rows = deal(2, 3), s = snareOf(); drummer([...rows, `[0, ...nothing(${half - 3}), ${back}(${s}), ${cut}(${s}, 8)]`]); if (S.has("bed")) deck("bed", "bed", [...whole(name, 2, (gone[name] ?? 4) - 4), `run(${plus(name, 2 * half)}, ${half})`, `nothing(${half})`]); return "breath"; },
+    breath: () => { const { cut, back } = tongue, rows = deal(2, 3), s = snareOf(); drummer([...rows, `[0, ...nothing(${half - 3}), ${back}(${s}), ${cut}(${s}, 8)]`]); return "breath"; },
     fewer: () => { S.off(...rand.pick([["tops", "colour"], ["stomp", "tops"], ["bed"]])); return "fewer"; },
     keyUp: () => { const by = higher ? 0 : rand.pick(2, 3, 2, 1); facts.lift = LIFTS[by] ?? ""; lifted(by); rebass(); return by ? "keyUp" : "keyDown"; },
   };
@@ -232,25 +237,25 @@ export function author(heard, seed = 1) {
   };
 
   const drop = (name, n4, { again = false, says = null } = {}) => {
-    const kind = again ? rand.pick("whole", "whole", "stomp") : kindsOfDrop[drops % kindsOfDrop.length], span = Math.min(8, 4 * n4), wild = clamp(1 + drops, 1, 3);
+    const kind = again ? rand.pick("whole", "whole", "stomp") : kindsOfDrop[drops % kindsOfDrop.length], cuts = kind === "scissors" || kind === "answer" || (kind === "stomp" && rand.chance(0.5)), span = cuts ? 4 : Math.min(8, 4 * n4), wild = clamp(1 + drops, 1, 3);
     drops++;
     heat(1);
-    gone[name] = span;
+    gone[name] = span; stands = { from: 0, bars: span, begun: bar };
     // (Who is not in it is not on the sheet: he is written anew when he comes back.)
     S.gone(...S.voices.keys());
     const bed = () => { if (sings) deck("bed", "bed", whole(name, span)); };
     let what = kind;
     if (kind === "whole") { bed(); leads(whole(name, span)); drummer(deal(wild, 2)); bass(name, Math.min(span, 8), "leans"); if (again) { stomp(); if (rand.chance(0.6)) tops(); } }
-    else if (kind === "scissors") { bed(); leads(cutUp(name, 4, nextWays(2))); drummer(deal(Math.max(2, wild), 4)); bass(name, 4, rand.pick("threes", "off", "leans")); }
-    else if (kind === "stomp") { bed(); leads(rand.chance(0.5) ? whole(name, span) : cutUp(name, 4, nextWays(2))); drummer(deal(wild, 2)); stomp(0); bass(name, 4, "off"); }
+    else if (kind === "scissors") { bed(); leads(cutUp(name, 4, nextWays(2))); drummer(deal(Math.max(2, wild), 4)); bass(name, span, rand.pick("threes", "off", "leans")); }
+    else if (kind === "stomp") { bed(); leads(cuts ? cutUp(name, 4, nextWays(2)) : whole(name, span)); drummer(deal(wild, 2)); stomp(0); bass(name, span, "off"); }
     else if (kind === "trap") {
       bed(); leads(whole(name, span)); heat("0.92");
       const t = meter === 3 ? [["kick", "[0, 10, 12, 15]"], ["clap", "[8, 20]"]] : [["kick", rand.pick("[0, 10, 16, 22]", "[0, 6, 19, 26]", "[0, 11, 14, 22]")], ["clap", "[8, 24]"], ["snare", "[8, 24]"]];
-      S.put("slow", { name: "trunk", make: `drums("${rand.pick("tight", "dusty")}")`, calls: [...t, ["hat", ticks()]], on: true }); bass(name, 4, "trap");
+      S.put("slow", { name: "trunk", make: `drums("${rand.pick("tight", "dusty")}")`, calls: [...t, ["hat", ticks()]], on: true }); bass(name, span, "trap");
     } else if (kind === "blast") {
       if (sings) { bed(); leads(whole(name, span)); } else leads(whole(name, span), { cut: 120 });
-      S.put("blast", { name: "corpse", make: "drums(\"blast\")", calls: [["kick", "n => n % 2 === 0"], ["snare", "n => n % 2 === 1 && 0.7"], ["ride", "n => n % 4 === 0"], ["crash", "[0]"]], on: true }); bass(name, 4, "long");
-    } else { bed(); if (sings) S.turn("bed", "level", "-9"); leads(cutUp(name, 4, ["answers"])); drummer(answers()); bass(name, 4, "leans"); }
+      S.put("blast", { name: "corpse", make: "drums(\"blast\")", calls: [["kick", "n => n % 2 === 0"], ["snare", "n => n % 2 === 1 && 0.7"], ["ride", "n => n % 4 === 0"], ["crash", "[0]"]], on: true }); bass(name, span, "long");
+    } else { bed(); if (sings) S.turn("bed", "level", "-9"); leads(cutUp(name, 4, ["answers"])); drummer(answers()); bass(name, span, "leans"); }
     const at_ = S.places[name][0];
     commit(4, says ?? (again ? "again" : drops === 1 ? what : name === "hook" ? what : name === "other" && at_ !== S.places.hook[0] ? "other" : name === "verse" && at_ !== S.places.hook[0] ? "verse" : what), { drop: true });
     for (let k = 1; k < n4; k++) {
@@ -287,10 +292,10 @@ export function author(heard, seed = 1) {
       S.off("amen"); leads([`run(${plus(name, 0)}, ${half})`]); commit(1, "hush", { anew: true, hush: rand.pick(2, meter - 1) });
     } else if (how === "brake") {
       S.only(); S.gone("all"); deck("all", "all", [`run(${name}, ${half})`, `brake(${plus(name, half)}, ${half})`], {}); heat("0.7");
-      commit(2, "brake", { anew: true, hush: 1 / 2 });
+      commit(2, "brake", { anew: true, hush: "1/2" });
     } else if (how === "zoom") {
       S.only(); leads([`zoom(${spotOf}, { long: ${2 * half}, first: 4, up: ${rand.pick(7, 12, 12)} })`]); S.turn(lead, "filter", "t => 0.45 + t / 2"); heat("0.62");
-      commit(2, "zoom", { anew: true, hush: 1 / 2 });
+      commit(2, "zoom", { anew: true, hush: "1/2" });
     } else if (how === "word") {
       S.only(); leads([`from(${spotOf}, [0, ...nothing(${half - 1})])`, `from(${spotOf}, [0, 0, ...nothing(${half - 2})])`], { room: -8, echo: -5 }); heat("0.5");
       commit(2, only, { anew: true, hush: 1 });
@@ -301,7 +306,7 @@ export function author(heard, seed = 1) {
     } else if (how === "count") {
       S.only(); S.put("count", { name: "knock", make: `drums("${rand.pick("wood", "room", "hall")}")`, calls: [["snare", "n => n % 4 === 0"]], on: true }); leads(whole(name, 2)); S.turn(lead, "level", "-7"); heat("0.55");
       commit(2, "count", { anew: true });
-      S.turn("count", "snare", meter === 3 ? "n => n < 6 ? n % 2 === 0 : n < 10 && roll(3)" : "n => n < 8 ? n % 2 === 0 : n < 14 && roll(3)"); S.off(lead); commit(1, "ladder2", { hush: 1 / 2 });
+      S.turn("count", "snare", meter === 3 ? "n => n < 6 ? n % 2 === 0 : n < 10 && roll(3)" : "n => n < 8 ? n % 2 === 0 : n < 14 && roll(3)"); S.off(lead); commit(1, "ladder2", { hush: "1/2" });
       S.gone("count");
     }
   };

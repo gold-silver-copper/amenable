@@ -67,3 +67,20 @@ test("the same seed writes the same, and another writes another remix: in form, 
     }
   }
 });
+
+test("in a drop who sings, what lies under him and the bass are at the same bars of the song", () => {
+  const wrong = [];
+  for (const n of SONGS) for (const seed of SEEDS) {
+    const heard = heardOf(n), what = author(heard, seed), score = perform(write(() => told(what), "x")), per = score.perBeat * heard.meter;
+    if (heard.bars < 24) continue;
+    score.sections.forEach((s, k) => {
+      if (s.heat < 0.9) return;
+      const own = (part) => score.events.filter((e) => e.tape?.song === part && e.f < s.f + s.n && e.f + e.n > s.f), beds = own("bed"), voices = own("voice");
+      for (let b = 0; b < s.bars; b++) {
+        const at = s.f + b * per, on = (all) => all.filter((e) => e.f < at + per && e.f + e.n > at).map((e) => (e.from + Math.max(0, at - e.f) / score.perBeat) / heard.meter), [bed] = on(beds), some = on(voices);
+        if (bed !== undefined && some.length && !some.some((v) => Math.abs(v - bed) < 1.01)) { wrong.push(`song ${n}, ${seed}, "${what.commits[k].why}", bar ${b}: the bed is at ${bed.toFixed(1)}, the voice at ${some.map((x) => x.toFixed(1)).join(" ")}`); return; }
+      }
+    });
+  }
+  assert.ok(!wrong.length, `${wrong.length} wrong\n${wrong.slice(0, 25).join("\n")}`);
+});
