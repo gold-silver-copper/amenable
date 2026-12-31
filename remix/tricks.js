@@ -50,5 +50,7 @@ export const TRICKS = {
     return both(place, [...laid(16, [4, 4, 4, 4], (i) => ({ from: 16 + (8 * i) % 16, semis: 12 })), ...laid(32, [4, 4, 4, 4], (i) => ({ from: 32 + (8 * i) % 16, semis: 12, rev: i === 3 })), ...laid(48, [4, 4], (i) => ({ from: 48 + 8 * i, semis: 12 })), ...laid(56, Array(16).fill(0.5), (i) => ({ from: 52, semis: 12 - i / 2, gain: 0.6 + i / 40 }))]);
   },
 };
+/** What each is called while it is heard. */
+export const CALLED = { stairs: "Up the stairs", staggers: "Over its own feet", mirrors: "There and back", thumbs: "Thumb on the reel", zooms: "Closer, closer", deals: "Dealt anew", threes: "Three against four", sprints: "At a run" };
 /** The first bar of a trick, as it was. */
 export const asItWas = ({ place }) => ({ words: [0, 1, 2, 3].map((b) => ({ at: 4 * b, len: 4, kind: "flow", from: place(4 * b) })), cuts: straight(0) });
