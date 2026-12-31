@@ -169,8 +169,6 @@ function chosen(i, how) {
 function judge(which) {
   const i = map.chosen, song = open;
   if (i < 0 || !song?.atoms) return;
-  // (It stands where the piece is not.)
-  box.classList.toggle("low", map.place(i)[1] < map.h / 2);
   const mine = song[which], other = song[which === "ban" ? "favour" : "ban"];
   if (!mine.delete(i)) { mine.add(i); other.delete(i); }
   song.dirty = true; map.draw(true); chosen(i, "look"); paint();
