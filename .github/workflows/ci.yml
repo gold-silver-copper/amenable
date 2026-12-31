@@ -52,7 +52,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
-      - run: node --max-old-space-size=7000 test/compare.js /tmp/lantern
+      - run: |
+          printf '%s\n' "trap 2" "black-metal 3" "baroque 4" "witch-house 1" | xargs -P 4 -I{} sh -c 'set -- {}; node test/lantern.js /tmp/lantern "$1" "$2"'
+          seq 0 3 | xargs -P 4 -I{} node --max-old-space-size=3800 test/compare.js /tmp/lantern {}
+          node test/compare.js /tmp/lantern
   page:
     runs-on: ubuntu-latest
     timeout-minutes: 30

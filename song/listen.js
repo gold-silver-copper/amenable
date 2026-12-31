@@ -87,7 +87,7 @@ function beatsOf(env, pace) {
   for (let t = 0; t < n; t++) {
     const p = pace(t), a = Math.round(t - 1.9 * p), b = Math.round(t - 0.55 * p);
     let [top, k] = [0, -1];
-    for (let u = Math.max(0, a); u <= b; u++) { const d = Math.log((t - u) / p), y = sum[u] - 90 * d * d; if (y > top || k < 0) { top = y; k = u; } }
+    for (let u = Math.max(0, a); u <= b; u++) { const d = Math.log((t - u) / p), y = sum[u] - 260 * d * d; if (y > top || k < 0) { top = y; k = u; } }
     sum[t] = env[t] + (k < 0 ? 0 : Math.max(top, 0)); from[t] = k;
   }
   let t = n - 1; for (let u = Math.max(0, Math.floor(n - pace(n - 1))); u < n; u++) if (sum[u] > sum[t]) t = u;
@@ -101,7 +101,7 @@ function steady(beats, env) {
   let [best, p0, a0] = [-1, usual, beats[0]];
   for (let p = usual * 0.988; p <= usual * 1.012; p += fine * usual * 0.8) for (let a = 0; a < p; a += 1.5) { let s = 0; for (let t = a; t < end; t += p) s += Math.min(5, near(t)); if (s > best) { best = s; p0 = p; a0 = a; } }
   const got = beats.reduce((s, t) => s + Math.min(5, near(t)), 0);
-  return best > 0.86 * got ? Array.from({ length: Math.floor((end - 1 - a0) / p0) + 1 }, (_, i) => a0 + i * p0) : null;
+  return best > 0.68 * got ? Array.from({ length: Math.floor((end - 1 - a0) / p0) + 1 }, (_, i) => Math.round(a0 + i * p0)) : null;
 }
 /** Each beat where a straight line through those about it says: nobody strikes to the millisecond, and a slip of the ear would be a limp in the remix. */
 function evened(beats, env, all = false) {

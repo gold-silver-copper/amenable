@@ -54,7 +54,7 @@ const DOES = {
   },
   async grow({ id }, mine) { const x = breeder.known.get(id); await track(x.tree, mine, called(x.tree)); },
   async another({ n }, mine) {
-    const { best } = await through(unassisted(bench, n, { likes: taste.likes, weigh: taste.weigh }), mine, ({ stage, part }) => post({ at: "track", part: part * 0.5, say: stage === "breeding" ? "Breeding one by itself" : "Listening to what it found" }));
+    const { best } = await through(unassisted(bench, n, { likes: taste.likes, weigh: taste.weigh, seconds: bench.heard.frames / RATE / 3 }), mine, ({ stage, part }) => post({ at: "track", part: part * 0.5, say: stage === "breeding" ? "Breeding one by itself" : "Listening to what it found" }));
     await track(best.tree, mine, `${called(best.tree)}`, n);
   },
   /** The net has told voice and drums from the band. It is waited with until nobody is at work. */

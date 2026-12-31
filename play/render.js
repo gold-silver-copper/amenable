@@ -77,7 +77,7 @@ export function* playing(score, heard, cloth, [from, to] = [0, score.long]) {
     if (c.at < from) { if (c.done) continue; c = { ...c, at: from, src: c.src + from - c.at, len: c.len - (from - c.at) }; }
     const a = f(c.at), long = f(c.at + c.len) - a, sung = c.who in song;
     later(a, () => {
-      const rate = (c.rate ?? 1) * 2 ** ((c.semis ?? 0) / 12), edge = sung ? Math.min(260, long >> 1) : Math.min(110, long >> 1), n = Math.min(long + edge, f(to)), need = Math.ceil(n * rate) + 8;
+      const rate = (c.rate ?? 1) * 2 ** ((c.semis ?? 0) / 12), edge = sung ? Math.min(420, long >> 1) : Math.min(150, long >> 1), n = Math.min(long + edge, f(to)), need = Math.ceil(n * rate) + 8;
       let src = Math.round(c.src * step), sides;
       if (sung) {
         // (A syllable that is cut out is cut where it begins, and begins on the beat.)
@@ -88,7 +88,7 @@ export function* playing(score, heard, cloth, [from, to] = [0, score.long]) {
         for (let i = 0; i < need; i++) { const k = (src + i) % size; sides[0][i] = l[k]; sides[1][i] = r[k]; }
       }
       const lane = lanes[c.thin ? "thin" : c.who];
-      const p = new Playing(sides, { at: c.rev ? need - 4 : 1, step: c.rev ? -rate : rate, gain: c.vel * (sung ? song[c.who] : 1), side: c.side ?? 0, frames: n, into: sung ? Math.min(150, long >> 2) : 40, edge, strikes: !sung && !c.rev, crush: c.crush ? 7 : 1, goes: c.stop ? (i) => i - (i * i) / (2.04 * n) : null });
+      const p = new Playing(sides, { at: c.rev ? need - 4 : 1, step: c.rev ? -rate : rate, gain: c.vel * (sung ? song[c.who] : 1), side: c.side ?? 0, frames: n, into: sung ? Math.min(210, long >> 2) : 40, edge, strikes: !sung && !c.rev, crush: c.crush ? 7 : 1, goes: c.stop ? (i) => i - (i * i) / (2.04 * n) : null });
       lane.on.push(p);
       if (c.thrown && c.who === "voice") lanes.thrown.on.push(new Playing(sides, { at: c.rev ? need - 4 : 1, step: c.rev ? -rate : rate, gain: c.vel * song.voice, frames: n, into: 150, edge }));
     });

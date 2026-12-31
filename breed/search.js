@@ -134,7 +134,7 @@ export function* contest(bench, archive, corner, others, { budget = 6, seed = 1,
 }
 
 /** How much work a song of so many seconds is worth: readings and renderings. */
-export const worth = (seconds) => ({ budget: Math.round(Math.max(350, Math.min(1000, 5 * seconds))), renders: Math.round(Math.max(3, Math.min(9, seconds / 24))) });
+export const worth = (seconds) => ({ budget: Math.round(Math.max(700, Math.min(3600, 18 * seconds))), renders: Math.round(Math.max(4, Math.min(16, seconds / 11))) });
 /** The `n`-th remix of a run nobody listens to, each from another corner of what was found: `{ best, archive, heard }`. */
 export function* unassisted(bench, n, { likes = PRIOR, weigh = null, seconds = bench.heard.frames / 48000 } = {}) {
   const run = Math.floor((n - 1) / CORNERS), spot = (n - 1) % CORNERS, { budget, renders } = worth(seconds);
