@@ -1,4 +1,4 @@
 out/
 .cert/
-node_modules/
+node_modules
 refs

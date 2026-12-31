@@ -17,8 +17,9 @@ door.port1.onmessage = () => waiting.shift()();
 const breath = () => new Promise((done) => { waiting.push(done); door.port2.postMessage(0); });
 
 let last = 0, track = null, heard = null;
-/** What was taken apart of this track, for its next take (stems.js). */
-let kept = new Map();
+/** What was taken apart of this track, for its next take (stems.js). Of a long one that is not kept if it was guessed at: it would be as large as the track again. */
+let kept = new Map(), keep = true;
+const KEPT = 300 * RATE;
 /** How long the net may say nothing, in ms, before it is given up: far longer than it is over one piece. */
 const SILENT = 90000;
 /** Whoever takes it apart just now (band.js). */
@@ -70,7 +71,9 @@ const DOES = {
     const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.05)), known = await worked(id, "listen", within(listen(clean), 0.05, 0.9));
     const parts = await partsOf(id, clean);
     if (id !== last) throw GONE;
-    await worked(id, "listen", within(told(clean, known, kept, parts), 0.9, 1));
+    keep = parts !== null || known.frames <= KEPT;
+    // (Then it is remixed without knowing who sings.)
+    if (keep) await worked(id, "listen", within(told(clean, known, kept, parts), 0.9, 1));
     [track, heard] = [clean, known];
     postMessage({ id, track: { seconds: heard.frames / RATE, bpm: heard.bpm * (heard.meter / 4), key: `${NOTES[heard.key.tonic]} ${heard.key.mode === "harmonic" ? "harmonic minor" : heard.key.mode}`, outline: outline(track.l, track.r, 1200).map((x) => x / (6 * LEVEL)), ...(file && { cut }) } });
   },
@@ -83,6 +86,7 @@ const DOES = {
       words.set([w.f / whole, (w.f + w.n) / whole, a / own, Math.min(1, (a + long) / own)], 4 * i);
     });
     const shown = { crc: crc32(new Uint8Array(file)), take, called: score.called, tempo: score.tempo, seconds: whole / RATE, outline: outline(l, r, 1600), words, scenes: score.scenes.flatMap(({ title, heat, f, n, tricks = [null] }) => tricks.map((trick, i, { length }) => ({ title: trick ? CALLED[trick] : title, heat, from: (f + (n * i) / length) / whole, to: (f + (n * (i + 1)) / length) / whole }))) };
+    if (!keep) kept = new Map();
     postMessage({ id, remix: shown, file }, [file]);
   },
 };

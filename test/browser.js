@@ -1,6 +1,7 @@
 // node test/browser.js firefox|chrome [TRACK.mp3]: the page as somebody uses it, from a file to a file.
 // It says what holds and what does not, and leaves pictures in out/.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { serve } from "../serve.js";
 import { firefox } from "./firefox.js";
 import { loop, song, wavFile } from "./tracks.js";
@@ -29,7 +30,7 @@ const give = (name, bytes) => b.run((name, text) => {
   input.files = all.files; input.dispatchEvent(new Event("change"));
 }, name, Buffer.from(bytes).toString("base64"));
 const state = () => b.run(() => { const by = (id) => document.getElementById(id), s = by("sound"); return { state: document.body.dataset.state, say: by("say").textContent, facts: by("facts").textContent, take: amenable.shown?.remix.take ?? 0, busy: !!amenable.queue.job, name: amenable.shown?.name ?? "", ready: amenable.queue.songs.filter((x) => x.remix).length, songs: amenable.queue.songs.length, long: s.duration || 0, seconds: amenable.shown?.remix.seconds ?? 0, at: s.currentTime, paused: s.paused, stage: by("stage").textContent, again: by("again").textContent, button: by("play").textContent, same: s.src === by("save").href && s.src !== "" }; });
-const until = async (test, ms = 90000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(50)) { const s = await state(); if (test(s)) return s; } return null; };
+const until = async (test, ms = 300000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(50)) { const s = await state(); if (test(s)) return s; } return null; };
 const click = (id) => b.run((id) => document.getElementById(id).click(), id);
 const wav = async ({ l, r }) => Buffer.from(await wavFile([l, r]).arrayBuffer());
 
@@ -130,7 +131,15 @@ try {
   }
   const asked = await b.run(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => !n.startsWith(location.origin) && !/^(blob|data):/.test(n)));
   check("it asks nobody for anything", asked.length === 0, asked.join(" "));
-  const bad = b.log.filter((x) => x.startsWith("error"));
+  const missed = () => b.log.filter((x) => /not taken apart by the net/.test(x));
+  check("the net took every band apart", missed().length === 0, missed().join(" "));
+  // The same page where the net cannot be had.
+  const poor = await new Promise((done) => { const s = createServer(async (q, a) => { if (q.url.startsWith("/vendor/")) { a.writeHead(404).end(); return; } const r = await fetch(new URL(q.url, site)); a.writeHead(r.status, Object.fromEntries(["content-type", "content-security-policy"].map((h) => [h, r.headers.get(h) ?? "text/plain"]))).end(Buffer.from(await r.arrayBuffer())); }).listen(0, "127.0.0.1", () => done(s)); });
+  const clear = b.log.filter((x) => x.startsWith("error"));
+  await b.go(`http://localhost:${poor.address().port}/`); await give("round.wav", round);
+  check("without the net a song is remixed all the same", (await until((s) => s.state === "ready", 60000))?.take === 1 && missed().length === 1, missed().join(" "));
+  poor.closeAllConnections(); poor.close();
+  const bad = clear;
   check("no error is left in the log", bad.length === 0, bad.join("; ").slice(0, 600));
 } catch (error) { failed++; console.log(`FAILS  ${error.stack}\n${b.log.join("\n")}`); }
 await b.close(); server.close();

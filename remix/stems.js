@@ -119,6 +119,35 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
   return new Strokes(kept, sum ? hits / sum : 0, !!kept.get([...wanted][0])?.clean);
 }
 
+/** How much of all that sounds must be voice, over two seconds, before it is held for one that sings: from none of it to all. */
+const SINGS = [0.02, 0.08];
+/**
+ * A net knows singers, and finds nobody in a piece where a horn or a synth leads. So where none sings, whoever is guessed to lead (above)
+ * is put in the voice's place in `parts`. (A piece at a time, and none of it is kept: a whole track of it would be too much.)
+ */
+function* led(track, heard, { vl, vr, grain }) {
+  const { l, r } = track, step = 4800, many = Math.ceil(l.length / step) + 1, voice = new Float64Array(many + 1), all = new Float64Array(many + 1);
+  for (let c = 0; c < many; c++) {
+    let [v, a] = [0, 0];
+    for (let i = c * step; i < Math.min(l.length, (c + 1) * step); i += 3) { v += (vl[i] * grain) ** 2 + (vr[i] * grain) ** 2; a += l[i] ** 2 + r[i] ** 2; }
+    voice[c + 1] = voice[c] + v; all[c + 1] = all[c] + a;
+  }
+  const sings = Float32Array.from({ length: many }, (_, c) => { const a = Math.max(0, c - 10), b = Math.min(many, c + 10); return clamp(((voice[b] - voice[a]) / (all[b] - all[a] + 1e-9) - SINGS[0]) / (SINGS[1] - SINGS[0]), 0, 1); });
+  const pieces = Math.ceil(l.length / PIECE), most = (x) => Math.max(-32767, Math.min(32767, x));
+  for (let k = 0; k < pieces; k++) {
+    const from = k * PIECE, to = Math.min(l.length, from + PIECE);
+    if (sings.subarray(Math.floor(from / step), Math.ceil(to / step) + 1).every((x) => x === 1)) continue;
+    const work = struckOf(track, [[from + 2400, from + PIECE - 2400]], heard);
+    let now;
+    while (!(now = work.next()).done) yield (k + now.value) / pieces;
+    const { vl: lead, from: at } = now.value.regions.get(k);
+    for (let i = from; i < to; i++) {
+      const c = Math.floor(i / step), own = 1 - (sings[c] + (sings[c + 1] - sings[c]) * (i / step - c)), x = (own * lead[i - at]) / grain;
+      vl[i] = most(vl[i] + x); vr[i] = most(vr[i] + x);
+    }
+  }
+}
+
 /** Puts what a net has told apart (parts.js) in the place of what would be worked out here. */
 function given({ l, r }, { vl, vr, dl, dr, grain }, kept) {
   const whole = { from: 0, size: l.length, grain, l: dl, r: dr, vl, vr, clean: true, hits: 0, sum: 0 };
@@ -131,7 +160,7 @@ function given({ l, r }, { vl, vr, dl, dr, grain }, kept) {
  * writes a remix can then cut where he takes breath, and take his words where he has any.
  */
 export function* told(track, heard, kept, parts = null) {
-  if (parts) given(track, parts, kept);
+  if (parts) { yield* led(track, heard, parts); given(track, parts, kept); }
   const strokes = yield* struckOf(track, [[0, heard.frames]], heard, kept), { beats } = heard, cells = heard.loud.length, sung = new Float32Array(cells), per = cells / (beats.length - 1);
   for (let c = 0; c < cells; c++) {
     const b = Math.floor(c / per), long = (beats[b + 1] - beats[b]) / per, from = Math.round(beats[b] + (c % per) * long), lead = strokes.part("lead", Math.max(0, from), Math.max(1, Math.min(heard.frames, Math.round(from + long))));
