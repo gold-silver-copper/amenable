@@ -227,6 +227,8 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
   const all = { heard, track, strokes, spare, tapes, only }, drop = score.scenes.find((s) => s.name === "hook"), trims = { source: 1, bass: 1, low: {} }, usual = { ...trims };
   const tried = (scene) => mixed(excerpt(score, scene, Math.min(scene.n, Math.round(128 * score.step))), { ...all, trims: usual }), { meters: [m] } = yield* within(tried(drop), 0.36, 0.38);
   if (m.clear.source && m.clear.drums) trims.source = clamp((WANTED.source * m.clear.drums) / m.clear.source, 0.5, 2.5);
+  // (Some songs live under 60 Hz. Of those the remix does too: as much as they have more than six dB under all of it, its own lows are the louder.)
+  const heavy = db(clamp(depth(track.l, track.r) + 6, 0, 4.5));
   // The bass and the 808 likewise, each in the first scene that is his.
   for (const [i, [bus, events, names, kind]] of [["bass", score.notes, [/hook/, /other|all/, /./]], ...["trap", "witch", "drop"].map((kind) => ["low", score.lows, [kind === "drop" ? /hook|other|verse|all/ : RegExp(kind)], kind])].entries()) {
     const inside = (e, s) => e.f >= s.f && e.f < s.f + Math.min(s.n, 128 * score.step), scene = names.map((name) => score.scenes.find((s) => name.test(s.name) && events.some((e) => inside(e, s)))).find(Boolean);
@@ -236,7 +238,7 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
     const { meters: [own] } = scene === drop ? { meters: [m] } : yield* within(tried(scene), 0.38 + 0.01 * i, 0.39 + 0.01 * i);
     const much = own[bus] && own.drums ? clamp((WANTED[bus] * own.drums * Math.sqrt(clamp(speaks, 0.02, 1))) / own[bus], 0.15, 3) : 1;
     // (Long notes and short ones, over a break or over a clap: the 808 is another in each kind of scene.)
-    if (kind) trims.low[kind] = much; else trims[bus] = much;
+    if (kind) trims.low[kind] = much * heavy; else trims[bus] = much * heavy;
   }
   const { L, R, meters } = yield* within(mixed(score, { ...all, trims }), 0.42, 0.86), frames = score.frames + EDGE;
   // (A song of today is brighter than a break and what is left of it: the remix is made nearly as bright as it was, if it was the brighter.)
@@ -327,6 +329,14 @@ export function brightness(l, r) {
   let [top, mid] = [1e-9, 1e-9];
   for (let at = 0; at + 4800 <= l.length; at += 19200) for (let i = at; i < at + 4800; i++) { const x = l[i] + r[i]; top += over.run(x) ** 2; mid += floor.run(under.run(x)) ** 2; }
   return 10 * Math.log10(top / mid);
+}
+
+/** How much of a sound lies under 60 Hz, in dB. (A quarter of it is looked at.) */
+export function depth(l, r) {
+  const under = [new Biquad(RATE, "low", 60), new Biquad(RATE, "low", 60)];
+  let [low, all] = [1e-9, 1e-9];
+  for (let at = 0; at + 4800 <= l.length; at += 19200) for (let i = at; i < at + 4800; i++) { const x = l[i] + r[i]; low += under[1].run(under[0].run(x)) ** 2; all += x * x; }
+  return 10 * Math.log10(low / all);
 }
 
 /** What is done to the whole, in place: `lift` dB more over 5 kHz, as loud as every other remix, a glue, a soft edge, and a limiter that looks ahead. The end is let go. */

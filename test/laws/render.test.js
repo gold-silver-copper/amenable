@@ -5,7 +5,7 @@ import { random } from "../../music/random.js";
 import { Fft } from "../../remix/fft.js";
 import { RATE, readWav } from "../../remix/file.js";
 import { cleaned, listen } from "../../remix/listen.js";
-import { CEILING, WANTED, loudness, render, wavOf } from "../../remix/render.js";
+import { CEILING, WANTED, depth, loudness, render, wavOf } from "../../remix/render.js";
 import { medians, struckOf, told } from "../../remix/stems.js";
 import { write } from "../../remix/write.js";
 import { alone, loop, only, song, tone, weather, whole } from "../tracks.js";
@@ -34,6 +34,12 @@ for (const [name, make] of Object.entries({ song: () => song({ bars: 16 }), loop
   assert.ok(still.source > still.drums, "a breath is the track's");
   const full = score.scenes.filter((s) => s.name === "all").at(-1), quiet = score.scenes.find((s) => s.name === "still"), far = db(rms(l, full.f, full.f + full.n) / rms(l, quiet.f, quiet.f + quiet.n));
   assert.ok(far > 3.5, `the last drop is ${far} dB over a breath`);
+});
+test("a song that lives in its lows has a remix that does", () => {
+  const plain = song({ bars: 16 }), heavy = song({ bars: 16 }), under = (track) => { const { l, r } = made(known(track)); return depth(l, r); };
+  for (let i = 0; i < heavy.l.length; i++) { const x = 0.35 * Math.sin((2 * Math.PI * 46 * i) / RATE); heavy.l[i] += x; heavy.r[i] += x; }
+  const [a, b] = [under(plain), under(heavy)];
+  assert.ok(b > a + 1, `${a} and ${b}`);
 });
 test("in a drop the track stands to the drums as it should, soft or loud", () => {
   for (const make of [() => song({ bars: 16 }), () => song({ bars: 16, drums: false }), loop]) {
