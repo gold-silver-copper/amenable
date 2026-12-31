@@ -206,26 +206,39 @@ function attackNear(x, at, reach) {
   return { at: from + who * step, rise: top };
 }
 
-/** Beats as samples: put where things are struck, drawn straight if whoever played it was a machine, and gone on with to both ends. */
-function gridOf(x, looks, period) {
+/**
+ * The one pace, and the one place to begin at, under which the most is struck: `{ pace, from, hit }` in looks, near the pace that was
+ * found. A machine is out by nothing at the end of a song, so paces are tried that differ by less than a look there.
+ */
+function steady(struck, near) {
+  const n = struck.length, wide = Float32Array.from(struck, (x, i) => Math.max(x, 0.8 * (struck[i - 1] ?? 0), 0.8 * (struck[i + 1] ?? 0)));
+  const hits = (pace, from) => { let [s, m] = [0, 0]; for (let t = from; t < n - 0.5; t += pace) { s += wide[Math.round(t)] ?? 0; m++; } return s / Math.max(1, m); };
+  let best = { pace: near, from: 0, hit: -1 };
+  const search = (paces, froms) => { for (const pace of paces) for (const from of froms(pace)) { const hit = hits(pace, from); if (hit > best.hit) best = { pace, from, hit }; } };
+  const about = (x, by, many) => Array.from({ length: 2 * many + 1 }, (_, i) => x + ((i - many) * by) / many), fine = (0.8 * near) / n;
+  search(about(near, 0.025 * near, Math.ceil((0.025 * near) / fine)), (pace) => Array.from({ length: Math.ceil(pace) }, (_, i) => i));
+  const { pace, from } = best;
+  search(about(pace, fine, 6), () => about(from, 1, 4).filter((x) => x >= 0));
+  return best;
+}
+
+/** Beats as samples: put where things are struck, evenly if whoever played it was a machine, and gone on with to both ends. */
+function gridOf(x, looks, period, struck) {
   let beats = looks.map((t) => t * HOP);
   if (beats.length < 2) { const p = period[0] * HOP; beats = [beats[0] ?? 0, (beats[0] ?? 0) + p]; }
+  if (beats.length > 7) {
+    // Whoever follows each stroke hits more than a machine that goes straight on, and yet the machine is right: of a hundred songs made on one
+    // nearly all came out at a whole number of beats a minute, or a half, with half as many hits. Nobody who plays by hand does that. So such a
+    // pace is believed for little, and any other only if it does about as well as one who follows.
+    const own = mean(looks.map((t) => Math.max(struck[t], 0.8 * (struck[t - 1] ?? 0), 0.8 * (struck[t + 1] ?? 0)))), found = middle(looks.slice(1).map((t, i) => t - looks[i]));
+    const bpm = (pace) => (60 * LOOKS) / pace, set = ({ pace }) => Math.abs(2 * bpm(pace) - Math.round(2 * bpm(pace))) < 0.04, first = steady(struck, found), tried = [first];
+    // (A beat and a half is easily taken for a beat, where a tune goes in threes over it: then the pace is two thirds of a whole number.)
+    if (!set(first)) for (const by of [4 / 3, 2 / 3]) if (bpm(first.pace * by) > 60 && bpm(first.pace * by) < 180) tried.push(steady(struck, first.pace * by));
+    const one = tried.find((x) => set(x) && x.hit > 0.47 * own) ?? (first.hit > 0.8 * own ? first : null);
+    if (one) beats = Array.from({ length: Math.floor((struck.length - 1 - one.from) / one.pace) + 1 }, (_, i) => (one.from + i * one.pace) * HOP);
+  }
   const late = middle(beats.map((b) => { const a = attackNear(x, b, 1600); return a ? a.at - b : 0; }));
   beats = beats.map((b) => b + late);
-  if (beats.length > 7) {
-    // A line through them, and again through those that lie near it: where nothing is struck a beat is only guessed, and
-    // a machine goes on through a quiet place as if it were none. Somebody who drifts lies on no line.
-    let on = beats.map((_, i) => i), line = null;
-    for (let k = 0; k < 6; k++) {
-      const mi = mean(on), mb = mean(on.map((i) => beats[i]));
-      let [a, b] = [0, 0];
-      for (const i of on) { a += (i - mi) * (beats[i] - mb); b += (i - mi) ** 2; }
-      line = (i) => mb + (a / b) * (i - mi);
-      const near = beats.map((y, i) => [Math.abs(y - line(i)), i]).sort((x, y) => x[0] - y[0]);
-      on = near.filter(([o], k) => o < 0.012 * RATE || k < 0.6 * beats.length).map(([, i]) => i);
-    }
-    if (beats.filter((y, i) => Math.abs(y - line(i)) < 0.015 * RATE).length > 0.7 * beats.length) beats = beats.map((_, i) => line(i));
-  }
   const first = middle(beats.slice(1, 9).map((b, i) => b - beats[i])), last = middle(beats.slice(-8).map((b, i, all) => (i ? b - all[i - 1] : first)));
   while (beats[0] - first > -0.25 * first) beats.unshift(beats[0] - first);
   while (beats.at(-1) < x.length - 0.25 * last) beats.push(beats.at(-1) + last);
@@ -374,7 +387,7 @@ export class Heard {
 export function* listen({ l, r }) {
   const x = yield* single({ l, r }), seen = yield* looked(x, 0, 0.35);
   const period = yield* paced(seen.struck, 0.35, 0.55), found = yield* beaten(seen.struck, period, 0.55, 0.65);
-  const grid = gridOf(x, found, period), loop = loopOf(x.length, grid);
+  const grid = gridOf(x, found, period, seen.struck), loop = loopOf(x.length, grid);
   const there = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
   // Its notes are read a quarter of a beat at a time, so that they can be put together again for beats of another length.
   const quarters = Float64Array.from({ length: 4 * (there.length - 1) + 1 }, (_, i) => { const k = Math.min(there.length - 2, i >> 2); return there[k] + ((there[k + 1] - there[k]) * (i - 4 * k)) / 4; }), notes = yield* sung(x, quarters, 0.65, 0.95);

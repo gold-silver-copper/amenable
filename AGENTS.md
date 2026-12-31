@@ -21,3 +21,5 @@ no AI credits or trailers.
 
 Nothing that computes runs on anybody's desk: no renders, measurements or tests, by the
 owner's order. Locally: read, write, `node --check`. Everything else is a job of CI.
+The one exception is `test/own.js`, for songs somebody owns and has asked to have tried: those never leave his disk, so
+they are run there, `nice`, and what comes of them stays in out/.
