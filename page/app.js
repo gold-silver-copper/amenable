@@ -134,7 +134,7 @@ let asks = 0; function another() { if (!job && heard) { by("doing").textContent 
 
 // ---- A track ----
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-function grown(t) { t.url = URL.createObjectURL(new Blob([t.wav], { type: "audio/wav" })); t.wav = null; t.song = song.name; tracks.push(t); const old = tracks.length > 4 ? tracks.shift() : null; if (old) URL.revokeObjectURL(old.url); picked(t); say(`${t.name} is a track now, ${clock(t.seconds)} long.`); }
+function grown(t) { t.blob = new Blob([t.wav], { type: "audio/wav" }); t.url = URL.createObjectURL(t.blob); t.wav = null; t.song = song.name; tracks.push(t); const old = tracks.length > 4 ? tracks.shift() : null; if (old) URL.revokeObjectURL(old.url); picked(t); say(`${t.name} is a track now, ${clock(t.seconds)} long.`); }
 function picked(t, plays = true) {
   track = t; show("track", true); by("title").textContent = t.name; by("about").textContent = `${clock(t.seconds)}, ${t.tempo.toFixed(0)} BPM. ${t.told.join(", ")}.`; sound.src = t.url; const a = by("save"); a.href = t.url; a.download = `${t.song} (${t.name}).wav`;
   const list = by("tracks"); list.hidden = tracks.length < 2; list.replaceChildren(...tracks.map((x) => { const li = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.textContent = `${x.name}, ${clock(x.seconds)}`; if (x === t) b.setAttribute("aria-current", "true"); b.addEventListener("click", () => picked(x)); li.append(b); return li; }));
@@ -171,4 +171,4 @@ addEventListener("keydown", (e) => {
 addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("over"); }); addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("over"); });
 addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("over"); given(e.dataTransfer.files); });
 /** What a test asks. */
-globalThis.breed = { get state() { return { state: document.body.dataset.state, job, litters: litters.length, litter: [...litter], all: all.size, heard, on: ring.on, at: ring.at, long: ring.long, track: track && { seconds: track.seconds, name: track.name, url: track.url }, tracks: tracks.length, net: song?.net ?? "", from: heard ? all.get(heard)?.from : [], taste }; } };
+globalThis.breed = { get blob() { return track?.blob; }, get state() { return { state: document.body.dataset.state, job, litters: litters.length, litter: [...litter], all: all.size, heard, on: ring.on, at: ring.at, long: ring.long, track: track && { seconds: track.seconds, name: track.name, url: track.url }, tracks: tracks.length, net: song?.net ?? "", from: heard ? all.get(heard)?.from : [], taste }; } };

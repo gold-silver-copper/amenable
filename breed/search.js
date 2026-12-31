@@ -69,11 +69,11 @@ export function child(parent, rand, { likes = PRIOR, other = null, locked = [], 
 /**
  * Searches for so many readings, and gives an archive. `likes` says which words are likely, `weigh(x)` how good one is (by the critic, and by what the listener likes). It is a generator: it yields how far it is.
  */
-export function* searching(heard, { seed = 1, budget = 900, likes = PRIOR, weigh = null, first = 0.22, start = [] } = {}) {
+export function* searching(heard, { seed = 1, budget = 900, likes = PRIOR, weigh = null, first = 0.25, fresh = 0.2, start = [] } = {}) {
   const rand = random(`search ${seed}`), archive = new Archive(), luck = Object.fromEntries(Object.keys(CHANGES).map((w) => [w, 1])), rate = (x) => { if (weigh) x.quality = weigh(x); return x; };
   for (const tree of start) archive.add(rate(one(tree, heard)));
   for (let i = start.length; i < budget; i++) {
-    if (i < first * budget || archive.cells.size < 4) archive.add(rate(one(LANG.grow("Remix", rand, likes), heard)));
+    if (i < first * budget || archive.cells.size < 4 || rand.chance(fresh)) archive.add(rate(one(LANG.grow("Remix", rand, likes), heard)));
     else {
       // Whoever has had good children has more; and who has had many that were no good, fewer.
       const all = archive.all, sum = all.reduce((s, x) => s + x.luck * (0.3 + x.quality), 0); let y = rand() * sum, parent = all[0];
@@ -81,7 +81,7 @@ export function* searching(heard, { seed = 1, budget = 900, likes = PRIOR, weigh
       const other = rand.pick(all), { tree, by } = child(parent, rand, { likes, other, luck, times: rand.pick(1, 1, 2, 3) });
       if (!by.length) continue;
       const kept = archive.add(rate(one(tree, heard, [parent], by.join())));
-      parent.luck = kept ? Math.min(4, parent.luck + 0.7) : Math.max(0.15, parent.luck * 0.88);
+      parent.luck = kept ? Math.min(3, parent.luck + 0.5) : Math.max(0.3, parent.luck * 0.93);
       for (const w of by) luck[w] = Math.max(0.2, luck[w] * 0.985 + (kept ? 0.06 : 0));
     }
     if (i % 25 === 24) yield i / budget;
@@ -112,18 +112,20 @@ export class Bench {
 /** How good one is that has been read and listened to: the ear counts for more than the eye. */
 export const verdict = (x) => x.quality ** 0.35 * x.judged.quality ** 0.65;
 /**
- * The best of a corner: whoever stands there, those of the archive who are most like him, and then children of the best so far, each rendered and listened to, `budget` in all. `tell(x)` hears of each.
+ * The best of a corner: whoever stands there, those of the archive who are most like him, and then children of the best so far (or, without `children`, more of the archive), each rendered and listened to, `budget` in all. `tell(x)` hears of each.
  */
-export function* contest(bench, archive, corner, others, { budget = 6, seed = 1, likes = PRIOR } = {}) {
+export function* contest(bench, archive, corner, others, { budget = 6, seed = 1, likes = PRIOR, children = true } = {}) {
   const rand = random(`contest ${seed}`), { heard } = bench, near = archive.all.filter((x) => x !== corner && x.quality > 0.7 * corner.quality && unlike(x, corner) < Math.min(...others.map((o) => unlike(x, o)), Infinity)).sort((a, b) => unlike(a, corner) - unlike(b, corner)), line = [corner, ...near.slice(0, Math.max(0, Math.floor(budget / 3)))], heardOf = [];
   let best = null;
   for (let i = 0; i < budget; i++) {
     let x = line[i];
-    if (!x) {
+    // (One that is no good has the same faults in most of his children: then the next of the corner is asked.)
+    if (!x && (best.judged.said || !children)) x = near.find((y) => !y.judged) ?? null;
+    if (!x && children) {
       // (A child that is no longer of that corner is somebody else's.)
       for (let turn = 0; turn < 6 && !x; turn++) { const { tree, by } = child(best, rand, { likes, times: rand.pick(1, 2) }), y = by.length ? one(tree, heard, [best], by.join()) : null; if (y && y.quality > 0.75 * best.quality && others.every((o) => unlike(y, corner) < unlike(y, o))) x = y; }
-      if (!x) continue;
     }
+    if (!x) continue;
     const { judged } = bench.tried(x.tree); x.judged = judged; heardOf.push(x);
     if (!best || verdict(x) > verdict(best)) best = x;
     yield { x, best, part: (i + 1) / budget };

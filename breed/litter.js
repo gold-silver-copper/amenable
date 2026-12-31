@@ -27,6 +27,8 @@ export class Breeder {
     for (;;) { const { done, value } = work.next(); if (done) { this.archive = value; return value; } yield value; }
   }
   named(x) { x.id ??= ++this.born; this.known.set(x.id, x); return x; }
+  /** Somebody out of the archive: whom he comes of there nobody has heard. */
+  stranger(x) { return this.paced({ ...x, from: [], by: "grown" }); }
   /** The same at another pace: whoever is heard together goes together. */
   paced(x) { return x.tree[1] === this.pace ? x : one(put(x.tree, [1], this.pace), this.bench.heard, x.from, x.by); }
   /** Has one rendered and listened to; if the critic throws it out, a child of it, or whoever is next in `line`. What was thrown out, and why, is told. */
@@ -51,7 +53,7 @@ export class Breeder {
     if (!this.archive) yield* this.begin();
     if (kept.length) this.pace = kept[0].tree[1];
     let line;
-    if (!kept.length) line = chosen(this.archive.all, many * 3, weigh, before).map((x) => this.paced(x));
+    if (!kept.length) line = chosen(this.archive.all, many * 3, weigh, before).map((x) => this.stranger(x));
     else {
       const all = [], strangers = this.archive.all, lock = locked.length && free(locked), held = (tree) => (lock ? tree.map((x, i) => (i && !lock([i]) ? kept[0].tree[i] : x)) : tree);
       for (let i = 0; i < READ * many; i++) {
@@ -65,7 +67,7 @@ export class Breeder {
         if (unlike(x, parent) > 0.12 && thrown.every((t) => unlike(x, t) > 0.2)) all.push(x);
       }
       line = chosen(all, many * 3, weigh, [...kept, ...before.slice(-8)]);
-      if (!locked.length) { const far = chosen(strangers, 1, weigh, before)[0]; if (far) line.splice(many - 1, 0, this.paced(far)); }
+      if (!locked.length) { const far = chosen(strangers, 1, weigh, before)[0]; if (far) line.splice(many - 1, 0, this.stranger(far)); }
     }
     const rest = line.slice(many);
     for (const x of line.slice(0, many)) { const work = this.passed(x, rest, locked, tell); for (;;) { const { done, value } = work.next(); if (done) { yield { ready: value }; break; } yield null; } }

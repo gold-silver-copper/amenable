@@ -12,7 +12,7 @@ export const TRY = 8, BEFORE = 2;
 
 /** What each scene does to who plays in it, in dB; `cut` is Hz under which the band is taken away, `shut` how far its top is closed (Hz, from and to), `room` how much of the voice goes there. */
 const PLAIN = { voice: 0, band: 0, tape: 0, tops: 0, low: 0, own: -60, cut: 30, shut: [20000, 20000], tapeShut: [20000, 20000], room: -20, echo: -24, wear: 0 };
-const DROP = { ...PLAIN, voice: 0, band: -4.5, cut: 190, room: -23, echo: -25 };
+const DROP = { ...PLAIN, voice: 0, band: -2.5, cut: 170, room: -23, echo: -25 };
 
 /** The song's own strokes in two bars of the remix, from its sixteenth `from` on: what comes again bar after bar. */
 function ownStrokes(heard, pace, from, n) {
@@ -62,7 +62,7 @@ export function express(tree, heard) {
   const [, paceName, pitch, one, two, ka, kb, kc, low1, low2, tops1, tops2, voice1, voice2, band1, band2, wear, weight, way] = tree;
   const paces = pacesOf(heard), pace = paces[Math.min(paces.length - 1, ["near", "over", "far"].indexOf(paceName))], semis = semisOf(pitch, pace), { meter, phrases } = heard;
   const n = 4 * meter, eighths = 2 * meter, seconds = (n * pace.step) / 48000, songBar = n * pace.beats, all = songBar * heard.bars, songSeconds = heard.frames / 48000;
-  const scenes = scenesOf(way, seconds, Math.max(LEAST, Math.min(105, 0.55 * songSeconds)), Math.min(MOST, Math.max(100, 1.15 * songSeconds)));
+  const scenes = scenesOf(way, seconds, Math.max(LEAST, Math.min(120, 0.62 * songSeconds)), Math.min(MOST, Math.max(100, 1.15 * songSeconds)));
   const named = { a: ka, b: kb, c: kc }, cuts = [], hits = [], basses = [], lows = [low1, low2], die = random("hands");
 
   // ---- Where in the song each scene is ----
@@ -184,7 +184,7 @@ export function express(tree, heard) {
     } else if (s.kind === "rise") {
       // What winds up is done to all who play, and there is less and less of the song's floor.
       const words = ([w, ...x]) => (w === "both" ? x.flatMap(words) : [w]), wound = new Set(words(s.name)), bars = s.bars;
-      Object.assign(m, { voice: -1, band: -5, cut: 220, tape: -4, tapeShut: [900, 16000], shut: [20000, 20000] });
+      Object.assign(m, { voice: -5, band: -10, cut: 240, tape: -8, tapeShut: [900, 16000], shut: [20000, 20000] });
       const faster = (bar) => plain.map((c, i) => { const x = (bar * eighths + i) / (bars * eighths); return { at: 2, times: x < 0.5 ? 1 : x < 0.75 ? 2 : x < 0.9 ? 3 : 4, long: 1 }; });
       if (wound.has("roll")) tape("one", s, to, faster, till); else if (wound.has("march")) tape("two", s, to, (bar) => tricked(plain, bar === bars - 1 ? [eighths - 4, eighths - 2] : [eighths - 1], ["roll", 4]), till); else if (!wound.has("bare")) tape(k % 2 ? "two" : "one", s, to, (bar) => (bar === bars - 1 ? tricked(plain, [eighths - 2], ["stairs", 8, "up"]) : plain), till);
       const rounds = (bar) => plain.map((c, i) => { const x = bar * eighths + i, held = x < bars * eighths * 0.5 ? 4 : x < bars * eighths * 0.75 ? 2 : 1; return { ...c, at: (x % held) - bar * eighths }; });
@@ -192,26 +192,26 @@ export function express(tree, heard) {
       for (let bar = 0; bar < bars; bar++) { lay("voice", s.at + bar * n, sung(bar), s.src + bar * n, 0, {}, Math.min(till, s.at + (bar + 1) * n)); if (!wound.has("bare")) lay("band", s.at + bar * n, wound.has("climb") ? plain : sung(bar), s.src + bar * n, 0, {}, Math.min(till, s.at + (bar + 1) * n)); }
     } else if (s.kind === "breath") {
       const calm = s.name;
-      Object.assign(m, { voice: -3, band: -8, room: -13, echo: -17, own: -60 });
-      if (calm === "voice") { m.band = -16; m.cut = 120; m.shut = [2600, 5000]; treat("voice", s, ["whole"], to, till); treat("band", s, ["whole"], to, till); }
+      Object.assign(m, { voice: -6, band: -12, room: -13, echo: -17, own: -60 });
+      if (calm === "voice") { m.band = -20; m.cut = 120; m.shut = [2600, 5000]; treat("voice", s, ["whole"], to, till); treat("band", s, ["whole"], to, till); }
       if (calm === "band") { treat("voice", s, ["whole"], to, till); treat("band", s, ["whole"], to, till); m.wear = 0.35; }
-      if (calm === "under") { m.shut = [380, 2400]; m.voice = -5; treat("voice", s, ["whole"], to, till); treat("band", s, ["whole"], to, till); }
-      if (calm === "copy") { m.wear = 1; m.band = -7; m.shut = [5200, 3400]; treat("voice", s, ["call", ["also", ["last"], ["back"], ["a"]]], to, till); treat("band", s, ["whole"], to, till); }
-      if (calm === "ticks") { m.band = -10; treat("voice", s, ["whole"], to, till); treat("band", s, ["pump"], to, till); for (let bar = 0; bar < s.bars; bar++) top(["two", ["hats", 2, "ends"], ["rims", 3, 1]], s, bar, bar === s.bars - 1); m.tops = -7; }
+      if (calm === "under") { m.shut = [380, 2400]; m.voice = -8; treat("voice", s, ["whole"], to, till); treat("band", s, ["whole"], to, till); }
+      if (calm === "copy") { m.wear = 1; m.band = -11; m.shut = [5200, 3400]; treat("voice", s, ["call", ["also", ["last"], ["back"], ["a"]]], to, till); treat("band", s, ["whole"], to, till); }
+      if (calm === "ticks") { m.band = -14; treat("voice", s, ["whole"], to, till); treat("band", s, ["pump"], to, till); for (let bar = 0; bar < s.bars; bar++) top(["two", ["hats", 2, "ends"], ["rims", 3, 1]], s, bar, bar === s.bars - 1); m.tops = -7; }
       if (calm === "half") {
         // Half as fast, with an 808 that slides: what trap is made of.
-        m.voice = -2; m.band = -9; m.cut = 150; m.tops = -6; m.low = -5;
+        m.voice = -5; m.band = -13; m.cut = 150; m.tops = -6; m.low = -5;
         treat("voice", s, ["call", ["b"]], to, till); treat("band", s, ["whole"], to, till);
         for (let bar = 0; bar < s.bars; bar++) { top(["hats", 2, "often"], s, bar, false); hits.push({ kit: "tight", hit: "clap", at: s.at + bar * n + n / 2, vel: 0.9 }); basses.push({ sound: "808", at: s.at + bar * n, len: bar % 2 ? 6 : 10, midi: bassNote(s.src + bar * n), vel: 0.95, bend: bar % 2 ? 12 : 0 }); if (bar % 2) basses.push({ sound: "808", at: s.at + bar * n + 10, len: Math.min(5, n - 10), midi: bassNote(s.src + bar * n + 10), vel: 0.85 }); }
       }
     } else if (s.kind === "open") {
-      Object.assign(m, { voice: -4, band: -8, room: -14, echo: -18, wear: 0.5, shut: [700, 9000] });
+      Object.assign(m, { voice: -7, band: -12, room: -14, echo: -18, wear: 0.5, shut: [700, 9000] });
       treat("band", s, ["whole"], to, till);
       if (s.name !== "tape") treat("voice", s, ["whole"], to, till);
-      if (s.name === "voice") { m.band = -18; m.shut = [3000, 3000]; m.voice = -2; }
+      if (s.name === "voice") { m.band = -22; m.shut = [3000, 3000]; m.voice = -5; }
       if (s.name === "tape") { tape("one", s, to, (bar) => (bar === s.bars - 1 ? tricked(plain, [eighths - 1], ["roll", 4]) : plain), till); m.tape = -9; m.tapeShut = [500, 5000]; }
     } else {
-      Object.assign(m, { voice: -4, band: -8, room: -12, echo: -16, wear: 0.6, shut: [9000, 500], out: s.name !== "cut" });
+      Object.assign(m, { voice: -7, band: -12, room: -12, echo: -16, wear: 0.6, shut: [9000, 500], out: s.name !== "cut" });
       if (s.name === "cut") { crash(s.at, 1); lay("one", s.at, plain.slice(0, 1), 0, 2 * n); lay("voice", s.at, plain.slice(0, 1).map((c) => ({ ...c, thrown: true })), s.src); lay("band", s.at, plain.slice(0, 1), s.src); m.band = -4; m.shut = [20000, 20000]; } else if (s.name === "melt") { for (let i = 0; i < 2; i++) for (const who of ["voice", "band", "one"]) cuts.push({ who, at: s.at + i * n, len: n, src: who === "one" ? 0 : s.src, vel: i ? 0.4 : 0.8, stop: true, done: "stop" }); m.shut = [16000, 900]; } else { treat("voice", s, ["whole"], to, till); if (s.name === "quiet") treat("band", s, ["whole"], to, till); }
     }
     // What is coming is heard before it is there: its first stroke, the other way round. (Not always.)

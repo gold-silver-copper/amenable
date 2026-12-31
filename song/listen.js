@@ -7,6 +7,8 @@ import { Biquad } from "../sound/dsp.js";
 
 /** Samples between two looks at what is struck, and looks a second. */
 const HOP = 240, LOOKS = RATE / HOP;
+/** Looks by which a stroke is seen before it is there: a window is loud as soon as its edge is over it. (Measured with songs whose beats are known.) */
+const EARLY = 1;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const mean = (x) => { let s = 0; for (const v of x) s += v; return x.length ? s / x.length : 0; };
 export const middle = (x) => { const y = Float64Array.from(x).sort(); return y.length ? y[y.length >> 1] : 0; };
@@ -60,13 +62,15 @@ function paces(env) {
   // (Between 90 and 160 everybody taps his foot.)
   const usual = all.map((p) => Math.exp(-0.5 * (Math.log2((60 * LOOKS) / p / 122) / 0.55) ** 2));
   let past = null;
+  const loud = Array.from({ length: windows }, (_, w) => { let s = 0; for (let t = w * hop; t < Math.min(env.length, w * hop + long); t++) s += env[t] * env[t]; return s; }), typical = middle(loud) || 1;
   for (let w = 0; w < windows; w++) {
     const a = w * hop, b = Math.min(env.length, a + long);
     for (let lag = 0; lag <= most; lag++) { let s = 0; for (let t = a; t + lag < b; t++) s += env[t] * env[t + lag]; ac[lag] = b - a > lag ? s / (b - a - lag * 0.7) : 0; }
     const at = (x) => { const k = x | 0; return k + 1 > most ? 0 : ac[k] + (ac[k + 1] - ac[k]) * (x - k); }, wide = (x) => Math.max(at(x), at(x - 1), at(x + 1));
-    const now = all.map((p, i) => ((wide(p) + 0.8 * wide(2 * p) + 0.6 * wide(4 * p) + 0.3 * wide(3 * p) + 0.3 * wide(p / 2)) / (3 * (ac[0] || 1))) * 5 * (0.35 + 0.65 * usual[i]));
+    const now = all.map((p, i) => ((wide(p) + 0.8 * wide(2 * p) + 0.6 * wide(4 * p) + 0.3 * wide(3 * p) + 0.3 * wide(p / 2)) / (3 * (ac[0] || 1))) * 5 * (0.35 + 0.65 * usual[i])), says = Math.min(1, loud[w] / typical);
+    // (Where little is struck there is little to go by, and the pace of before is kept.)
     if (past) {
-      const went = new Int32Array(all.length), sum = now.map((x, i) => { let [top, k] = [-Infinity, 0]; for (let j = 0; j < all.length; j++) { const y = past[j] - Math.min(2.2, 0.12 * Math.abs(i - j)); if (y > top) { top = y; k = j; } } went[i] = k; return x + top; });
+      const went = new Int32Array(all.length), sum = now.map((x, i) => { let [top, k] = [-Infinity, 0]; for (let j = 0; j < all.length; j++) { const y = past[j] - Math.min(2.6, 0.2 * Math.abs(i - j)); if (y > top) { top = y; k = j; } } went[i] = k; return x * says + top; });
       from.push(went); past = sum;
     } else past = now;
     best.push(now);
@@ -90,8 +94,17 @@ function beatsOf(env, pace) {
   const out = []; for (; t >= 0; t = from[t]) out.unshift(t);
   return out;
 }
+/** One pace from end to end, if the song has one: that of all near `beats` which meets most of what is struck; or nothing, if it meets much less than they do. */
+function steady(beats, env) {
+  const n = beats.length; if (n < 16) return null;
+  const usual = middle(beats.slice(1).map((t, i) => t - beats[i])), near = (t) => { const k = Math.round(t); return Math.max(env[k] ?? 0, 0.8 * (env[k - 1] ?? 0), 0.8 * (env[k + 1] ?? 0)); }, end = env.length, fine = usual / end;
+  let [best, p0, a0] = [-1, usual, beats[0]];
+  for (let p = usual * 0.988; p <= usual * 1.012; p += fine * usual * 0.8) for (let a = 0; a < p; a += 1.5) { let s = 0; for (let t = a; t < end; t += p) s += Math.min(5, near(t)); if (s > best) { best = s; p0 = p; a0 = a; } }
+  const got = beats.reduce((s, t) => s + Math.min(5, near(t)), 0);
+  return best > 0.86 * got ? Array.from({ length: Math.floor((end - 1 - a0) / p0) + 1 }, (_, i) => a0 + i * p0) : null;
+}
 /** Each beat where a straight line through those about it says: nobody strikes to the millisecond, and a slip of the ear would be a limp in the remix. */
-function evened(beats, env) {
+function evened(beats, env, all = false) {
   const n = beats.length, fine = beats.map((t) => { const a = env[t - 1] ?? 0, b = env[t], c = env[t + 1] ?? 0, d = a - 2 * b + c; return b > a && b >= c && d < 0 ? t + (0.5 * (a - c)) / d : t; }), much = beats.map((t) => 0.15 + Math.min(4, env[t]));
   const line = (a, b, at) => {
     let own = fine.slice(a, b).map((_, i) => much[a + i]), m = 0, c = 0;
@@ -106,7 +119,7 @@ function evened(beats, env) {
   if (n < 6) return fine;
   const [c, m] = line(0, n, 0), off = fine.map((x, i) => Math.abs(x - c - m * i));
   // (A machine's song is one line from end to end.)
-  if (share(off, 0.9) < 3.2) return fine.map((_, i) => c + m * i);
+  if (all || share(off, 0.9) < 3.2) return fine.map((_, i) => c + m * i);
   return fine.map((_, i) => { const a = clamp(i - 7, 0, Math.max(0, n - 15)); return line(a, Math.min(n, a + 15), i)[0]; });
 }
 
@@ -197,7 +210,8 @@ export function listen(song, parts = null, tell = () => {}) {
   if (beat) { const b = standing(beat.all); for (let t = 0; t < ears.length; t++) ears[t] = 0.5 * ears[t] + b[t]; }
   tell(0.4);
   const pace = paces(ears);
-  let found = evened(beatsOf(ears, pace.at), ears);
+  const struckAt = beatsOf(ears, pace.at), onePace = steady(struckAt, ears);
+  let found = evened(onePace ?? struckAt, ears, !!onePace);
   if (found.length < 2) { const p = pace.at(0); found = [0, 1, 2, 3, 4].map((k) => k * p); }
   // (Who plays between the beats all the time is taken for the beat; but a kick knows.)
   const near = (e, t) => { let y = 0; for (let k = Math.round(t) - 2; k <= Math.round(t) + 2; k++) y = Math.max(y, e[k] ?? 0); return y; };
@@ -207,7 +221,7 @@ export function listen(song, parts = null, tell = () => {}) {
   const [a, b] = [found[1] - found[0], found.at(-1) - found.at(-2)];
   while (found[0] > 0.6 * a) found.unshift(found[0] - a);
   while (found.at(-1) * HOP < frames - 0.3 * b * HOP || found.length < 9) found.push(found.at(-1) + b);
-  const beats = Float64Array.from(found, (t) => t * HOP), many = beats.length - 1;
+  const beats = Float64Array.from(found, (t) => (t + EARLY) * HOP), many = beats.length - 1;
   tell(0.6);
 
   // ---- What it is like in each beat ----

@@ -26,7 +26,7 @@ export function read(score, heard, tree = null) {
   const struckIn = (who, src, len) => { let k = 0; for (const e of tapes[who].strokes) if (e.vel >= 0.3 && e.hit !== "hat" && e.hit !== "ride") { const d = (((e.at - src) % (2 * n)) + 2 * n) % (2 * n); if (d < len - 0.05) k++; } return k; };
   const per = heard.meter * 2 * heard.bars, voicedAt = (src) => heard.voiced[((Math.floor(src / (2 * score.pace.beats)) % per) + per) % per] ?? 0;
   // ---- What the drops are made of, bar by bar ----
-  const rows = new Map(), rowOf = (at) => { const k = Math.floor((at + 1e-6) / n); if (!rows.has(k)) rows.set(k, { says: [], song: [], drums: 0, one: false, back: 0, voice: 0, band: 0, chopped: 0, sung: 0, same: 0, roots: 0 }); return rows.get(k); };
+  const rows = new Map(), rowOf = (at) => { const k = Math.floor((at + 1e-6) / n); if (!rows.has(k)) rows.set(k, { says: [], song: [], drums: 0, known: 0, one: false, back: 0, voice: 0, band: 0, chopped: 0, sung: 0, same: 0, roots: 0 }); return rows.get(k); };
   for (const s of drops) for (let b = 0; b < s.bars; b++) rowOf(s.at + b * n);
   const backs = meter === 4 ? [4, 12] : [4, 8];
   let place = 0;
@@ -45,7 +45,7 @@ export function read(score, heard, tree = null) {
       } else if (c.who === "voice" || c.who === "band") {
         const v = c.who === "voice";
         let sung = 0; for (let x = 0; x < long; x += 1) sung += Math.min(1, voicedAt(src + x)) * Math.min(1, long - x);
-        r[c.who] += long; if ((c.done && c.done !== "moved") || c.len <= 4) r.chopped += v ? sung : 0.6 * long; r.same += v ? sung : 0.6 * long;
+        r[c.who] += long; if (c.len >= 3.9 && !c.rev && !c.semis && !c.rate && !c.stop) r.known += (v ? Math.max(sung, 0.3 * long) : 0.8 * long); if ((c.done && c.done !== "moved") || c.len <= 4) r.chopped += v ? sung : 0.6 * long; r.same += v ? sung : 0.6 * long;
         if (v) r.sung += sung; r.song.push(`${v ? "v" : "b"}${in_.toFixed(1)}:${((src - bar * n) % (4 * n)).toFixed(1)}${c.done ?? ""}`);
       }
       at = to;
@@ -59,14 +59,19 @@ export function read(score, heard, tree = null) {
   // ---- How far it goes down, and how often it comes back ----
   const calm = scenes.filter((s) => s.kind === "breath" || s.kind === "open"), depth = (s) => { const src = Math.floor(s.src / (2 * score.pace.beats)), level = mean(Array.from({ length: 16 }, (_, i) => heard.level[(src + i) % heard.level.length] ?? 0)); return 10 * Math.log10(1e-4 + (level * 10 ** (Math.max(s.mix.band, s.mix.voice - 3) / 20)) ** 2 + (s.name === "half" ? 0.12 : 0) + (s.name === "tape" ? 0.06 : 0)); };
   const lift = calm.length ? 2 - mean(calm.map(depth)) : 0, hushes = scenes.filter((s) => s.hush).length, firsts = drops.filter((s) => s.first).length, kinds = new Set(scenes.map((s) => (s.kind === "drop" ? "" : `${s.kind} ${Array.isArray(s.name) ? s.name.join() : s.name}`)));
-  const one = DARK[tapes.one.kit], two = DARK[tapes.two.kit], sounds = score.basses.map((b) => LOWS[b.sound]);
+  // ---- Is the song still itself, does the bass stand under it, does it go somewhere ----
+  const known = mean(all.map((r) => Math.min(1, r.known / n))), half = (heard.meter * 4 * score.pace.beats) / heard.halves, root = (src) => heard.roots[((Math.floor((src + 1e-6) / half) % heard.roots.length) + heard.roots.length) % heard.roots.length], bands = cuts.filter((c) => c.who === "band");
+  let [stands, asked, b0] = [0, 0, 0]; for (const b of score.basses) if (b.sound !== "own") { while (b0 < bands.length && bands[b0].at + bands[b0].len <= b.at + 1e-6) b0++; const c = bands[b0]; if (c && c.at <= b.at + 1e-6) { asked++; stands += root(c.src + b.at - c.at) === root(b.src); } }
+  const units = drops.map((s) => { let t = ""; for (let b = 0; b < s.bars; b++) { const r = rows.get(Math.floor(s.at / n + 1e-6) + b); t += r.says.join() + r.song.join(); } return t; }), goesOn = new Set(units).size / Math.max(1, units.length);
+  const one = DARK[tapes.one.kit], two = DARK[tapes.two.kit], sounds = score.basses.map((b) => LOWS[b.sound]), over = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
   const dark = clamp(0.5 * (0.6 * one + 0.4 * two) + 0.35 * (sounds.length ? mean(sounds) : 0.4) + 0.2 - 0.03 * score.semis + (score.wear === "copy" ? 0.1 : 0), 0, 1);
   const goods = {
-    dense: within(dense, 0.7, 1.9, 5.5, 9), spine: within(spine, 0.05, 0.42, 0.98, 1.4), fresh: within(fresh, 0.1, 0.5, 1, 2), same: within(1 - most, 0.2, 0.7, 1, 2), there: within(there, 0.25, 0.75, 1, 2), chopped: within(chopped, -0.4, 0.15, 0.75, 1.15),
-    sung: heard.sings ? within(sung, -0.25, 0.3, 1, 2) : 1, lift: within(lift, 0, 7, 16, 30), drops: within(firsts, 0, 2, 5, 9), low: within(score.basses.filter((b) => sceneAt(b.at).kind === "drop").length / Math.max(1, bars), -0.5, 1, 9, 16), turns: within(kinds.size, 1, 4, 20, 30), hush: hushes ? 1 : 0.7,
+    dense: within(dense, 1, 2.4, 4.8, 8), spine: within(spine, 0.2, 0.66, 0.97, 1.25), fresh: within(fresh, 0.1, 0.55, 0.95, 1.6), same: within(1 - most, 0.2, 0.8, 1, 2), there: within(there, 0.4, 0.92, 1, 2), chopped: within(chopped, -0.15, 0.25, 0.62, 1.05),
+    known: within(known, -0.05, 0.42, 0.88, 1.5), stands: asked > 4 ? within(stands / asked, 0.1, 0.85, 1, 2) : 0.8, goesOn: within(goesOn, 0.2, 0.85, 1, 2),
+    sung: heard.sings ? within(sung, -0.12, 0.38, 1, 2) : 1, lift: within(lift, 4, 12, 24, 40), drops: within(firsts, 0, 2, 5, 9), low: within(score.basses.filter((b) => sceneAt(b.at).kind === "drop").length / Math.max(1, bars), -0.5, 1, 9, 16), turns: within(kinds.size, 1, 4, 20, 30), hush: hushes ? 1 : 0.7,
     short: tree ? within(size(tree), 0, 1, 170, 320) : 1,
   };
-  return { quality: together(goods, { spine: 1.5, dense: 1.2, there: 1.3, fresh: 1.2, short: 0.6, hush: 0.6, turns: 0.6 }), goods, dense: clamp(dense / 7, 0, 1), dark, chopped: clamp(chopped, 0, 1), sung: clamp(sung, 0, 1), lift: clamp((lift - 3) / 15, 0, 1) };
+  return { quality: together(goods, { spine: 2, dense: 1.3, there: 1.5, fresh: 1.2, known: 2, stands: 1.2, goesOn: 1.2, short: 0.6, hush: 0.6, turns: 0.6 }), goods, dense: over(dense, 1.5, 5.5), dark: over(dark, 0.4, 0.92), chopped: clamp(chopped, 0, 1), sung: clamp(sung, 0, 1), lift: over(lift, 6, 26) };
 }
 
 // ---- And listens ----
@@ -82,13 +87,15 @@ export function bandsOf(l, r) {
   }
   return rows;
 }
-/** The sharp edges nobody meant, a second: a corner in the sound with quiet on either side. */
-export function clicksOf(l, from = 0, to = l.length) {
+/** The sharp edges nobody meant, a second. */
+export const clicksOf = (l, from = 0, to = l.length) => (cornersOf(l, from, to).length * RATE) / Math.max(1, to - from);
+/** Where they are: a corner in the sound with quiet on either side, or one that stands far over all about it. */
+export function cornersOf(l, from = 0, to = l.length) {
   const M = 24, n = Math.floor((to - from) / M), tops = new Float32Array(n), means = new Float32Array(n);
   for (let k = 0; k < n; k++) { let [top, sum] = [0, 0]; for (let i = from + k * M; i < from + (k + 1) * M; i++) { const d = Math.abs((l[i - 1] ?? 0) - 2 * l[i] + (l[i + 1] ?? 0)); if (d > top) top = d; sum += d; } tops[k] = top; means[k] = sum / M; }
-  let many = 0;
-  for (let k = 8; k < n - 8; k++) if (tops[k] > 0.035) { const a = Math.max(means[k - 2], means[k - 3], means[k - 5], means[k - 7]), b = Math.max(means[k + 2], means[k + 3], means[k + 5], means[k + 7]); if (tops[k] > 14 * (a + 2e-4) && tops[k] > 14 * (b + 2e-4)) { many++; k += 4; } }
-  return many / (n * M / RATE);
+  const at = [];
+  for (let k = 8; k < n - 8; k++) if (tops[k] > 0.035) { const a = Math.max(means[k - 2], means[k - 3], means[k - 5], means[k - 7]), b = Math.max(means[k + 2], means[k + 3], means[k + 5], means[k + 7]); let round = 0; for (let j = 2; j <= 7; j++) round = Math.max(round, tops[k - j], tops[k + j]); if ((tops[k] > 14 * (a + 2e-4) && tops[k] > 14 * (b + 2e-4)) || (tops[k] > 0.25 && tops[k] > 2.8 * round)) { at.push(from + k * M); k += 4; } }
+  return at;
 }
 /** Twelve notes, as loud as each is from one sample to another. */
 function chromaOf(l, r, spans) {
@@ -141,10 +148,10 @@ export function listenTo({ l, r, meters }, score, [from, to], cloth) {
   const lane = (who) => { const x = meters[who].slice(Math.floor(a / step), Math.ceil(b / step)); return 10 * Math.log10(1e-9 + mean(x.map((v) => v * v))); }, drums = lane("drums");
   const seen = { on, firm, late, low: part(0, 2), mud: part(3, 5), top: part(7, 10), crest: blocks ? peaks / blocks : 0, move, clicks: 0.5 * (clicksOf(l, a, b) + clicksOf(r, a, b)), same: same.length ? mean(same) : 0, twin: same.length ? Math.max(...same) : 0, holes: hole / (tb - ta || 1), loud, lift: before === null ? 9 : loud - before, song, voice: lane("voice") - drums, band: lane("band") - drums, bass: lane("low") - drums, strikes: strikes / beats };
   const goods = {
-    beat: Math.min(within(firm, 0.02, 0.2, 1, 2), within(late, -30, -11, 13, 32)), mud: within(seen.mud, -40, -22, -5.5, -1.5), thin: within(seen.low, -16, -7, -0.7, -0.05), flat: Math.min(within(seen.crest, 4, 8, 25, 40), within(move, 0.8, 2.6, 12, 24)), clicks: within(seen.clicks, -1, 0, 0.8, 4),
-    same: Math.min(within(seen.same, -1, -0.5, 0.8, 0.98), within(1 - mean(same.map((x) => +(x > 0.985))), 0, 0.75, 1, 2)), holes: within(seen.holes, -1, 0, 0.03, 0.2), unlike: cloth && looks > 3 ? within(song, -0.03, 0.12, 2, 3) : 1, lift: within(seen.lift, 0, 4, 22, 40),
-    voice: within(Math.max(seen.voice, seen.band - 1), -24, -12, 4, 14), drums: within(Math.max(seen.voice, seen.band), -40, -30, 1, 9), harsh: within(seen.top, -40, -20, -5, -1.5), dense: within(seen.strikes, 0.5, 1.6, 7, 11),
+    beat: Math.min(within(firm, 0.02, 0.2, 1, 2), within(late, -27, -17, 6, 21)), mud: within(seen.mud, -40, -22, -5.5, -1.5), thin: within(seen.low, -15, -7, -2.4, -0.4), flat: Math.min(within(seen.crest, 4, 8, 25, 40), within(move, 0.8, 2.6, 12, 24)), clicks: within(seen.clicks, -1, 0, 0.8, 4),
+    same: Math.min(within(seen.same, -1, -0.5, 0.8, 0.98), within(1 - mean(same.map((x) => +(x > 0.985))), 0, 0.75, 1, 2)), holes: within(seen.holes, -1, 0, 0.03, 0.2), unlike: cloth && looks > 3 ? within(song, -0.03, 0.17, 2, 3) : 1, lift: within(seen.lift, 0, 6, 22, 40),
+    voice: within(Math.max(seen.voice, seen.band), -20, -5.5, 3, 12), drums: within(Math.max(seen.voice, seen.band), -40, -30, 1, 9), harsh: within(seen.top, -40, -20, -5, -1.5), dense: within(seen.strikes, 0.5, 1.6, 7, 11),
   };
   const worst = Object.keys(goods).reduce((x, y) => (goods[y] < goods[x] ? y : x));
-  return { quality: together(goods, { beat: 1.6, unlike: 1.3, clicks: 1.2, same: 1.2, lift: 1.1, dense: 0.6, thin: 0.7, harsh: 0.7 }) * clamp(goods[worst] * 2.5, 0.1, 1), goods, worst, said: goods[worst] < 0.4 ? WRONG[worst] : "", seen };
+  return { quality: together(goods, { beat: 1.8, unlike: 2.4, clicks: 1.2, same: 1.2, lift: 1.3, voice: 1.4, dense: 0.6, thin: 0.7, harsh: 0.7 }) * clamp(goods[worst] * 2.5, 0.1, 1), goods, worst, said: goods[worst] < 0.4 ? WRONG[worst] : "", seen };
 }

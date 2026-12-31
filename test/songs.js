@@ -1,7 +1,7 @@
 // node test/songs.js LANTERN GENRE NUMBER SEED...: remixes of a whole song, measured, and kept as WAVs in out/listen: what was heard of the song against what is known of it, and of each remix what an ear would notice.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { made } from "../bakeoff.js";
-import { clicksOf, listenTo } from "../breed/critic.js";
+import { clicksOf, cornersOf, listenTo } from "../breed/critic.js";
 import { loudnessOf, wavOf } from "../play/render.js";
 import { listen } from "../song/listen.js";
 import { lantern } from "./lantern.js";
@@ -30,6 +30,8 @@ for (const seed of seeds.map(Number)) {
   const h = followed(l, r, score.pace.tempo);
   print(`EAR ${name} ${seed}: drops ${loudnessOf(l, r, drops).toFixed(1)} LUFS, breaths ${calm.length ? loudnessOf(l, r, calm).toFixed(1) : "none"}; peak ${top.toFixed(3)}; clicks ${clicksOf(l).toFixed(2)} a second, the song itself ${clicksOf(song.l).toFixed(2)}; holes over 0.7 s ${hole}; its beat is found at ${h.bpm.toFixed(1)}, made at ${score.pace.tempo.toFixed(1)}, sure ${h.sure.toFixed(2)}; named ${named(l, r, score.semis, own, decoy).toFixed(2)}; unlike those before ${past.map((p) => apart(p, { l, r }).toFixed(2)).join(" ")}`);
   print(`DROPS ${name} ${seed}: ${score.drops.map((d) => { const from = Math.max(0, d - 2 * score.n), to = Math.min(score.long, from + 8 * score.n), a = at(from), b = Math.min(l.length, at(to)); if (to - from < 5 * score.n) return "short"; const j = listenTo({ l: l.subarray(a, b), r: r.subarray(a, b), meters: Object.fromEntries(["voice", "band", "drums", "low"].map((k) => [k, best.sounds?.[k] ?? new Float32Array(140).fill(0.1)])) }, score, [from, to], bench.cloth(score)); return `${j.quality.toFixed(2)}${j.said ? ` (${j.said})` : ""}`; }).join(", ")}; levels ${Object.entries(best.judged.seen).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(" ")}`);
+  const near = {}; for (const c of cornersOf(l)) { const t = c / score.pace.step, by = [...score.cuts.flatMap((q) => [[q.at, `${q.who} ${q.done ?? "begins"}`], [q.at + q.len, `${q.who} ${q.done ?? ""} ends`]]), ...score.strokes.map((q) => [q.at, `${q.kit} ${q.hit}`]), ...score.basses.map((q) => [q.at, `bass ${q.sound}`])].filter(([a]) => Math.abs(a - t) * score.pace.step < 200).map(([, w]) => w); const k = [...new Set(by)].sort().join(" + ") || "nobody"; near[k] = (near[k] ?? 0) + 1; }
+  print(`CORNERS ${name} ${seed}: ${Object.entries(near).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${v} ${k}`).join("; ")}`);
   past.push({ l, r });
 }
 writeFileSync(`out/listen/${name}.txt`, lines.join("\n"));

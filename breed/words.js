@@ -72,7 +72,7 @@ export const PRIOR = {
   "Beat:amen": 3, "Beat:think": 2, "Beat:funky": 2, "Beat:half": 0.4, "Beat:floor": 0.4, "Beat:march": 0.6, "Beat:bare": 0.5, "Pace:near": 2, "Pitch:with": 2, "Pitch:down": 0.5,
   "Trick:roll": 2, "Trick:stairs": 2, "Trick:gap": 0.7, "Trick:crush": 0.7, "Trick:slow": 0.7, "Trick:thrown": 0.7, "Times:12": 0.4, "Times:2": 0.7,
   "Voice:whole": 1.5, "Voice:cut": 2, "Voice:call": 2.5, "Voice:gone": 0.4, "Voice:said": 0.7, "Band:cut": 2, "Band:whole": 1.3, "Which:one": 2, "Which:two": 1.5, "Tops:none": 0.6, "Tops:hats": 2,
-  "Arcs:more": 3, "Units:then": 2.5, "Unit:unit": 5, "Unit:naked": 0.6, "Unit:half": 0.5, "Arc:arc": 3, "Where:hook": 2, "Where:next": 2, "Open:cold": 0.5, "Rise:rise": 3, "Hush:0": 0.7,
+  "Arcs:more": 3, "Units:then": 2.5, "Unit:unit": 5, "Unit:naked": 0.6, "Unit:half": 0.5, "Arc:arc": 3, "Where:hook": 2, "Where:next": 2, "Open:cold": 0.5, "Rise:rise": 3, "Hush:0": 0.7, "Hush:3": 0.3,
   "Wear:clean": 1.5, "Weight:even": 2, "Long:8": 0.8, "Calm:voice": 1.5, "Sound:808": 1.5, "Sound:reese": 1.3,
 };
 

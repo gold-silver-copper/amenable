@@ -6,7 +6,7 @@ import { Band } from "../sound/drums.js";
 import { between } from "../sound/tape.js";
 
 /** How loud a tape is where it is loud: 20 ms of it, by the mean of its squares. */
-const LOUD = 0.2;
+const LOUD = 0.18;
 const kept = new Map(), MOST = 40;
 
 /** `{ kit, strokes, bpm }` as `[left, right]`, `2 * n` sixteenths of `step` samples, and a few more of its beginning. `worn` is how often it was copied, 0 to 2. */
@@ -22,7 +22,7 @@ export function record({ kit, strokes, bpm }, step, n, worn = 0) {
   for (const e of all) { go(Math.min(len, e.f)); band.note(e); }
   go(len);
   // Into a tired compressor, and onto tape.
-  const fall = keep(0.09, RATE), rise = keep(0.002, RATE), hiss = new Noise(9), tops = [0, 1].map(() => new Svf(RATE, 17500 - 5200 * worn, 0.7)), floor = [0, 1].map(() => new Biquad(RATE, "high", 38, 0.7));
+  const fall = keep(0.09, RATE), rise = keep(0.002, RATE), hiss = new Noise(9), tops = [0, 1].map(() => new Svf(RATE, 17500 - 5200 * worn, 0.7)), floor = [0, 1].map(() => new Biquad(RATE, "high", 46, 0.7));
   let level = 0;
   for (let i = 0; i < len; i++) {
     const x = Math.max(Math.abs(L[i]), Math.abs(R[i]));

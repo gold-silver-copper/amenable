@@ -10,7 +10,7 @@ import { record } from "./record.js";
 
 const BLOCK = 240;
 /** How loud each is where it is loud, before the last machine: voice and band against what is loud in the song, a bass while it sounds. */
-const LEVEL = { voice: 0.17, band: 0.15, own: 0.12, low: 0.15 };
+const LEVEL = { voice: 0.25, band: 0.25, own: 0.14, low: 0.12 };
 /** How loud a drop is at last (LUFS, nearly), and the highest a sample may be. */
 const DROP = -9, CEILING = 0.93;
 /** What the weight of a remix adds, in dB. */
@@ -65,7 +65,7 @@ export function* playing(score, heard, cloth, [from, to] = [0, score.long]) {
   const { step } = score.pace, start = Math.round(from * step), frames = Math.round(to * step) - start, [outL, outR] = pair(frames), weigh = WEIGHTS[score.weight], worn = { clean: 0, worn: 1, copy: 2 }[score.wear];
   const f = (x) => Math.round(x * step) - start, song = { voice: LEVEL.voice / heard.loudVoice, band: LEVEL.band / heard.loud, own: LEVEL.own / heard.loud };
   // (A singer who is hardly there is not made louder than the band he is in.)
-  song.voice = Math.min(song.voice, 2.2 * song.band);
+  song.voice = Math.min(song.voice, 1.8 * song.band);
 
   // ---- Who begins what, and when ----
   const lanes = Object.fromEntries(["voice", "thrown", "band", "own", "one", "two", "thin", "under"].map((k) => [k, { on: [], out: pair(BLOCK) }])), starts = [], tapes = {};
