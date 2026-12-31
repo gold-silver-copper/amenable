@@ -20,7 +20,7 @@ const filled = (words, s) => words.reduce((n, w) => n + Math.min(w.n, s.f + s.n 
 test("a pace that hardly bends it", () => { for (let bpm = 70; bpm <= 160; bpm += 0.7) { const { tempo, speed, semis } = fit(bpm, random("x")); assert.ok(tempo >= 160 && tempo <= 206); assert.ok(speed > 0.8 && speed < 1.32, `${bpm}: ${speed}`); assert.ok(Math.abs(12 * Math.log2(speed) - semis) < 3.6); } });
 test("a remix goes the way its track goes: its parts in their order, loud where it is loud", () => {
   for (const name of ["song", "slow", "drifts"]) for (let take = 1; take <= 6; take++) {
-    const heard = TRACKS[name], score = write(heard, take), own = score.scenes.filter((s) => !/rise|cold|end/.test(s.name)), what = `${name}, take ${take}: ${score.scenes.map((s) => `${s.name}@${s.from}`).join(" ")}`;
+    const heard = TRACKS[name], score = write(heard, take), own = score.scenes.filter((s) => !/rise|cold|end|intro/.test(s.name)), what = `${name}, take ${take}: ${score.scenes.map((s) => `${s.name}@${s.from}`).join(" ")}`;
     own.forEach((s, i) => { if (i) assert.ok(s.from >= own[i - 1].from, what); });
     const loud = (s) => { let e = 0; for (let b = 0; b < 8; b++) e += heard.loud[heard.cell(heard.within(4 * s.from + b))] ** 2; return e; };
     assert.ok(loud(of(score, "all")[0]) > loud(of(score, "still")[0]), what);

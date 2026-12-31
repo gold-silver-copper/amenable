@@ -327,6 +327,8 @@ function keyOf(chroma, bass) {
 
 // ---- All of it ----
 
+/** How much it counts for the first beat that the parts of a song begin with it. */
+export const PARTS = 3;
 /**
  * How many beats its bars have, four or three, and which is the first: something low falls on it, the notes change with it, and in
  * four what cracks does so one and three beats later. It is in three if every third beat stands out from the others much more
@@ -341,8 +343,22 @@ function barsOf(seen, chroma, beats) {
     const two = (k) => chroma[k].map((x, i) => x + chroma[k + 1][i]);
     turns.push(b > 1 && b + 1 < many ? 1 - like(two(b), two(b - 2)) : 0);
   }
+  // Where it is suddenly louder or softer for two bars a part of it begins; and parts begin with a bar, whatever the drums do in it.
+  const power = new Float64Array(many + 1), jumps = [];
+  for (let b = 0; b < many; b++) { let e = 0; for (let t = Math.round(beats[b] / HOP); t < beats[b + 1] / HOP; t++) e += (seen.rms[t] ?? 0) ** 2; power[b + 1] = power[b] + e; }
+  const jump = (b) => (b < 8 || b + 8 > many ? 0 : Math.abs(10 * Math.log10((power[b + 8] - power[b] + 1e-4) / (power[b] - power[b - 8] + 1e-4))));
+  for (let b = 8; b + 8 <= many; b++) { const x = jump(b); let top = x > 1.5; for (let d = -6; d <= 6 && top; d++) if (jump(b + d) > x) top = false; if (top) jumps.push([b, Math.min(8, x)]); }
+  // So with its chords: where for two bars there are others than before. (But a tune often leads into its bar, and comes a beat before it.)
+  const moves = [], sum = (a, z) => { const v = new Float32Array(12); for (let k = a; k < z; k++) for (let i = 0; i < 12; i++) v[i] += chroma[k][i]; return v; }, news = Float32Array.from({ length: many }, (_, b) => (b < 8 || b + 8 > many ? 0 : 1 - like(sum(b, b + 8), sum(b - 8, b))));
+  for (let b = 8; b + 8 <= many; b++) if (news[b] > 0.06 && news.subarray(Math.max(0, b - 6), b + 7).every((x) => x <= news[b])) moves.push([b, Math.min(4, 12 * news[b])]);
+  const parts = (meter, first) => {
+    let [on, all] = [0, 8];
+    for (const [b, x] of jumps) { all += x; if ((b - first + meter) % meter === 0) on += x; }
+    for (const [b, x] of moves) { const from = (b - first + meter) % meter; all += x; on += from === 0 ? x : from === meter - 1 ? 0.6 * x : 0; }
+    return on / all;
+  };
   const about = (all, meter, first) => { let [on, n, off, m] = [0, 0, 0, 0]; all.forEach((x, b) => { if ((b - first + meter) % meter === 0) { on += x; n++; } else { off += x; m++; } }); return on / Math.max(1, n) - off / Math.max(1, m); };
-  const best = (meter) => { const all = Array.from({ length: meter }, (_, first) => about(low, meter, first) + 5 * about(turns, meter, first) + (meter === 4 ? 0.4 * (about(crack, 4, (first + 1) % 4) + about(crack, 4, (first + 3) % 4)) : 0)), first = all.indexOf(Math.max(...all)); return { meter, first, much: all[first] }; };
+  const best = (meter) => { const all = Array.from({ length: meter }, (_, first) => about(low, meter, first) + 5 * about(turns, meter, first) + (meter === 4 ? 0.4 * (about(crack, 4, (first + 1) % 4) + about(crack, 4, (first + 3) % 4)) : 0) + PARTS * parts(meter, first)), first = all.indexOf(Math.max(...all)); return { meter, first, much: all[first] }; };
   const four = best(4), three = best(3);
   return many > 24 && three.much > 0.35 && three.much > 1.5 * four.much ? three : four;
 }

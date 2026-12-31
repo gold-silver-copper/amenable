@@ -239,8 +239,10 @@ export function* render(score, heard, track, { only = ["source", "drums", "bass"
     if (kind) trims.low[kind] = much; else trims[bus] = much;
   }
   const { L, R, meters } = yield* within(mixed(score, { ...all, trims }), 0.42, 0.86), frames = score.frames + EDGE;
-  yield* within(mastered(L, R), 0.86, 1);
-  return { l: L.subarray(EDGE, frames), r: R.subarray(EDGE, frames), meters };
+  // (A song of today is brighter than a break and what is left of it: the remix is made nearly as bright as it was, if it was the brighter.)
+  const lift = clamp(0.8 * (brightness(track.l, track.r) - brightness(L, R)), 0, 6);
+  yield* within(mastered(L, R, lift), 0.86, 1);
+  return { lift, l: L.subarray(EDGE, frames), r: R.subarray(EDGE, frames), meters };
 }
 
 /** All buses together, before the master: `{ L, R, meters }`. */
@@ -319,17 +321,25 @@ export function loudness(l, r) {
   return Math.sqrt(loud.reduce((a, b) => a + b, 0) / loud.length) || 0;
 }
 
-/** What is done to the whole, in place: as loud as every other remix, a glue, a soft edge, and a limiter that looks ahead. The end is let go. */
-export function* mastered(L, R) {
+/** How bright a sound is: what lies over 5 kHz against what lies from 300 Hz to there, in dB. (A quarter of it is looked at.) */
+export function brightness(l, r) {
+  const over = new Biquad(RATE, "high", 5000), under = new Biquad(RATE, "low", 5000), floor = new Biquad(RATE, "high", 300);
+  let [top, mid] = [1e-9, 1e-9];
+  for (let at = 0; at + 4800 <= l.length; at += 19200) for (let i = at; i < at + 4800; i++) { const x = l[i] + r[i]; top += over.run(x) ** 2; mid += floor.run(under.run(x)) ** 2; }
+  return 10 * Math.log10(top / mid);
+}
+
+/** What is done to the whole, in place: `lift` dB more over 5 kHz, as loud as every other remix, a glue, a soft edge, and a limiter that looks ahead. The end is let go. */
+export function* mastered(L, R, lift = 0) {
   const n = L.length, gain = LOUD / Math.max(1e-4, loudness(L, R)), ahead = 144, back = keep(0.07, RATE), ease = keep(0.0007, RATE), rise = keep(0.012, RATE), fall = keep(0.16, RATE);
-  const lows = [new Svf(RATE, 26), new Svf(RATE, 26)], narrow = new Biquad(RATE, "high", 110, Math.SQRT1_2), past = new Float64Array(6), [l, r] = [new Float32Array(ahead), new Float32Array(ahead)];
+  const lows = [new Svf(RATE, 26), new Svf(RATE, 26)], narrow = new Biquad(RATE, "high", 110, Math.SQRT1_2), shelves = [new Biquad(RATE, "shelf", 5000, 0.7, lift), new Biquad(RATE, "shelf", 5000, 0.7, lift)], past = new Float64Array(6), [l, r] = [new Float32Array(ahead), new Float32Array(ahead)];
   let [level, limit, now, held] = [0, 1, 1, 0];
   // (What lies half way between two samples can be higher than both.)
   const half = (x, at) => { const y = Math.abs(0.5625 * (past[at + 1] + past[at + 2]) - 0.0625 * (past[at] + x)) * 1.03; past[at] = past[at + 1]; past[at + 1] = past[at + 2]; past[at + 2] = x; return y; };
   for (let i = 0; i < n + ahead; i++) {
     const x = i < n ? L[i] * gain : 0, y = i < n ? R[i] * gain : 0, mid = 0.5 * (x + y), side = narrow.run(0.5 * (x - y));
     lows[0].run(mid + side); lows[1].run(mid - side);
-    let [a, b] = [lows[0].high, lows[1].high];
+    let [a, b] = [shelves[0].run(lows[0].high), shelves[1].run(lows[1].high)];
     const top = Math.max(Math.abs(a), Math.abs(b));
     level = top + (level - top) * (top > level ? rise : fall);
     const glue = level > 0.4 ? (level / 0.4) ** -0.35 : 1;

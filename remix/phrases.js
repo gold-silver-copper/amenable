@@ -99,6 +99,9 @@ export function journey(rand, found, long, bars) {
   const scenes = parts.map(({ phrases }, i) => {
     const name = i === first ? "hook" : i === last ? "all" : i === still ? "still" : i === 0 ? "intro" : i === n - 1 ? "end" : i < first ? "verse" : under[i] > -2.5 ? strong[a++ % 4] : soft[b++ % 4];
     // (A breath is short, and the last drop is not.)
+    // (Many a song comes out of nothing and goes back there. A remix begins with what can be heard, and ends with its hook.)
+    if (under[i] < -11 && name === "intro") return { name, phrases: parts[still].phrases.slice(0, 1) };
+    if (under[i] < -11 && name === "end") return { name, phrases: parts[first].phrases.slice(0, 2) };
     if (name === "still" || name === "intro" || name === "end") return { name, phrases: phrases.slice(0, 2) };
     return { name, phrases: name === "all" ? Array.from({ length: Math.max(4, phrases.length) }, (_, k) => phrases[k % phrases.length]) : phrases };
   });
