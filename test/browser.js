@@ -80,6 +80,8 @@ try {
   const long = await wav(song()), row = (i, what) => b.run((i, what) => document.querySelectorAll(`#songs li:nth-child(${i}) .${what}`)[0].click(), i, what);
   if ((await state()).paused) await click("play");
   await until((s) => !s.paused && s.at > 0, 4000);
+  // (Over and over: it may be done before they are.)
+  await b.run(() => { document.getElementById("sound").loop = true; });
   await give("one.wav", round); await give("two.wav", long);
   // (Unpacking what it is given is this test's own work, and holds the page up.)
   await b.run(() => new Promise((done) => setTimeout(() => { globalThis.gap = 0; done(); }, 50)));
@@ -89,7 +91,7 @@ try {
   const both = await until((s) => s.ready === 3 && !s.busy);
   check("they are done one after another, and it is still there", both && both.name === "round" && both.take === 1 && /ready/.test(both.say), JSON.stringify(both ?? await state()));
   check("and the page was not held up", await b.run(() => gap) < 250, `${(await b.run(() => gap)).toFixed(0)} ms`);
-  await b.run(() => { const s = document.getElementById("sound"); s.play(); s.currentTime = s.duration - 0.3; });
+  await b.run(() => { const s = document.getElementById("sound"); s.loop = false; s.play(); s.currentTime = s.duration - 0.3; });
   check("when it is over the next begins", await until((s) => s.name === "one" && !s.paused && s.at > 0, 6000));
   await row(3, "pick");
   check("a song is heard when it is pressed", await until((s) => s.name === "two" && !s.paused && s.same, 4000));
@@ -121,6 +123,13 @@ try {
   await give("one.wav", long); await until((s) => s.state === "working", 2000); await wait(900); await click("cancel");
   await wait(1500);
   check("what is called off stays off", (await state()).state === "empty");
+  await give("one.wav", long);
+  check("the net is at work", (await until((s) => /apart/i.test(s.stage))) !== null);
+  await wait(1500); await click("cancel"); await wait(500);
+  check("it can be called off in the middle of that", (await state()).state === "empty");
+  await give("round.wav", round);
+  check("and the next song is remixed", (await until((s) => s.state === "ready"))?.take === 1);
+  await b.run(() => { globalThis.confirm = () => true; document.getElementById("clear").click(); document.querySelector("#songs .off")?.click(); });
   if (mp3) {
     t = Date.now();
     await give("song.mp3", readFileSync(mp3));

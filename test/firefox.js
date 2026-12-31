@@ -32,7 +32,11 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
     waiting.delete(m.id);
     m.type === "error" ? no?.(new Error(`${m.error}: ${m.message}`)) : done?.(m.result);
   };
-  const send = (method, params = {}) => new Promise((done, no) => { waiting.set(++id, [done, no]); socket.send(JSON.stringify({ id, method, params })); });
+  // (A page that stands still answers nothing, and would be waited for for ever.)
+  const send = (method, params = {}) => new Promise((done, no) => {
+    const late = setTimeout(() => no(new Error(`firefox has not answered ${method} for a minute`)), 60000);
+    waiting.set(++id, [(x) => { clearTimeout(late); done(x); }, (x) => { clearTimeout(late); no(x); }]); socket.send(JSON.stringify({ id, method, params }));
+  });
   await send("session.new", { capabilities: {} });
   await send("session.subscribe", { events: ["log.entryAdded"] });
   const { contexts: [{ context }] } = await send("browsingContext.getTree");
@@ -67,7 +71,9 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
     async close() {
       const gone = new Promise((done) => child.once("exit", done));
       await send("browser.close").catch(() => child.kill());
+      const late = setTimeout(() => child.kill("SIGKILL"), 20000);
       await gone;
+      clearTimeout(late);
       rmSync(profile, { recursive: true, force: true });
     },
   };

@@ -1,15 +1,26 @@
-// The net at work, in a worker of its own: so that whoever asked can go on listening, and can end it in the middle of anything. It is told
-// `{ l, r }`, a track at 48 kHz, says `{ part }` as it goes, and at last `{ vl, vr, dl, dr }` (parts.js), or `{ wrong }`.
+// The net at work, in a worker of its own: so that whoever asked can go on listening. It is told `{ id, l, r }`, a track at 48 kHz, says
+// `{ id, part }` as it goes, and at last `{ id, vl, vr, dl, dr }` (parts.js), or `{ id, wrong }`. Told of another id, or of none, it leaves
+// what it is at after the piece it has in hand, and says `{ id, stopped }`.
 import { apart } from "./parts.js";
 
-const beside = (path) => new URL(path, import.meta.url).href;
+const beside = (path) => new URL(path, import.meta.url).href, LEFT = Symbol("left");
+const door = new MessageChannel(), waiting = [];
+door.port1.onmessage = () => waiting.shift()();
+/** Lets whatever message has come be read. */
+const breath = () => new Promise((done) => { waiting.push(done); door.port2.postMessage(0); });
+let last = null, net = null;
 onmessage = async ({ data }) => {
+  const { id } = data;
+  last = id;
+  if (id === null) return;
+  const still = async () => { await breath(); if (id !== last) throw LEFT; };
   try {
-    postMessage({ part: 0 });
-    const run = await netOf(beside("../models/scnet-small.onnx"));
-    const { vl, vr, dl, dr } = await apart(data, run, (part) => postMessage({ part }));
-    postMessage({ vl, vr, dl, dr }, [vl.buffer, vr.buffer, dl.buffer, dr.buffer]);
-  } catch (error) { postMessage({ wrong: String(error?.message ?? error) }); }
+    postMessage({ id, part: 0 });
+    const run = await (net ??= netOf(beside("../models/scnet-small.onnx")));
+    const { vl, vr, dl, dr } = await apart(data, async (spec) => { await still(); return run(spec); }, (part) => postMessage({ id, part }));
+    await still();
+    postMessage({ id, vl, vr, dl, dr }, [vl.buffer, vr.buffer, dl.buffer, dr.buffer]);
+  } catch (error) { postMessage(error === LEFT ? { id, stopped: true } : { id, wrong: String(error?.message ?? error) }); }
 };
 /** The net, ready to be run. (On several processors where a page may have them, which is where it is shut off from all others.) */
 async function netOf(model) {
