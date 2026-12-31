@@ -2,6 +2,8 @@
 name: CI
 on:
   workflow_dispatch:
+    inputs:
+      calibrate: { type: boolean, default: false, description: "What a score tells of its sound: fit it anew, and nothing else but the laws" }
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -19,6 +21,7 @@ jobs:
       - run: npm test
   # Remixes of whole songs of Lantern's, of which everything is known: measured, and kept to be listened to.
   songs:
+    if: ${{ !inputs.calibrate }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -45,6 +48,7 @@ jobs:
         with: { name: listen, path: out/listen, retention-days: 30, if-no-files-found: ignore }
   # Is the search better than chance, by the critic and by what he does not know?
   search:
+    if: ${{ !inputs.calibrate }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -57,6 +61,7 @@ jobs:
           seq 0 3 | xargs -P 4 -I{} node --max-old-space-size=3800 test/compare.js /tmp/lantern {}
           node test/compare.js /tmp/lantern
   page:
+    if: ${{ !inputs.calibrate }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -77,3 +82,20 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: page, path: "out/*.png", retention-days: 30, if-no-files-found: ignore }
+  # (Songs that are used for nothing else: what is learnt from them is tried on others.)
+  calibrate:
+    if: ${{ inputs.calibrate }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
+      - run: |
+          printf '%s\n' "trap 7" "black-metal 1" "dungeon-synth 2" "witch-house 4" "breakcore 2" "dubstep 1" "breakstep 2" "baroque 2" |
+            xargs -P 4 -I{} sh -c 'set -- {}; node --max-old-space-size=3800 test/calibrate.js /tmp/lantern "$1" "$2" 220'
+          node test/calibrate.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: calibrate, path: out/calibrate, retention-days: 30, if-no-files-found: ignore }

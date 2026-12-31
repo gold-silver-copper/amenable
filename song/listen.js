@@ -215,8 +215,10 @@ export function listen(song, parts = null, tell = () => {}) {
   if (found.length < 2) { const p = pace.at(0); found = [0, 1, 2, 3, 4].map((k) => k * p); }
   // (Who plays between the beats all the time is taken for the beat; but a kick knows.)
   const near = (e, t) => { let y = 0; for (let k = Math.round(t) - 2; k <= Math.round(t) + 2; k++) y = Math.max(y, e[k] ?? 0); return y; };
-  const on = (e, off) => mean(found.slice(0, -1).map((t, i) => near(e, t + off * (found[i + 1] - t)))), firm = (off) => on(low, off) * 1.2 + on(ears, off) * 0.5 + on(crack, off) * 0.4;
-  if (firm(0.5) > 1.2 * firm(0)) found = found.slice(0, -1).map((t, i) => 0.5 * (t + found[i + 1]));
+  const on = (e, off) => mean(found.slice(0, -1).map((t, i) => near(e, t + off * (found[i + 1] - t)))), turn = (off) => Math.max(...[0, 1, 2, 3].map((p) => mean(found.slice(0, -1).map((t, i) => (i % 4 === p ? near(ears, t + off * (found[i + 1] - t)) + near(low, t + off * (found[i + 1] - t)) : -1)).filter((v) => v >= 0))));
+  // (And of all places in a bar the one has most in it.)
+  const firm = (off) => on(low, off) * 0.8 + on(ears, off) * 0.5 + on(crack, off) * 0.8 + 0.8 * turn(off);
+  if (firm(0.5) > 1.06 * firm(0)) found = found.slice(0, -1).map((t, i) => 0.5 * (t + found[i + 1]));
   // To both ends of the song, and past them.
   const [a, b] = [found[1] - found[0], found.at(-1) - found.at(-2)];
   while (found[0] > 0.6 * a) found.unshift(found[0] - a);

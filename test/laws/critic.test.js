@@ -11,10 +11,10 @@ import { random } from "../../sound/random.js";
 import { song, waltz } from "../tracks.js";
 import { PLANTED } from "../planted.js";
 
-const bench = (() => { const x = song({ bpm: 118 }); return new Bench(x, null, listen(x)); })(), archive = search(bench.heard, { seed: 3, budget: 300 }), good = archive.corners(6).map((x) => ({ x, tried: bench.tried(x.tree) }));
+const bench = (() => { const x = song({ bpm: 118 }); return new Bench(x, null, listen(x)); })(), archive = search(bench.heard, { seed: 3, budget: 300 }), all = archive.corners(14).map((x) => ({ x, tried: bench.tried(x.tree) })), good = all.filter(({ tried }) => tried.judged.quality > 0.6).slice(0, 6);
 const other = (() => { const x = waltz(140); return { l: x.l, r: x.r }; })();
 
-test("what the search gives sounds, and the numbers are said", (t) => { for (const { tried: { judged } } of good) t.diagnostic(`${judged.quality.toFixed(2)} ${judged.said || "well"} ${JSON.stringify(Object.fromEntries(Object.entries(judged.seen).map(([k, v]) => [k, +v.toFixed(2)])))}`); assert.ok(good.filter(({ tried }) => tried.judged.quality > 0.4).length >= 4); });
+test("what the search gives sounds, and the numbers are said", (t) => { for (const { tried: { judged } } of good) t.diagnostic(`${judged.quality.toFixed(2)} ${judged.said || "well"} ${JSON.stringify(Object.fromEntries(Object.entries(judged.seen).map(([k, v]) => [k, +v.toFixed(2)])))}`); t.diagnostic(`${all.filter(({ tried }) => tried.judged.quality > 0.6).length} of ${all.length} pass`); assert.equal(good.length, 6); });
 for (const [name, spoil] of Object.entries(PLANTED)) test(`he hears it: ${name}`, (t) => {
   let heard = 0; const said = [];
   for (const { tried } of good) { const { l, r, score, span, judged } = tried, bad = spoil({ l, r, meters: { voice: new Float32Array(300).fill(0.05), band: new Float32Array(300).fill(0.05), drums: new Float32Array(300).fill(0.1), low: new Float32Array(300).fill(0.05) } }, score.pace.step, score.n, { l: Float32Array.from(l, (_, i) => other.l[i % other.l.length] * 2), r: Float32Array.from(r, (_, i) => other.r[i % other.r.length] * 2) }), now = listenTo(bad, score, span, bench.cloth(score)); heard += now.quality < 0.75 * judged.quality; said.push(`${judged.quality.toFixed(2)}>${now.quality.toFixed(2)} ${now.worst}`); }
