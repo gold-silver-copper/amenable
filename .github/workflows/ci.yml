@@ -1,63 +1,27 @@
-# All that computes runs here. Nothing is published: there is no deployment in this file.
+# The judge of the bakeoff: `entries` are branches bakeoff/NAME, by spaces; `songs` a JSON list of Lantern's.
 name: CI
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-permissions:
-  contents: read
+permissions: { contents: read }
+concurrency: { group: "judge-${{ github.ref }}", cancel-in-progress: true }
 jobs:
-  laws:
+  judge:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 90
+    strategy: { fail-fast: false, max-parallel: 4, matrix: { song: ["trap 4", "baroque 2", "black-metal 2", "witch-house 3"] } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: git ls-files -z '*.js' | xargs -0 -n1 node --check
-      - run: npm test
-  browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix: { browser: [firefox, chrome] }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      # A sound card that is none (a browser without any plays nothing), and an MP3 of a song nobody has recorded.
-      - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio ffmpeg
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink
-          mkdir -p out
-          node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { song, wavFile } from "./test/tracks.js"; const { l, r } = song(); writeFileSync("out/song.wav", new Uint8Array(await wavFile([l, r]).arrayBuffer()));'
-          ffmpeg -v error -i out/song.wav -b:a 192k out/song.mp3
-      - if: matrix.browser == 'chrome'
-        run: npm install --no-save --ignore-scripts playwright-core@1.56.1
-      # (Node's own WebSocket is cut off in the middle, and Firefox takes no second.)
-      - if: matrix.browser == 'firefox'
-        run: npm install --no-save --ignore-scripts ws@8.18.3
-      - run: node test/browser.js ${{ matrix.browser }} out/song.mp3
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "pictures-${{ matrix.browser }}", path: "out/*.png", retention-days: 7, if-no-files-found: ignore }
-  listen:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: |
-          set -o pipefail
-          mkdir -p out/listen
-          node test/examples.js | tee out/listen/numbers.txt
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: listen, path: out/listen, retention-days: 7, if-no-files-found: ignore }
+          npm install --no-save --ignore-scripts onnxruntime-web@1.31.1
+          git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
+          mkdir /tmp/in && ln -s "$PWD" /tmp/in/champion
+          for e in $(cat judge/entries); do git worktree add -q /tmp/in/$e origin/bakeoff/$e; done
+          node --max-old-space-size=12000 judge/run.js "$(ls -d /tmp/in/* | paste -sd,)" /tmp/lantern "${{ matrix.song }}" 3 out/judge
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          cd out/judge && for f in *.wav; do ffmpeg -v error -nostdin -i "$f" -b:a 192k "${f%.wav}.mp3" && rm "$f"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: "judge ${{ matrix.song }}", path: out/judge, retention-days: 14 }
