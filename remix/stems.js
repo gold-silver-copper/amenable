@@ -70,17 +70,18 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
   for (const [k, a, b] of all) {
     const region = { from: a, size: b - a, l: new Float32Array(b - a), r: new Float32Array(b - a), lead: new Float32Array(b - a), hits: 0, sum: 0 };
     const from = a, to = b, first = Math.ceil((from - N + 1) / HOP) - HALF, many = Math.floor((to - 1) / HOP) + HALF - first + 1;
-    const size = new Float32Array(many * BINS), held = new Float32Array(many * BINS), row = new Float32Array(BINS);
+    const size = new Float32Array(many * BINS), held = new Float32Array(many * BINS), row = new Float32Array(BINS), spectra = new Float32Array(many * 2 * N);
     // (Both sides in one transform. What one mask does to it, it does to either side.)
     for (let t = 0; t < many; t++) {
       load((first + t) * HOP);
+      spectra.set(re, t * 2 * N); spectra.set(im, (t * 2 + 1) * N);
       for (let i = 0; i < BINS; i++) { const j = (N - i) % N; size[t * BINS + i] = Math.sqrt(re[i] ** 2 + im[i] ** 2 + re[j] ** 2 + im[j] ** 2); }
       if (t % 16 === 0) yield (done + (0.3 * t * (to - from)) / many) / whole;
     }
     for (let i = 0; i < BINS; i++) { medians(size, i, BINS, many, HALF, held, i, BINS); if (i % 64 === 0) yield (done + (0.3 + (0.3 * i) / BINS) * (to - from)) / whole; }
     for (let t = HALF; t < many - HALF; t++) {
       const at = (first + t) * HOP;
-      load(at);
+      re.set(spectra.subarray(t * 2 * N, (t * 2 + 1) * N)); im.set(spectra.subarray((t * 2 + 1) * N, (t * 2 + 2) * N));
       medians(size, t * BINS, 1, BINS, HALF, row, 0, 1);
       const twins = heard?.twins(at + N / 2) ?? [];
       if (twins.length) { beside(twins[0] - N / 2, twins[1] - N / 2, others[0], others[1]); beside(twins[2] - N / 2, twins[3] - N / 2, others[2], others[3]); }

@@ -1,6 +1,8 @@
 // What has to be true of the sound.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { random } from "../../music/random.js";
+import { Fft } from "../../remix/fft.js";
 import { RATE, readWav } from "../../remix/file.js";
 import { cleaned, listen } from "../../remix/listen.js";
 import { CEILING, WANTED, loudness, render, wavOf } from "../../remix/render.js";
@@ -51,6 +53,15 @@ test("a cut does not click: of a pure tone, however it is cut, no step is larger
   for (let k = 0; k < steep.length; k++) for (let i = 4800 * k + 2; i < 4800 * k + 4800; i++) steep[k] = Math.max(steep[k], Math.abs(l[i] - 2 * l[i - 1] + l[i - 2]));
   // A step of a tenth would be a bend of a tenth.
   assert.ok(Math.max(...steep) < 0.06, `${Math.max(...steep)} at ${steep.indexOf(Math.max(...steep)) / 10} s`);
+});
+test("a transform is what it says, and comes back", () => {
+  for (const n of [2, 4, 8, 32, 64, 512]) {
+    const rand = random(n), x = Float64Array.from({ length: n }, () => rand() - 0.5), y = Float64Array.from({ length: n }, () => rand() - 0.5), re = x.slice(), im = y.slice(), fft = new Fft(n);
+    fft.run(re, im);
+    for (let k = 0; k < n; k++) { let [a, b] = [0, 0]; for (let i = 0; i < n; i++) { const w = (-2 * Math.PI * ((i * k) % n)) / n, c = Math.cos(w), s = Math.sin(w); a += x[i] * c - y[i] * s; b += x[i] * s + y[i] * c; } assert.ok(Math.abs(a - re[k]) < 1e-9 && Math.abs(b - im[k]) < 1e-9, `${n}: ${k}`); }
+    fft.run(im, re);
+    for (let i = 0; i < n; i++) assert.ok(Math.abs(re[i] / n - x[i]) < 1e-12 && Math.abs(im[i] / n - y[i]) < 1e-12);
+  }
 });
 test("a middle is the middle of its neighbours", () => {
   const x = Float32Array.from({ length: 60 }, (_, i) => (i * 37) % 23), out = new Float32Array(60);
