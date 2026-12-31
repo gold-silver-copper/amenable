@@ -31,7 +31,7 @@ function partsOf(id, { l, r }) {
     let patience;
     const wait = () => { clearTimeout(patience); patience = setTimeout(() => over(null, "it fell silent"), SILENT); };
     const over = (parts, why) => { clearTimeout(patience); band?.terminate(); band = null; if (why) console.warn(`The band was not taken apart by the net: ${why}`); done(parts); };
-    band.onmessage = ({ data }) => { wait(); if (data.part !== undefined) postMessage({ id, stage: "apart", part: data.part }); else over(data.wrong ? null : { ...data, grain: GRAIN }, data.wrong); };
+    band.onmessage = ({ data }) => { wait(); if (data.part !== undefined) postMessage({ id, stage: "apart", part: 0.9 * data.part }); else over(data.wrong ? null : { ...data, grain: GRAIN }, data.wrong); };
     band.onerror = (e) => { e.preventDefault(); over(null, e.message || "it did not start"); };
     band.onended = () => over(null);
     wait();
@@ -68,12 +68,12 @@ const DOES = {
     let cut = false;
     if (file) ({ l, r, cut } = await readWav(file, (part) => { if (id !== last) throw GONE; postMessage({ id, stage: "read", part }); }));
     if (id !== last) throw GONE;
-    const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.05)), known = await worked(id, "listen", within(listen(clean), 0.05, 0.9));
+    const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.05)), known = await worked(id, "listen", within(listen(clean), 0.05, 1));
     const parts = await partsOf(id, clean);
     if (id !== last) throw GONE;
     keep = parts !== null || known.frames <= KEPT;
     // (Then it is remixed without knowing who sings.)
-    if (keep) await worked(id, "listen", within(told(clean, known, kept, parts), 0.9, 1));
+    if (keep) await worked(id, "apart", within(told(clean, known, kept, parts), parts ? 0.9 : 0, 1));
     [track, heard] = [clean, known];
     postMessage({ id, track: { seconds: heard.frames / RATE, bpm: heard.bpm * (heard.meter / 4), key: `${NOTES[heard.key.tonic]} ${heard.key.mode === "harmonic" ? "harmonic minor" : heard.key.mode}`, outline: outline(track.l, track.r, 1200).map((x) => x / (6 * LEVEL)), ...(file && { cut }) } });
   },
