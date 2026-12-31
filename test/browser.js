@@ -73,7 +73,7 @@ try {
   await type("const own = 1", 'const own = bell("dark").play([[5, 1], [8, 1]])');
   const mine = await until((s) => s.now > before.now && s.log.at(-1)?.startsWith("you: "), 20000);
   check("what he types is heard from a bar on, and stands in the log", mine && mine.lost === before.lost, `${Date.now() - t} ms; ${mine?.log.at(-1)}`);
-  await f.picture("out/hand.png"); await f.picture("out/hand-phone.png", 375, 740); await f.picture("out/hand.png");
+  await f.picture("out/hand.png"); await f.picture("out/hand-phone.png", 375, 740); check("on a telephone the code is there while one types", await f.run(() => document.getElementById("sheet").getBoundingClientRect().height) > 300); await f.picture("out/hand.png");
   const bad = async (what, from, to, says, ms = 10000) => { const a = await state(); await type(from, to); const b = await until((s) => s.slip, ms); await wait(700); const c = await state(); check(what, b && says.test(b.slip) && c.now === a.now && c.lost === a.lost && c.frame > a.frame, b?.slip ?? "nothing said"); await type(to, from); await wait(1000); check("       and mended nothing is wrong", !(await state()).slip); };
   const own = 'const own = bell("dark").play([[5, 1], [8, 1]])';
   await bad("a slip is told in a line, with its row, and the music goes on", own, 'const own = bell("dark".play([[5, 1]])', /^row \d+: /);
@@ -86,8 +86,8 @@ try {
 
   // ---- What stands there is saved ----
   t = Date.now(); await press("save");
-  const saved = await until((s) => s.saved, 200000), file = saved && await f.run(async () => { const { at, saved } = globalThis.ghost, b = await (await fetch(saved.url)).arrayBuffer().catch(() => null); return { frames: at.score.frames, name: saved.name, bytes: saved.bytes, own: b?.byteLength ?? 0, peak: b ? new Int16Array(b, 44).reduce((m, x) => Math.max(m, Math.abs(x)), 0) : 0 }; }).catch(() => ({ ...saved.saved }));
-  check("what stands there is saved, as long as it is heard, with his bell in it", saved && saved.saved.bytes === 44 + 4 * (file.frames ?? 0), `${((Date.now() - t) / 1000).toFixed(0)} s, ${JSON.stringify(file)}`);
+  const saved = await until((s) => s.saved, 200000), file = saved && await f.run(async () => { const { at, saved } = globalThis.ghost, b = await saved.blob.arrayBuffer(); return { frames: at.score.frames, name: saved.name, bytes: saved.bytes, own: b?.byteLength ?? 0, peak: b ? new Int16Array(b, 44).reduce((m, x) => Math.max(m, Math.abs(x)), 0) : 0 }; });
+  check("what stands there is saved, as long as it is heard, with his bell in it", saved && saved.saved.bytes === 44 + 4 * file.frames && file.peak > 6000, `${((Date.now() - t) / 1000).toFixed(0)} s, ${JSON.stringify(file)}`);
   const last = await state(); await f.run(() => { globalThis.ghost.release(); });
   check("he gives it back, and the ghost goes on where he was", await until((s) => !s.typing && s.now > last.now && s.log.includes('revert "a bell, because i can"'), 20000));
 

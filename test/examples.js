@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { wav } from "../engine/wav.js";
 import { author, onReel, prepared, rendered } from "../remix.js";
-import { measured, row, tenths, lufs, whose } from "./measure.js";
+import { clicks, measured, row, tenths, lufs, whose } from "./measure.js";
 import * as TRACKS from "./tracks.js";
 
 const [out, ...names] = process.argv.slice(2), seeds = Number(process.env.SEEDS ?? 2), folder = process.env.LANTERN, from = (file) => import(pathToFileURL(resolve(folder, file)));
@@ -31,7 +31,7 @@ for (const name of names) {
     let t = performance.now();
     const parts = net && await (await import("../hear/parts.js")).apart(song, net), took = { net: (performance.now() - t) / 1000 }, own = parts && { voice: { l: parts.vl, r: parts.vr }, drums: { l: parts.dl, r: parts.dr }, grain: (await import("../hear/parts.js")).GRAIN };
     t = performance.now(); const { tape, heard } = prepared(song, own), reel = onReel(tape, heard); took.ear = (performance.now() - t) / 1000;
-    console.log(`\n==== ${name}: ${seconds.toFixed(0)} s, ${lufs(tenths(song.l, song.r)).toFixed(1)} LUFS; ${net ? `the net ${took.net.toFixed(0)} s, ` : ""}listened for ${took.ear.toFixed(1)} s; somebody sings ${heard.somebody.toFixed(2)}, ${heard.bars} bars of ${heard.meter} at ${heard.bpm.toFixed(1)}, tuned ${heard.tuning.toFixed(2)}, gains ${Object.entries(heard.gains).map(([k, x]) => `${k} ${x.toFixed(2)}`).join(" ")}`);
+    console.log(`\n==== ${name}: ${seconds.toFixed(0)} s, ${lufs(tenths(song.l, song.r)).toFixed(1)} LUFS, jumps ${(clicks(song.l) / seconds).toFixed(1)}/s; ${net ? `the net ${took.net.toFixed(0)} s, ` : ""}listened for ${took.ear.toFixed(1)} s; somebody sings ${heard.somebody.toFixed(2)}, ${heard.bars} bars of ${heard.meter} at ${heard.bpm.toFixed(1)}, tuned ${heard.tuning.toFixed(2)}, gains ${Object.entries(heard.gains).map(([k, x]) => `${k} ${x.toFixed(2)}`).join(" ")}`);
     if (song.known) console.log(heardWell(song.known, heard));
     console.log(`PLACES ${Object.entries(heard.places).map(([k, p]) => `${k} ${p.bar}@${heard.each[p.bar - 1].from.toFixed(0)}s`).join(", ")}`);
     for (let seed = 1; seed <= seeds; seed++) {

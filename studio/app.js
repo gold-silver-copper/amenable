@@ -190,9 +190,7 @@ async function enter(x = null, y = null) {
   body.classList.add("mine"); $("why").hidden = true; mine.hidden = false; mine.value = ""; mine.placeholder = "say why"; $("edit").textContent = "give back"; $("git").textContent = "git commit -m";
   typed.hidden = false; typed.value = base.text;
   paper.fit();
-  const pad = Math.max(paper.edge, paper.edge - paper.top);
-  Object.assign(typed.style, { font: `${paper.look.weight} ${paper.size}px/${paper.step}px ${FACE}`, padding: `${pad}px 24px ${paper.height * 0.4}px ${paper.gutter}px` });
-  hand.pad = pad - paper.edge;
+  hand.pad = Math.max(0, -paper.top); fitted();
   typed.scrollTop = Math.max(0, paper.top);
   const rows = base.text.split("\n"), row = Math.min(rows.length - 1, spot ? (rows[spot.row] === spot.text ? spot.row : Math.max(0, rows.indexOf(spot.text))) : Math.floor(paper.cursor?.y ?? 0));
   const place = rows.slice(0, row).reduce((n, r) => n + r.length + 1, 0) + Math.min(rows[row].length, spot ? spot.col : rows[row].length);
@@ -200,6 +198,8 @@ async function enter(x = null, y = null) {
   scrolled();
   launch(held(at.commits, bar), { keep: true });
 }
+/** His letters lie on those that are drawn, however wide the page is just now. */
+function fitted() { if (hand) Object.assign(typed.style, { font: `${paper.look.weight} ${paper.size}px/${paper.step}px ${FACE}`, padding: `${hand.pad + (paper.narrow ? 14 : 30)}px 24px ${paper.height * 0.4}px ${paper.gutter}px` }); }
 const scrolled = () => { if (hand) paper.mine = { ...paper.mine, text: typed.value, top: typed.scrollTop - hand.pad, left: typed.scrollLeft, slip: hand.slip?.row }; };
 /** What he has written is heard from the next bar on. */
 function commit() {
@@ -250,7 +250,7 @@ async function save() {
   try {
     const file = await host.save(what(at.commits), `remix/${at.seed}`, (x) => { $("save").textContent = `${Math.round(100 * x)}%`; }), a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([file], { type: "audio/wav" })); a.download = `${name} - ${title}.wav`.replace(/[\\/:*?"<>|]/g, ""); a.click();
-    globalThis.ghost.saved = { bytes: file.byteLength, name: a.download, url: a.href };
+    globalThis.ghost.saved = { blob: new Blob([file]), bytes: file.byteLength, name: a.download, url: a.href };
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   } catch (e) { $("why").textContent = `It could not be saved: ${e.message}`; broken = e.message; }
   finally { saving = false; $("save").disabled = false; $("save").textContent = says; }
@@ -311,7 +311,7 @@ for (const what of ["dragenter", "dragover"]) addEventListener(what, (e) => { e.
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) body.classList.remove("over"); });
 addEventListener("drop", (e) => { e.preventDefault(); body.classList.remove("over"); add(e.dataTransfer?.files ?? []); });
 visualViewport?.addEventListener("resize", () => root.style.setProperty("--tall", document.activeElement === typed || document.activeElement === mine ? `${visualViewport.height}px` : "100dvh"));
-new ResizeObserver(() => { paper.fit(); strip.fit(); }).observe($("sheet"));
+new ResizeObserver(() => { paper.fit(); strip.fit(); fitted(); scrolled(); }).observe($("sheet"));
 
 globalThis.ghost = { host, at, songs, paper, goTo, enter, release, typed, get wants() { return wants; } };
 show("empty");

@@ -36,7 +36,7 @@ class Cut {
     this.ends = short && !e.runs && machine.part === "drums" ? Math.min(n, Math.floor((there - BEFORE) / this.step)) : n;
     this.edge = Math.max(8, Math.min(OUT, this.ends >> 2));
     this.x = a - (e.rev ? 0 : BEFORE); this.old = 0; this.fade = 0; this.long = OVER;
-    this.amp = 1; this.falls = 0; this.till = this.chops ? this.place((Math.floor((2 * this.from) / e.tape.each + 1e-6) + 1) * (e.tape.each / 2)) - 160 : Infinity;
+    this.amp = 1; this.falls = 0; this.till = this.chops ? this.place((Math.floor((2 * this.from) / e.tape.each + 1e-6) + 1) * (e.tape.each / 2)) - 270 : Infinity;
     this.heldL = this.heldR = this.count = 0;
     this.next = this.i;
     if (gone) { this.x = this.place(this.tapeBeat(gone)); if (!this.follows) this.x = a + this.dir * this.gone(gone); this.since = gone; if (this.chops) this.catch(gone); }
@@ -52,7 +52,7 @@ class Cut {
   /** Begun in the middle of an eighth. */
   catch(i) {
     const b = this.tapeBeat(i), half = this.e.tape.each / 2, k = Math.floor(b / half + 1e-6) * half, since = Math.max(0, (b - k) * this.slow * this.m.perBeat);
-    this.x = this.place(k) + since * this.step; this.till = this.place(k + half) - 160;
+    this.x = this.place(k) + since * this.step; this.till = this.place(k + half) - 270;
     if (this.x >= this.till) this.amp = 0;
   }
   /** What has to be done at this frame, and when next. */
@@ -66,7 +66,7 @@ class Cut {
       const k = Math.round(b / half), at = k * half, off = (at - b) * this.slow * m.perBeat;
       if (Math.abs(off) < 1 && this.lock !== k) {
         this.lock = k;
-        if (this.chops || m.struck(at, e.tape.each)) { this.jump(this.place(at) - BEFORE, 72); this.amp = 1; this.falls = 0; this.till = this.chops ? this.place(at + half) - 160 : Infinity; return this.soon(b, half); }
+        if (this.chops || m.struck(at, e.tape.each)) { this.jump(this.place(at) - BEFORE, 72); this.amp = 1; this.falls = 0; this.till = this.chops ? this.place(at + half) - 270 : Infinity; return this.soon(b, half); }
       }
     }
     if (this.locks) this.soon(b, half);

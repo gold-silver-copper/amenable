@@ -71,9 +71,9 @@ function pace(o) {
     let zero = 1e-9; for (let i = from; i < from + wide; i++) zero += o[i] * o[i]; zero /= wide;
     const read = (x) => { const k = Math.floor(x), t = x - k; return k + 1 < most ? ac[k] + (ac[k + 1] - ac[k]) * t : 0; };
     scores.push(Float32Array.from(TEMPOS, (bpm) => {
-      const p = (60 * PER) / bpm, own = (read(p) + 0.7 * read(2 * p) + 1.3 * Math.max(read(3 * p), read(4 * p))) / 3, half = Math.max(0, read(p / 2) - 0) * 0.12;
-      // (A tempo that one can nod to is likelier.)
-      return ((own + half) / zero) * Math.exp(-0.5 * (Math.log2(bpm / 122) / 0.75) ** 2);
+      const p = (60 * PER) / bpm, own = (read(p) + 0.7 * read(2 * p) + 1.3 * Math.max(read(3 * p), read(4 * p))) / 3, half = 0.2 * read(p / 2);
+      // (Half way between two beats there is a stroke as a rule: a count of three eighths has none there. And a tempo one can nod to is likelier.)
+      return ((own + half) / zero) * Math.exp(-0.5 * (Math.log2(bpm / 125) / 1.05) ** 2);
     }));
   }
   // The likeliest way through: from one window to the next it hardly changes, and to twice or half as fast it goes only for a reason.
@@ -97,7 +97,7 @@ function beaten(o, period) {
   for (let t = 0; t < n; t++) {
     const p = period(t);
     let best = 0, k = -1;
-    for (let d = Math.round(0.6 * p); d <= Math.round(1.6 * p); d++) { const s = t - d; if (s < 0) break; const y = score[s] - 130 * Math.log(d / p) ** 2 * 0.6; if (y > best) { best = y; k = s; } }
+    for (let d = Math.round(0.6 * p); d <= Math.round(1.6 * p); d++) { const s = t - d; if (s < 0) break; const y = score[s] - 130 * Math.log(d / p) ** 2; if (y > best) { best = y; k = s; } }
     score[t] = o[t] + best; from[t] = k;
   }
   let t = n - 1, top = -1;
@@ -242,7 +242,7 @@ export function listened(tape, tell = () => {}) {
 }
 
 /** How loud each part is where it is loud (so many of its bars are under that), and the most a part is lifted over all of it, for there may be nothing in it but dust. */
-const LOUD = 0.8, AIM = 0.2, LIFT = 3.6;
+const LOUD = 0.8, AIM = 0.165, LIFT = 3.6;
 /** By how much each part of the tape is to be made louder, so that every song comes as loud as every other. */
 function loudnesses(tape, beats, first, meter, bars) {
   const out = {};

@@ -81,7 +81,8 @@ body[data-state="empty"] #add { visibility: hidden; }
 @media (max-width: 760px) {
   :root { font-size: 14px; }
   body { grid: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr); }
-  header { padding: .5rem .8rem; gap: .6rem; }
+  header { grid-row: 1; padding: .5rem .8rem; gap: .6rem; }
+  main { grid-row: 2; }
   aside { grid-row: 3; border: 0; padding: .2rem .8rem 0; }
   h2 { margin: 0; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   ol { display: none; }

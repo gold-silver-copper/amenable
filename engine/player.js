@@ -8,7 +8,7 @@ import { staged } from "../ghost/song.js";
 
 const CHUNK = 2400;
 /** Seconds rendered ahead, those in hand before it says that it may be heard, and those that have to be in hand before a file is worked on. */
-const AHEAD = 6, READY = 0.5, MOST = 2, SPARE = 2.5;
+const AHEAD = 6, READY = 1, MOST = 2, SPARE = 2.5;
 const WORD = 300;
 
 let reel = null, spoke = 0, saving = null;

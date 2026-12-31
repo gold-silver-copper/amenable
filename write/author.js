@@ -15,6 +15,7 @@ const LIFTS = { 1: "a semitone", 2: "a tone", 3: "a third", 4: "a third", 5: "a 
 const KITS = ["break", "steel", "wood", "press", "studio", "heavy", "room", "metal", "tight-heavy", "hall", "cellar", "dub"], STOMPS = ["gabber", "machine", "heavy"], TOPS = ["tight", "machine", "dusty", "wide"];
 /** How many semitones a song may be faster or slower than it was, before it is no longer itself. */
 const FURTHEST = 5.3;
+const PLACES = /\b(hook|verse|other|solo|quiet|start|end)\b/;
 /** The tempos of four remixes in a row. */
 const ZONES = [[164, 174], [184, 194], [174, 184], [194, 205]];
 
@@ -40,7 +41,7 @@ export function author(heard, seed = 1) {
   // How high: as a record does that is played at another speed, half of that, or not at all.
   let up = clamp(natural * turn([1, 0.5, 1, 0], "up"), semis > 3.5 ? 2 : -3, 4); up = Math.round(sings && up < 0 && rand.chance(0.5) ? 0 : up);
   const barSeconds = (meter * 60) / bpm, inBars = (songBars) => songBars * each;
-  const goal = clamp((heard.seconds < 75 ? Math.max(58, heard.seconds * 1.35) : 0.56 * heard.seconds + 36) * rand.between(0.92, 1.08), heard.seconds < 75 ? 55 : 76, 185), total = Math.round(goal / barSeconds);
+  const goal = clamp((heard.seconds < 75 ? Math.max(58, heard.seconds * 1.35) : 0.56 * heard.seconds + 36) * rand.between(0.92, 1.08), heard.seconds < 75 ? 55 : 80, 172), total = Math.round(goal / barSeconds);
   const at = (bar) => known[clamp(Math.floor(bar) - 1, 0, known.length - 1)].from;
   /** How strongly a word (or, where nobody sings, a stroke) begins on an eighth of ours after a bar. */
   const strength = (bar, i) => { const h = 2 * (heard.first + (bar - 1) * meter) + i / each; if (Math.abs(h - Math.round(h)) > 0.01) return 0; const k = Math.round(h); return sings ? 0.85 * (heard.words[k] ?? 0) + 0.15 * (heard.hits[k] ?? 0) : (heard.hits[k] ?? 0); };
@@ -99,7 +100,9 @@ export function author(heard, seed = 1) {
   const deck = (id, part, plays, is = {}) => { decks.set(id, { part, is }); const v = S.voices.get(id); S.put(id, { name: names[id], make: taped(part, { up: up + higher, ...is }), calls: [["play", ...plays], ...(v?.calls.filter(([h]) => h !== "play" && h !== "filter" && h !== "level") ?? [])], on: true }); };
   const lifted = (by) => { tune(by); for (const [id, { part, is }] of decks) if (S.voices.has(id)) S.voices.get(id).make = taped(part, { up: up + by, ...is }); };
   /** The tape's leading part: who sings, or the band's own tune, thinned. */
-  const leads = (plays, is = {}) => deck(lead, sings ? "voice" : "groove", plays, sings ? is : { cut: 240, ...is });
+  const leads = (plays, is = {}) => { const name = PLACES.exec(plays.join(" "))?.[0], voiced = sings && (S.has("bed") || !name || sungAt(name)); deck(lead, voiced ? "voice" : "groove", plays, voiced ? is : { cut: 180, ...is }); };
+  /** Whether anybody sings at a place: if not, and nobody else plays, the band has to say it. */
+  const sungAt = (name) => { const from = Math.floor(S.places[name][0]) - 1, some = known.slice(from, from + Math.ceil(4 / each)); return some.reduce((s, b) => s + b.sung, 0) / some.length > 0.25; };
 
   // ---- Lines of tape ----
   const plus = (name, i) => (i ? `${name} + ${i}` : name);
@@ -307,7 +310,7 @@ export function author(heard, seed = 1) {
     S.only(); S.gone("all", "slow", "blast", "tops", "stomp"); heat(rand.pick("0.4", "0.45"));
     for (const v of S.voices.values()) v.calls = v.calls.filter(([h]) => h !== "filter" && h !== "level");
     if (how === "quiet") { deck("all", "all", whole("quiet", bars)); commit(bars, "quiet", { anew: true }); }
-    else if (how === "alone") { leads(whole(places.verse.bar !== places.hook.bar && rand.chance(0.5) ? "verse" : "hook", bars), { room: -9, echo: -13 }); commit(bars, "alone", { anew: true }); }
+    else if (how === "alone") { leads(whole(places.verse.bar !== places.hook.bar && sungAt("verse") && rand.chance(0.5) ? "verse" : "hook", bars), { room: -9, echo: -13 }); commit(bars, "alone", { anew: true }); }
     else if (how === "slow") { deck("all", sings ? "all" : "groove", [`slice(${rand.chance(0.5) ? "hook" : "quiet"}, { slow: 2, long: ${bars * half} })`], { room: -14 }); S.turn("all", "filter", "t => 0.55 + 0.3 * t"); commit(bars, "slow", { anew: true }); }
     else if (how === "worn") { deck("all", "all", whole(rand.chance(0.5) ? "hook" : "start", bars), { worn: 0.9, cut: 260 }); commit(bars, "worn", { anew: true }); }
     else { S.way = chordsAt(places.quiet.bar, Math.min(8, bars), up + higher); colour(); deck("bed", sings ? "bed" : "groove", whole("quiet", bars), { room: -12 }); S.turn("bed", "level", "-10"); bassPlace = null; commit(bars, "beside", { anew: true }); S.off("colour"); }
@@ -341,7 +344,7 @@ export function author(heard, seed = 1) {
 
   // ---- The whole of it ----
   /** A long song has more to say: other places of it, each with air before it, until only the last is left. */
-  const more = (...names) => { for (let k = 0; left() * barSeconds > 58 && k < 3; k++) { const name = names[k % names.length]; quiet(rand.pick(4, 4, 8)); lead_(name, k ? ["none"] : []); drop(name, left() > 60 ? 3 : 2); } };
+  const more = (...names) => { for (let k = 0; left() * barSeconds > 64 && k < 2; k++) { const name = names[k % names.length]; quiet(rand.pick(4, 4, 8)); lead_(name, k ? ["none"] : []); drop(name, left() > 60 ? 3 : 2); } };
   const forms = {
     /** Up to the door, through it, a long look back, and all of it again. */
     door() { begins[intro](); lead_("hook"); drop("hook", 3); if (left() > 46) { quiet(8); lead_(p2, ["none"]); drop(p2, 3); } more(p3, p2); quiet(4); if (left() > 24) returns(4); lead_("hook"); drop("hook", last4(), { again: true }); ends[outro](); },
@@ -356,7 +359,7 @@ export function author(heard, seed = 1) {
     /** Two places against each other, turn about. */
     quarrel() { drop(p2, 2, { says: "cold" }); lead_("hook", ["none", "ladder"]); drop("hook", 2); quiet(4); lead_(p2); drop(p2, 2); if (left() > 38) { lead_(p3, ["none"]); drop(p3, 2); } more("hook", p3); quiet(4); lead_("hook"); drop("hook", last4(), { again: true }); ends[outro](); },
   };
-  const last4 = () => clamp(Math.round((left() - 4) / 4), 2, 6);
+  const last4 = () => clamp(Math.round((left() - 4) / 4), 2, Math.round(33 / (4 * barSeconds)));
   const form = turn(Object.keys(forms), "form");
   forms[form]();
   // (Fifteen commits are the fewest somebody can follow with pleasure: a short song is taken up again.)

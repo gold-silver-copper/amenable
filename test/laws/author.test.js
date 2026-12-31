@@ -17,7 +17,7 @@ test("every text of every commit runs, fits the page, changes something, and ask
   const wrong = [];
   for (const n of SONGS) for (const seed of SEEDS) {
     const heard = heardOf(n), { title, commits, facts } = author(heard, seed), where = `song ${n} (${heard.bars} bars in ${heard.meter} at ${heard.bpm.toFixed(0)}), ${seed}, ${facts.form}`, seen = new Set();
-    if (commits.length < 15 || commits.length > 40) wrong.push(`${where}: ${commits.length} commits`);
+    if (commits.length < 15 || commits.length > 38) wrong.push(`${where}: ${commits.length} commits`);
     if (!commits[0].text.startsWith(`// ${title}\n`)) wrong.push(`${where}: its first row is not its title`);
     if (new Set(commits.map((c) => c.why)).size < 0.8 * commits.length) wrong.push(`${where}: he says the same again`);
     commits.forEach((c, k) => {
