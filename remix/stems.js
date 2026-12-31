@@ -123,29 +123,32 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
 const SINGS = [0.01, 0.04];
 /**
  * A net knows singers, and finds nobody in a piece where a horn or a synth leads. So where none sings, whoever is guessed to lead (above)
- * is put in the voice's place in `parts`. (A piece at a time, and none of it is kept: a whole track of it would be too much.)
+ * (`lead`, of `guessed`) is put in the voice's place in `parts`.
  */
-function* led(track, heard, { vl, vr, grain }) {
-  const { l, r } = track, step = 4800, many = Math.ceil(l.length / step) + 1, voice = new Float64Array(many + 1), all = new Float64Array(many + 1);
+function led({ l, r }, { vl, vr, grain }, lead) {
+  const step = 4800, many = Math.ceil(l.length / step) + 1, voice = new Float64Array(many + 1), all = new Float64Array(many + 1);
   for (let c = 0; c < many; c++) {
     let [v, a] = [0, 0];
     for (let i = c * step; i < Math.min(l.length, (c + 1) * step); i += 3) { v += (vl[i] * grain) ** 2 + (vr[i] * grain) ** 2; a += l[i] ** 2 + r[i] ** 2; }
     voice[c + 1] = voice[c] + v; all[c + 1] = all[c] + a;
   }
   const sings = Float32Array.from({ length: many }, (_, c) => { const much = (far) => { const a = Math.max(0, c - far), b = Math.min(many, c + far + 1); return (voice[b] - voice[a]) / (all[b] - all[a] + 1e-9); }; return clamp((Math.max(much(10), much(2)) - SINGS[0]) / (SINGS[1] - SINGS[0]), 0, 1); });
-  const pieces = Math.ceil(l.length / PIECE), most = (x) => Math.max(-32767, Math.min(32767, x));
+  for (let i = 0; i < l.length; i++) {
+    const c = Math.floor(i / step), own = 1 - (sings[c] + (sings[c + 1] - sings[c]) * (i / step - c)), x = own * lead[i];
+    if (x) { vl[i] = Math.max(-32767, Math.min(32767, vl[i] + x)); vr[i] = Math.max(-32767, Math.min(32767, vr[i] + x)); }
+  }
+}
+/** Whoever leads in a whole track, as it is guessed, in steps of `grain`. (A piece at a time, and nothing else of it is kept: that would be too much.) */
+export function* guessed(track, heard, grain) {
+  const n = track.l.length, pieces = Math.ceil(n / PIECE), lead = new Int16Array(n);
   for (let k = 0; k < pieces; k++) {
-    const from = k * PIECE, to = Math.min(l.length, from + PIECE);
-    if (sings.subarray(Math.floor(from / step), Math.ceil(to / step) + 1).every((x) => x === 1)) continue;
-    const work = struckOf(track, [[from + 2400, from + PIECE - 2400]], heard);
+    const from = k * PIECE, to = Math.min(n, from + PIECE), work = struckOf(track, [[from + 2400, from + PIECE - 2400]], heard);
     let now;
     while (!(now = work.next()).done) yield (k + now.value) / pieces;
-    const { vl: lead, from: at } = now.value.regions.get(k);
-    for (let i = from; i < to; i++) {
-      const c = Math.floor(i / step), own = 1 - (sings[c] + (sings[c + 1] - sings[c]) * (i / step - c)), x = (own * lead[i - at]) / grain;
-      vl[i] = most(vl[i] + x); vr[i] = most(vr[i] + x);
-    }
+    const { vl, from: at } = now.value.regions.get(k);
+    for (let i = from; i < to; i++) lead[i] = Math.max(-32767, Math.min(32767, vl[i - at] / grain));
   }
+  return lead;
 }
 
 /** Puts what a net has told apart (parts.js) in the place of what would be worked out here. */
@@ -159,8 +162,8 @@ function given({ l, r }, { vl, vr, dl, dr, grain }, kept) {
  * Has a whole track told apart, and writes down where in it somebody sings: `heard.sung`, how loud whoever leads is in each cell. Who
  * writes a remix can then cut where he takes breath, and take his words where he has any.
  */
-export function* told(track, heard, kept, parts = null) {
-  if (parts) { yield* led(track, heard, parts); given(track, parts, kept); }
+export function* told(track, heard, kept, parts = null, lead = null) {
+  if (parts) { led(track, parts, lead ?? (yield* guessed(track, heard, parts.grain))); given(track, parts, kept); }
   const strokes = yield* struckOf(track, [[0, heard.frames]], heard, kept), { beats } = heard, cells = heard.loud.length, sung = new Float32Array(cells), per = cells / (beats.length - 1);
   for (let c = 0; c < cells; c++) {
     const b = Math.floor(c / per), long = (beats[b + 1] - beats[b]) / per, from = Math.round(beats[b] + (c % per) * long), lead = strokes.part("lead", Math.max(0, from), Math.max(1, Math.min(heard.frames, Math.round(from + long))));

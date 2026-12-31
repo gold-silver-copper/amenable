@@ -6,7 +6,7 @@ import { render, wavOf, within } from "./render.js";
 import { crc32 } from "../studio/zip.js";
 import { CALLED } from "./tricks.js";
 import { GRAIN } from "./parts.js";
-import { told } from "./stems.js";
+import { guessed, told } from "./stems.js";
 import { write } from "./write.js";
 
 /** What is thrown where a request is no longer the last one. */
@@ -40,13 +40,13 @@ function partsOf(id, { l, r }) {
   });
 }
 
-/** Does some work a little at a time, tells how far it is, and gives it up once nobody waits for it. */
+/** Does some work a little at a time, tells how far it is (if there is a `stage` to tell of), and gives it up once nobody waits for it. */
 async function worked(id, stage, work) {
   for (let told = 0; ;) {
     const till = performance.now() + 25;
     let step;
     do { step = work.next(); if (step.done) return step.value; } while (performance.now() < till);
-    if (performance.now() - told > 80) { told = performance.now(); postMessage({ id, stage, part: step.value }); }
+    if (stage && performance.now() - told > 80) { told = performance.now(); postMessage({ id, stage, part: step.value }); }
     await breath();
     if (id !== last) throw GONE;
   }
@@ -69,11 +69,12 @@ const DOES = {
     if (file) ({ l, r, cut } = await readWav(file, (part) => { if (id !== last) throw GONE; postMessage({ id, stage: "read", part }); }));
     if (id !== last) throw GONE;
     const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.05)), known = await worked(id, "listen", within(listen(clean), 0.05, 1));
-    const parts = await partsOf(id, clean);
+    // (Whoever leads where nobody sings is looked for while the net is at work.)
+    const [parts, lead] = await Promise.all([partsOf(id, clean), worked(id, null, guessed(clean, known, GRAIN))]);
     if (id !== last) throw GONE;
     keep = parts !== null || known.frames <= KEPT;
     // (Then it is remixed without knowing who sings.)
-    if (keep) await worked(id, "apart", within(told(clean, known, kept, parts), parts ? 0.9 : 0, 1));
+    if (keep) await worked(id, "apart", within(told(clean, known, kept, parts, lead), parts ? 0.9 : 0, 1));
     [track, heard] = [clean, known];
     postMessage({ id, track: { seconds: heard.frames / RATE, bpm: heard.bpm * (heard.meter / 4), key: `${NOTES[heard.key.tonic]} ${heard.key.mode === "harmonic" ? "harmonic minor" : heard.key.mode}`, outline: outline(track.l, track.r, 1200).map((x) => x / (6 * LEVEL)), ...(file && { cut }) } });
   },

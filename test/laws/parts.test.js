@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleaned, listen } from "../../remix/listen.js";
-import { GRAIN, apart } from "../../remix/parts.js";
+import { GRAIN, apart, trusted } from "../../remix/parts.js";
 import { struckOf, told } from "../../remix/stems.js";
 import { song, whole } from "../tracks.js";
 
@@ -34,4 +34,17 @@ test("where the net hears a singer it is believed, and where it hears none whoev
   assert.ok(loud(guess) > 0.001);
   assert.ok(loud(guess.map((x, i) => x - none.vl[i] * GRAIN)) < 0.02 * loud(guess));
   assert.ok(kept.get(0).clean);
+});
+
+test("a graphics chip that is not there, gives up or reckons wrong is done without, and a good one is kept to", async () => {
+  const spec = Float32Array.from({ length: SIZE }, (_, i) => ((Math.sin(i * 12.9898) * 43758.5453) % 1)), right = says(2), none = new Float32Array(SIZE);
+  const tried = async (quickly, given = spec) => { let slow = 0; const run = trusted(quickly, async () => (x) => { slow++; return right(x); }), out = [await run(given), await run(given)]; assert.ok(out.every((said) => said[2 * SIZE + 5] === given[5])); return slow; };
+  let runs = 0;
+  assert.equal(await tried(async () => right), 0);
+  assert.equal(await tried(async () => right, none), 0);
+  assert.equal(await tried(async () => { throw new Error("there is none"); }), 2);
+  assert.equal(await tried(async () => async (x) => { if (runs++) throw new Error("it was taken away"); return right(x); }), 1);
+  assert.equal(await tried(async () => async () => new Float32Array(4 * SIZE)), 2);
+  assert.equal(await tried(async () => async () => new Float32Array(4 * SIZE).fill(NaN)), 2);
+  assert.equal(await tried(async () => async (x) => (await right(x)).reverse()), 2);
 });

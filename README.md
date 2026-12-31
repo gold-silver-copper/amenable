@@ -9,7 +9,9 @@ are remixed one after another while you listen; press one that is not done and i
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
 There is nothing to install and nothing is built. What takes the band apart comes with it: a net of 23 MB (`models/`, MIT) and the engine it runs in,
-15 MB (`vendor/ort/`, ONNX Runtime Web, MIT). It takes about as long as a remix does, or longer, but only once for a song. It began as a copy of [Lantern](https://github.com/gold-silver-copper/lantern)
+15 MB (`vendor/ort/`, ONNX Runtime Web, MIT). It takes longer than a remix does, but only once for a song. Where a browser lends
+the graphics chip (WebGPU) it is about three times as fast; for that there are the same net in another form, 38 MB, and an engine of 29 MB, and neither is
+asked for elsewhere. In Firefox on Linux it has to be switched on: `about:config`, `dom.webgpu.enabled`. It began as a copy of [Lantern](https://github.com/gold-silver-copper/lantern)
 (`db3aba6`), whose drums and DSP it plays; all the other genres are gone from it.
 
 ## What becomes of a track
@@ -21,7 +23,7 @@ There is nothing to install and nothing is built. What takes the band apart come
 3. **Written** (`remix/write.js`, `remix/breaks.js`). A pace of 160 to 206 near which the track need hardly be bent. Two
    breaks nobody has played before, whose feet go where the track has its own. The remix goes the way the track goes:
    its parts in their order, a drop where it is loud and a breath where it is quiet (one too short for that is given a form).
-   His voice and the drums are taken out of the band first, by a net that has learnt how (`remix/parts.js`, `remix/band.js`: SCNet, by Tong and others, 2024). It knows only singers;
+   His voice and the drums are taken out of the band first, by a net that has learnt how (`remix/parts.js`, `remix/band.js`, `remix/gpu.js`: SCNet, by Tong and others, 2024). It knows only singers;
    where nobody sings, or no net can be had, whoever leads is guessed at (`remix/stems.js`). So the knife knows where he takes breath. It is said plainly, then with a finger on the record, then torn up; the knife waits for the gaps in it, and what the knife does to the track in
    a beat the drummer knows of in that beat.
 4. **Played** (`remix/stems.js`, `remix/render.js`). Whoever leads is taken out of the track and goes on
