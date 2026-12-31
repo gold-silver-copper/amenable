@@ -345,7 +345,7 @@ export function author(heard, seed = 1) {
   };
   // ---- How it ends ----
   const ends = {
-    strip() { S.off("stomp", "tops", "low", "colour"); heat("0.6"); drummer(deal(0)); commit(4, "strip"); S.off("amen", lead); if (!sings) S.on(lead); heat("0.4"); S.turn(sings ? "bed" : lead, "filter", "t => 0.9 - 0.6 * t"); commit(4, "home"); },
+    strip() { S.off("stomp", "tops", "low", "colour"); heat("0.6"); drummer(deal(0)); commit(4, "strip"); S.off("amen", lead); const stays = S.voices.has("bed") ? "bed" : lead; S.on(stays); heat("0.4"); S.turn(stays, "filter", "t => 0.9 - 0.6 * t"); commit(4, "home"); },
     home() { S.only(); S.gone("all"); heat("0.42"); deck("all", "all", whole("end", 4)); S.turn("all", "filter", "t => 1 - 0.5 * t"); commit(4, "home", { anew: true }); },
     midword() { const w = plus("hook", strongest(S.places.hook[0], 0, half)[0]); leads([`from(${w}, [0, 0, ${tongue.cut}(0), ${tongue.cut}(0, 8)])`, `nothing(${half - 4})`]); S.off("low", "bed", "stomp", "tops", "colour", "amen", "slow", "blast"); commit(1, "midword", { anew: true, hush: 1 }); },
     brakeEnd() { S.only(); S.gone("all"); heat("0.6"); deck("all", "all", [`run(hook, ${2 * half})`, `brake(${plus("hook", 2 * half)}, ${2 * half})`]); commit(4, "brakeEnd", { anew: true }); },
