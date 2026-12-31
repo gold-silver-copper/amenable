@@ -13,7 +13,7 @@ async function lawful(what, s, options = {}) {
   let peak = 0; for (let i = 0; i < l.length; i++) { if (!Number.isFinite(l[i]) || !Number.isFinite(r[i])) assert.fail(`${what}: no number at ${i}`); peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i])); }
   assert.ok(peak < 1 && (options.silent || peak > 0.3), `${what}: peak ${peak}`);
   const bpm = Number(/made (\d+) BPM/.exec(notes)?.[1]), m = measured({ l, r }, bpm);
-  console.log(`  ${what}: ${long.toFixed(0)} s of ${(s.l.length / 48000).toFixed(0)} in ${took.toFixed(1)} s, ${bpm} BPM, level ${m.level.toFixed(1)}, contrast ${m.contrast.toFixed(1)}, beat ${m.beat.toFixed(2)} at ${m.off.toFixed(0)} ms, clicks ${m.clicks}, holes ${m.holes} (${m.longest.toFixed(2)} s)`);
+  console.log(`  ${what}: ${long.toFixed(0)} s of ${(s.l.length / 48000).toFixed(0)} in ${took.toFixed(1)} s, ${bpm} BPM, level ${m.level.toFixed(1)}, contrast ${m.contrast.toFixed(1)}, beat ${m.beat.toFixed(2)} at ${m.off.toFixed(0)} ms, tears ${m.clicks} (${m.strokes} on strokes), holes ${m.holes} (${m.longest.toFixed(2)} s)`);
   return { l, r, notes };
 }
 

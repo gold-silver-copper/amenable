@@ -13,17 +13,17 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const power = (dB) => (dB <= NOTHING ? 0 : 10 ** (dB / 10));
 
 /** What is new at a look must stand this far over its neighbourhood, as parts of the usual; and samples between two. */
-const ASKS = { voice: [1.1, 0.085], drums: [0.9, 0.05], bed: [1.2, 0.08] };
+const ASKS = { voice: [0.9, 0.085], drums: [0.7, 0.05], bed: [1, 0.08] };
 
 /** The looks at which something begins in a stem. */
 function begun(o, [much, apart], sung) {
   const { fresh, level, midi, sure } = o, { length } = fresh, wide = 12, sums = new Float64Array(length + 1), heard = [];
-  for (let i = 0; i < length; i++) { sums[i + 1] = sums[i] + fresh[i]; if (level[i] > -45) heard.push(fresh[i]); }
-  if (!heard.length) return [];
+  for (let i = 0; i < length; i++) { sums[i + 1] = sums[i] + fresh[i]; if (level[i] > -62) heard.push(fresh[i]); }
+  if (heard.length < 8) return [];
   const usual = heard.reduce((a, b) => a + b, 0) / heard.length || 1, out = [], gap = Math.round(apart * FPS);
   const take = (i, plain) => { if (!out.length || i - out.at(-1).i >= gap) out.push({ i, plain }); else if (plain > out.at(-1).plain) out[out.length - 1] = { i, plain }; };
   for (let i = 1; i < length - 1; i++) {
-    if (Math.max(level[i], level[i + 2] ?? NOTHING, level[i + 4] ?? NOTHING) < -46) continue;
+    if (Math.max(level[i], level[i + 2] ?? NOTHING, level[i + 4] ?? NOTHING) < -52) continue;
     const a = Math.max(0, i - wide), b = Math.min(length, i + wide + 1), over = fresh[i] - (sums[b] - sums[a]) / (b - a);
     if (fresh[i] >= fresh[i - 1] && fresh[i] > fresh[i + 1] && over > much * usual) take(i, over / usual);
     // A singer goes from note to note without a stroke, and dips between two words.
@@ -63,8 +63,8 @@ export function* cut(stems, looks, beats, keys) {
       let [top, end] = [NOTHING, i];
       const most = Math.min(next, i + 3 * FPS);
       for (; end < most; end++) { const x = o.level[end]; top = Math.max(top, x); if (end > i + 4 && (x < top - 32 || x < -58)) break; }
-      if (top < Math.max(-46, loud - 42)) continue;
-      const until = end >= next ? Math.max(at + 1200, exactly(starts[k + 1], stems, part) - 24) : Math.min(stems.length, end * HOP), long = until - at;
+      if (top < Math.max(-52, loud - 42)) continue;
+      const until = end >= next && starts[k + 1] ? Math.max(at + 1200, exactly(starts[k + 1], stems, part) - 24) : Math.min(stems.length, end * HOP), long = until - at;
       if (long < 0.025 * RATE) continue;
       if (part === "bed" && long > 1.3 * RATE) {
         // What goes on ringing is an atom of its own.

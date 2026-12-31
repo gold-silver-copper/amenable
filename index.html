@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Splice</title>
+<meta name="description" content="Drop a song. It is taken to pieces, and the pieces play breakcore. Nothing leaves your device.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="empty">
+<header>
+  <h1 id="title">Splice</h1>
+  <p id="facts"></p>
+  <label id="add" class="key"><input id="file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" multiple><span id="adds">Choose songs</span></label>
+</header>
+<ul id="songs" aria-label="Songs" hidden></ul>
+<main>
+  <canvas id="map" tabindex="0" role="application" aria-label="Map of the song's pieces. Arrow keys go from piece to piece, Enter plays one, plus and minus zoom." aria-describedby="about"></canvas>
+  <section id="invite">
+    <p class="large">Drop a song here.<br>It comes back as breakcore, played on its own pieces.</p>
+    <p>MP3 or WAV, one or many. It stays on this device.</p>
+    <canvas id="legend" width="640" height="80" aria-hidden="true"></canvas>
+  </section>
+  <section id="work" hidden aria-live="polite">
+    <p class="large"><span id="stage"></span> <span id="part" aria-hidden="true"></span></p>
+    <p id="hint"></p>
+    <button class="key" id="hurry" hidden>Don't wait for that</button> <button class="key" id="cancel">Cancel</button>
+  </section>
+  <section id="atom" hidden aria-label="The chosen piece">
+    <p id="about" aria-live="polite"></p>
+    <button class="key" id="hear">Hear it</button>
+    <button class="key" id="ban" aria-pressed="false">Ban</button>
+    <button class="key" id="favour" aria-pressed="false">Favour</button>
+    <button class="key" id="close" aria-label="Close">×</button>
+  </section>
+  <ul id="kinds" aria-label="Kinds of pieces" hidden></ul>
+</main>
+<p id="say" role="alert"></p>
+<footer hidden id="deck">
+  <button class="key big" id="play">Play</button>
+  <div id="way">
+    <div id="scenes" aria-hidden="true"></div>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Place in the remix">
+    <div id="where"><span id="now"></span><output id="clock">0:00</output></div>
+  </div>
+  <div id="takes" role="group" aria-label="Remixes made"></div>
+  <button class="key" id="again">Another remix</button>
+  <a class="key" id="save" download>Save WAV</a>
+</footer>
+<details id="told" hidden><summary>What it did</summary><pre id="notes"></pre></details>
+<audio id="sound" preload="auto"></audio>
+<script type="module" src="page/app.js"></script>
+</body>
+</html>

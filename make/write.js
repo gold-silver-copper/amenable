@@ -244,7 +244,11 @@ export function write(heard, seed, { ban = [], favour = [] } = {}) {
     hook(s, b, turn, start, long) {
       // Said plainly first: four bars of it whole. The knife comes later, and takes more each time.
       const much = clamp(0.1 + 0.09 * hooks, 0.1, 0.42), cuts = cutsFor(start, s.bars, much, 3), shared = cuts.filter(() => rand.chance(0.55)), kind = basses(), line = lines();
-      song_(start, long, b.beat, turn, cuts, [VOICE, BED]);
+      // From the fifth bar on, the singer is now and then taken at her word: a bar of the hook is put together anew from syllables.
+      const anew = sung ? Array.from({ length: s.bars }, (_, bar) => bar).filter((bar) => bar > 3 && (bar % 4 === 2 || (bar % 8 === 5 && hooks)) && rand.chance(0.7)) : [];
+      song_(start, long, b.beat, turn, cuts, [BED]);
+      song_(start, long, b.beat, turn, [...cuts.filter((c) => !anew.some((bar) => c.to > start + bar * S && c.from < start + (bar + 1) * S)), ...anew.map((bar) => hole(start + bar * S, S))], [VOICE]);
+      for (const bar of anew) phrase(start + bar * S, S, b.beat + mod((bar * meter) / per, turn), rand.pick("walking", "quick"), { echo: 0.12 });
       for (let k = 0; k < s.bars; k += 8) {
         const x = start + k * S, many = Math.min(8, s.bars - k), tape = k === 0 && !hooks ? main : FEEL(), inside = shared.filter((c) => c.from >= x && c.to <= x + many * S);
         drums(x, many * S, tape, tidied([...inside, ...broken(x, many, tape, 0.18 + 0.12 * (k > 0) + 0.05 * hooks)]));
@@ -304,12 +308,15 @@ export function write(heard, seed, { ban = [], favour = [] } = {}) {
     },
     half(s, b, turn, start, long) {
       const tape = tapeOf(kits[mod(seed, 3)], "half");
-      song_(start, long, b.beat, turn, cutsFor(start, s.bars, 0.15, 1), [{ ...VOICE, room: 0.16, echo: 0.12 }, { ...BED, lp: [2400, 5200] }]);
+      const cuts = cutsFor(start, s.bars, 0.15, 1), pairs = Array.from({ length: s.bars }, (_, bar) => bar).filter((bar) => bar % 4 > 1);
+      song_(start, long, b.beat, turn, cuts, [{ ...BED, lp: [2400, 5200] }]);
+      // Two bars are sung as they are, and two are what an ad-lib makes of them.
+      song_(start, long, b.beat, turn, [...cuts.filter((c) => !pairs.some((bar) => c.to > start + bar * S && c.from < start + (bar + 1) * S)), ...pairs.map((bar) => hole(start + bar * S, S))], [{ ...VOICE, room: 0.16, echo: 0.12 }]);
+      for (const bar of pairs) phrase(start + bar * S, S, b.beat + mod((bar * meter) / per, turn), bar % 4 === 2 ? "calm" : "walking", { gain: 0.9, echo: 0.3, room: 0.16 }, bar % 8 > 4 ? -2 : 0);
       drums(start, long, tape, [], {}); one("crash", start, 0.7, {}, kits[1]);
       bass(start, s.bars, b.beat, turn, "deep", rand.pick("dig", "answer"), 0.75, 1);
       // Hats that roll in threes and in thirty-seconds.
       for (let bar = 0; bar < s.bars; bar++) if (rand.chance(0.65)) { const x = start + bar * S + (rand.pick(4, 8, 12) % S), each = rand.pick(0.5, 2 / 3, 1 / 3), many = Math.round(rand.pick(2, 4) / each), way = rand.pick(0, 0.03, -0.02); for (let k = 0; k < many; k++) one("hat", x + k * each, 0.5 + (0.4 * k) / many, { rate: 1 + way * k, pan: 0.25 }); }
-      for (let bar = 3; bar < s.bars; bar += 4) phrase(start + bar * S, S, b.beat + mod((bar * meter) / per, turn), "walking", { gain: 0.8, echo: 0.3 }, -2);
     },
     breath(s, b, turn, start, long) {
       const clear = { ...VOICE, room: 0.22, echo: 0.1, gain: 1 };
@@ -318,6 +325,8 @@ export function write(heard, seed, { ban = [], favour = [] } = {}) {
         song_(start, long, b.beat, turn, [], [clear, { ...BED, lp: [700, 2400], wow: 30 }]);
         for (let bar = 0; bar < s.bars; bar += 2) { const who = held[0], c = chordAt(b.beat + mod((bar * meter) / per, turn)); c.tones.forEach((t, k) => { const midi = who.a.midi + mod(t - who.a.midi + 6, 12) - 6; put(sings(who, Math.round(midi), frame(start + bar * S), Math.round(2 * S * step), speedAt(b.beat), { bus: "fx", gain: 0.35 * clamp(db(-22 - who.a.loud), 0.3, 4), into: 14000, edge: 16000, room: 0.6, lp: [900, 2000], pan: (k - 1) * 0.6, wow: 25 })); }); }
       } else song_(start, long, b.beat, turn, [], [clear, { ...BED, hp: [90], lp: [2200, 5200] }]);
+      // (Where the song itself holds its breath there is still air in the room.)
+      if (s.way !== "cloud") cloud(start, long, b.beat, 0.35);
       // Somewhere far off the drummer goes on practising.
       if (rand.chance(0.5)) drums(start + long / 2, long / 2 - 2, main, [], { lp: [380, 1300], hp: [140], gain: 0.5, room: 0.4 });
       if (s.bars > 4 || rand.chance(0.5)) phrase(start + long - S, S - 2, b.beat, "calm", { gain: 0.6, echo: 0.6, room: 0.4 });
@@ -326,7 +335,10 @@ export function write(heard, seed, { ban = [], favour = [] } = {}) {
       const kit = kits[mod(seed + 1, 3)], fast = tapeOf(kit, "stomp"), blast = tapeOf(kits[2], "blast");
       for (let k = 0; k < s.bars; k += 4) {
         const x = start + k * S, many = Math.min(4, s.bars - k), tape = (k / 4) % 2 ? blast : fast;
-        song_(x, many * S, b.beat + mod((k * meter) / per, turn), turn, cutsFor(x, many, 0.3, 1), [VOICE, BED]);
+        const here = b.beat + mod((k * meter) / per, turn), base = b.beat, whole = (k / 4) % 2 === 0;
+        // The hook runs over the first four bars; over the next it is only shouted.
+        song_(x, many * S, here, turn, cutsFor(x, many, 0.3, 1), whole ? [VOICE, BED] : [BED]);
+        if (!whole) for (let bar = 0; bar < many; bar++) phrase(x + bar * S, S, base + mod(((k + bar) * meter) / per, turn), "quick", {});
         drums(x, many * S, tape, broken(x, many, tape, 0.12)); one("crash", x, 1);
         for (let y = 0; y < many * S - 4; y += (k / 4) % 2 ? 2 : 4) one("kick", x + y, 0.85, {}, kit);
         bass(x, many, b.beat, turn, "run", "run", 1);

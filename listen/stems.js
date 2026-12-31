@@ -55,9 +55,9 @@ function loudHalf(l, r) {
 }
 
 const N = 2048, HOP = 512, BINS = N / 2 + 1, WIDE = 8;
-/** The middle one of the last few of a row, for each place of it. */
+/** The middle one of some numbers that come and go. (A new one is put in before the old one is let go: there is room for one more.) */
 class Middle {
-  constructor(n) { this.n = n; this.sorted = new Float32Array(n); this.have = 0; }
+  constructor(n) { this.sorted = new Float32Array(n + 1); this.have = 0; }
   clear() { this.have = 0; }
   put(x) { const { sorted } = this; let i = this.have++; while (i && sorted[i - 1] > x) { sorted[i] = sorted[i - 1]; i--; } sorted[i] = x; }
   drop(x) { const { sorted } = this; let i = 0; while (i < this.have - 1 && sorted[i] !== x) i++; this.have--; for (; i < this.have; i++) sorted[i] = sorted[i + 1]; }

@@ -32,7 +32,8 @@ function paces(hits) {
     const a = Math.max(0, w * hop - wide / 4), b = Math.min(hits.length, a + wide), like = new Float64Array(most + 1);
     for (let lag = 0; lag <= most; lag++) { let s = 0; for (let i = a; i + lag < b; i++) s += hits[i] * hits[i + lag]; like[lag] = s / Math.max(FPS, b - a - lag); }
     const flat = mean(hits, a, b) ** 2, at = (x) => { const k = Math.floor(x); return Math.max(0, (like[k] + (like[Math.min(most, k + 1)] - like[k]) * (x - k) - flat) / (like[0] - flat + 1e-6)); };
-    const row = Float64Array.from({ length: PACES }, (_, k) => { const p = (60 * FPS) / pace(k); return own[k] * (at(p) + 0.8 * at(2 * p) + 0.3 * at(3 * p) + 0.8 * at(4 * p) + 0.25 * at(p / 2)); });
+    // (A bar is four beats or three, and it is like the last one: who takes a beat and a half for one finds neither.)
+    const row = Float64Array.from({ length: PACES }, (_, k) => { const p = (60 * FPS) / pace(k); return own[k] * (1.2 * at(p) + 0.9 * at(2 * p) + 1.2 * Math.max(at(4 * p), at(3 * p))); });
     rows.push(row);
     for (let k = 0; k < PACES; k++) all[k] += row[k] / many;
   }

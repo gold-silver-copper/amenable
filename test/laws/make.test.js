@@ -38,7 +38,7 @@ test("a row of atoms sings what was asked, and prefers neighbours", () => {
 
 test("another seed is another remix, and all have the hook whole", () => {
   const all = [1, 2, 3, 4, 5, 6].map((seed) => write(heard, seed));
-  for (const s of all) { console.log(`  ${s.seed}: ${s.bpm} BPM, ${s.plot}; ${s.events.length} events, whole ${unbroken(s).toFixed(2)}, ${(s.frames / 48000).toFixed(0)} s, kits ${s.kits.map((k) => k.name).join(" ")}`); assert.ok(unbroken(s) > 0.3, "one would not know the song"); assert.ok(s.events.every((e) => e.f >= 0 && e.n > 0 && Number.isFinite(e.f + e.n + (e.rate ?? 0) + (e.gain ?? 1) + (e.at ?? 0)))); assert.ok(s.notes.every((n) => n.midi > 26 && n.midi < 54)); }
+  for (const s of all) { console.log(`  ${s.seed}: ${s.bpm} BPM, ${s.plot}; ${s.events.length} events, whole ${unbroken(s).toFixed(2)}, ${(s.frames / 48000).toFixed(0)} s, kits ${s.kits.map((k) => k.name).join(" ")}`); assert.ok(unbroken(s) > 0.25, "one would not know the song"); assert.ok(s.events.every((e) => e.f >= 0 && e.n > 0 && Number.isFinite(e.f + e.n + (e.rate ?? 0) + (e.gain ?? 1) + (e.at ?? 0)))); assert.ok(s.notes.every((n) => n.midi > 26 && n.midi < 54)); }
   assert.equal(new Set(all.map((s) => s.plot)).size, 6);
   for (let i = 1; i < all.length; i++) { const x = shared(all[i - 1], all[i]); console.log(`  ${i} and ${i + 1} share ${x.toFixed(2)}`); assert.ok(x < 0.6); }
 });

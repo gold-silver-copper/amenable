@@ -47,3 +47,41 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: songs, path: out/songs, retention-days: 14, if-no-files-found: ignore }
+  page:
+    if: inputs.only == '' || contains(inputs.only, 'page')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # A sound card that is none (a browser without any plays nothing), and an MP3 of a song nobody has recorded.
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio ffmpeg
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
+          mkdir -p out/page
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { song, wavFile } from "./test/tracks.js"; const { l, r } = song({ bars: 24 }); writeFileSync("out/song.wav", new Uint8Array(await wavFile([l, r]).arrayBuffer()));'
+          ffmpeg -v error -i out/song.wav -b:a 192k out/song.mp3
+      # (Node's own WebSocket is cut off in the middle, and Firefox takes no second.)
+      - run: npm install --no-save --ignore-scripts ws@8.18.3
+      - run: node test/browser.js out/song.wav out/song.mp3
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: page, path: out/page, retention-days: 14, if-no-files-found: ignore }
+  net:
+    if: inputs.only == '' || contains(inputs.only, 'net')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
+      - run: npm install --no-save --ignore-scripts onnxruntime-web@1.31.1
+      - run: node --max-old-space-size=6000 test/songs.js /tmp/lantern witch-house 1 1,2 net
+      - if: always()
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && for f in out/songs/*.wav; do ffmpeg -v error -nostdin -i "$f" -b:a 160k "${f%.wav}.mp3" && rm "$f"; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: net, path: out/songs, retention-days: 14, if-no-files-found: ignore }

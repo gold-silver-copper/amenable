@@ -14,9 +14,9 @@ const MIX = {
   half: { voice: -5, bed: -9, drums: -4.6, bass: -6, fx: -14 }, breath: { voice: -2.5, bed: -7, drums: -13, bass: -14, fx: -9 }, sprint: { voice: -5.4, bed: -10, drums: -3.2, bass: -8, fx: -16 }, out: { voice: -4, bed: -5, drums: -9, bass: -10, fx: -9 },
 };
 /** How loud a scene is, dB, by its heat. */
-const loudness = (heat) => -26 + 16.8 * heat ** 0.75;
-/** What is softer than this is nothing that was meant. */
-const SILENT = -44, CEILING = 0.92;
+const loudness = (heat) => -26 + 17.7 * heat ** 0.75;
+/** What is softer than this is nothing that was meant: of a voice more is only what the net let through. And how far each may be turned up, dB. */
+const SILENT = { voice: -34, bed: -46, drums: -46, bass: -46, fx: -60 }, MOST = { voice: 13, bed: 14, drums: 14, bass: 14, fx: 26 }, CEILING = 0.92;
 
 /** How loud a stretch is to an ear, dB: its lows for less, its top for more, and only while there is something (after ITU-R BS.1770). */
 export function loud(l, r, n) {
@@ -59,8 +59,8 @@ export function* render(score, heard) {
     const goal = loudness(scene.heat), want = MIX[scene.name], found = Object.fromEntries(BUSES.map((b) => [b, loud(bus[b].l, bus[b].r, n)])), now = {};
     for (const b of BUSES) {
       // (Where nobody leads, whoever accompanies does.)
-      const lift = b === "bed" && (found.voice < SILENT || !score.sung) ? 3.5 : 0;
-      now[b] = found[b] < SILENT ? (was?.[b] ?? 1) : db(clamp(goal + want[b] + lift - found[b], -26, 20));
+      const lift = b === "bed" && (found.voice < SILENT.voice || !score.sung) ? 3.5 : 0;
+      now[b] = found[b] < SILENT[b] ? Math.min(1, was?.[b] ?? 1) : db(clamp(goal + want[b] + lift - found[b], -26, MOST[b]));
     }
     const mixed = side_(n), first = was ?? now, over = Math.min(n, 960), up = 1 - keep(0.0008, RATE), down = 1 - keep(0.085, RATE), { voice, bed, drums, bass: low, fx, wet } = bus;
     for (let i = 0; i < n; i++) {
@@ -71,7 +71,7 @@ export function* render(score, heard) {
       mixed.l[i] = dl + voice.l[i] * gv + bed.l[i] * gb + low.l[i] * gl + fx.l[i] * gf + wet.l[i] * gw;
       mixed.r[i] = dr + voice.r[i] * gv + bed.r[i] * gb + low.r[i] * gl + fx.r[i] * gf + wet.r[i] * gw;
     }
-    const all = loud(mixed.l, mixed.r, Math.min(n, scene.n)), gain = all < SILENT ? (was?.all ?? 1) : db(clamp(goal - all, -9, 9)), before = was?.all ?? gain;
+    const all = loud(mixed.l, mixed.r, Math.min(n, scene.n)), gain = all < -60 ? (was?.all ?? 1) : db(clamp(goal - all, -9, 9)), before = was?.all ?? gain;
     for (let i = 0; i < n; i++) { const g = before + (gain - before) * (i < over ? i / over : 1); l[from + i] = mixed.l[i] * g; r[from + i] = mixed.r[i] * g; }
     was = { ...now, all: gain };
     levels.push({ name: scene.name, goal, found, all });

@@ -21,12 +21,12 @@ export function measured({ l, r }, bpm) {
   const fresh = news(l, r), eighth = (30 * 200) / bpm, phases = new Float64Array(24);
   fresh.forEach((x, t) => { phases[Math.floor((((t / eighth) % 1) + 0.5 / 24) * 24) % 24] += x; });
   const all = phases.reduce((a, b) => a + b, 0) / 24, best = phases.indexOf(Math.max(...phases));
-  // A tear: a step far over all that is about it, and after which there is no stroke.
-  let clicks = 0;
-  for (let i = 512, last = 0; i < l.length - 512; i++) { const d = Math.abs(l[i] - 2 * l[i - 1] + l[i - 2]); if (d < 0.12 || i - last < 480) continue; let [e, f] = [0, 0]; for (let k = 8; k < 200; k++) { e += Math.abs(l[i - k] - 2 * l[i - k - 1] + l[i - k - 2]); f += Math.abs(l[i + k] - 2 * l[i + k - 1] + l[i + k - 2]); } if (d > 14 * (e / 192) && d > 14 * (f / 192)) { clicks++; last = i; } }
+  // A tear: a step far over all that is about it, where there is no stroke (those begin on the thirty-seconds).
+  let [clicks, strokes] = [0, 0];
+  for (let i = 512, last = 0; i < l.length - 512; i++) { const d = Math.abs(l[i] - 2 * l[i - 1] + l[i - 2]); if (d < 0.12 || i - last < 480) continue; let [e, f] = [0, 0]; for (let k = 8; k < 200; k++) { e += Math.abs(l[i - k] - 2 * l[i - k - 1] + l[i - k - 2]); f += Math.abs(l[i + k] - 2 * l[i + k - 1] + l[i + k - 2]); } if (d > 14 * (e / 192) && d > 14 * (f / 192)) { const x = (i / RATE) * (bpm / 60) * 8, late = ((x - Math.round(x)) / 8) * (60 / bpm); if (late < -0.001 || late > 0.012) clicks++; else strokes++; last = i; } }
   let [holes, longest, now] = [0, 0, 0];
   for (let a = 0; a + 480 <= l.length - RATE; a += 480) { let e = 0; for (let i = a; i < a + 480; i += 2) e += l[i] ** 2 + r[i] ** 2; if (e / 480 < 1e-5) { now += 0.01; longest = Math.max(longest, now); } else { if (now > 0.12) holes++; now = 0; } }
-  return { peak, level: loud(l, r, l.length), contrast: spread(second.slice(0, -2), 0.08, 0.92), beat: phases[best] / (all || 1), off: ((best > 12 ? best - 24 : best) / 24) * eighth * 5, clicks, holes, longest, quiet: middle(second.slice().sort((a, b) => a - b).slice(0, second.length >> 2)) };
+  return { peak, level: loud(l, r, l.length), contrast: spread(second.slice(0, -2), 0.08, 0.92), beat: phases[best] / (all || 1), off: ((best > 12 ? best - 24 : best) / 24) * eighth * 5, clicks, strokes, holes, longest, quiet: middle(second.slice().sort((a, b) => a - b).slice(0, second.length >> 2)) };
 }
 /** How much of what two takes are made of they share, 0 to 1: their atoms, by how long each is heard. */
 export function shared(a, b) {
@@ -35,9 +35,9 @@ export function shared(a, b) {
   for (const id of new Set([...x.keys(), ...y.keys()])) { const p = x.get(id) ?? 0, q = y.get(id) ?? 0; both += Math.min(p, q); all += Math.max(p, q); }
   return both / (all || 1);
 }
-/** How much of a take the song goes through whole: the share of its time in which a bar or more of it is unbroken. */
+/** How much of a take the song goes through whole: the share of its time in which a bar or more of who leads is unbroken. */
 export function whole(score) {
   const bar = 4 * score.meter * score.step, on = new Uint8Array(Math.ceil(score.last / 480));
-  for (const e of score.events) if (e.way && e.n >= 0.95 * bar && e.bus !== "drums") on.fill(1, Math.floor(e.f / 480), Math.floor((e.f + e.n) / 480));
+  for (const e of score.events) if (e.way && e.n >= 0.95 * bar && e.src === (score.sung ? "voice" : "bed")) on.fill(1, Math.floor(e.f / 480), Math.floor((e.f + e.n) / 480));
   return on.reduce((a, b) => a + b, 0) / on.length;
 }

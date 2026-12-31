@@ -21,11 +21,10 @@ for (const [name, made] of Object.entries({ steady: { bpm: 124 }, slow: { bpm: 8
 test("a waltz is heard in three", () => { const heard = whole(listen(waltz())); console.log(`  waltz: ${heard.bpm.toFixed(1)} in ${heard.meter}`); assert.equal(heard.meter, 3); });
 
 test("atoms are where strokes are, in order, and each is something", () => {
-  const s = song(), heard = whole(listen(s)), { atoms } = heard;
-  assert.ok(atoms.length > 300, `${atoms.length} atoms`);
-  const kinds = {};
+  const s = song(), heard = whole(listen(s)), { atoms } = heard, kinds = {};
   atoms.forEach((a, i) => { assert.equal(a.id, i); assert.ok(a.at >= 0 && a.at + a.n <= s.l.length + 480 && a.n > 0); assert.ok(!i || a.at >= atoms[i - 1].at); assert.ok(Number.isFinite(a.bright + a.flat + a.loud + a.beat + a.struck)); kinds[a.kind] = (kinds[a.kind] ?? 0) + 1; });
   console.log("  ", JSON.stringify(kinds));
+  assert.ok(atoms.length > 300, `${atoms.length} atoms`);
   // The bars with drums have eight strokes each; where they begin is known.
   const eighths = s.beats.slice(20, 60).flatMap((b, i, all) => [b, (b + (all[i + 1] ?? b + 0.48)) / 2]), found = eighths.filter((t) => atoms.some((a) => Math.abs(a.at / RATE - t) < 0.012)).length / eighths.length;
   assert.ok(found > 0.85, `${found} of the strokes are atoms`);
@@ -40,5 +39,5 @@ test("the map is the same each time, and lays together what is alike", () => {
   let [near, wide] = [0, 0];
   for (let k = 0; k < 200; k++) { near += far(hats[k % hats.length], hats[(k * 7 + 3) % hats.length]); wide += far(hats[k % hats.length], others[(k * 11) % others.length]); }
   console.log(`  hats lie ${(near / 200).toFixed(3)} apart, ${(wide / 200).toFixed(3)} from what is no drum`);
-  assert.ok(near < 0.8 * wide);
+  assert.ok(hats.length > 20 && near < 0.8 * wide);
 });

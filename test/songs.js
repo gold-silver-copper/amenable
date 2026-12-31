@@ -38,7 +38,7 @@ for (const seed of seeds.split(",").map(Number)) {
   t = performance.now();
   const { l, r, notes, score: s, levels } = whole(take(heard, seed)), took = (performance.now() - t) / 1000, m = measured({ l, r }, s.bpm);
   writeFileSync(`${at}/${name} ${seed} remix.wav`, new Uint8Array(wav(l, r)));
-  console.log(`REMIX ${name} seed ${seed}: ${(l.length / RATE).toFixed(0)} s in ${took.toFixed(1)} s; level ${m.level.toFixed(1)}, contrast ${m.contrast.toFixed(1)}, peak ${m.peak.toFixed(2)}, beat ${m.beat.toFixed(2)} at ${m.off.toFixed(0)} ms, clicks ${m.clicks}, holes ${m.holes} (${m.longest.toFixed(2)} s), song whole ${unbroken(s).toFixed(2)}${last ? `, shares ${shared(last, s).toFixed(2)} with the last` : ""}`);
+  console.log(`REMIX ${name} seed ${seed}: ${(l.length / RATE).toFixed(0)} s in ${took.toFixed(1)} s; level ${m.level.toFixed(1)}, contrast ${m.contrast.toFixed(1)}, peak ${m.peak.toFixed(2)}, beat ${m.beat.toFixed(2)} at ${m.off.toFixed(0)} ms, tears ${m.clicks} (${m.strokes} on strokes), holes ${m.holes} (${m.longest.toFixed(2)} s), song whole ${unbroken(s).toFixed(2)}${last ? `, shares ${shared(last, s).toFixed(2)} with the last` : ""}`);
   console.log(notes.split("\n").map((x) => `    ${x}`).join("\n"));
   console.log(levels.map(({ name, goal, found, all }) => `    ${name.padEnd(7)} goal ${goal.toFixed(1)} was ${all.toFixed(1)}  ${Object.entries(found).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(" ")}`).join("\n"));
   last = s;
