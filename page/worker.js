@@ -83,6 +83,8 @@ const DOES = {
   },
 };
 
+/** (That it is here at all: not every browser says so if a part of it could not be fetched.) */
+postMessage({ here: true });
 onmessage = async ({ data }) => {
   // An atom to be heard, whatever else is going on.
   if (data.does === "hear") { const h = open.get(data.song), a = h?.atoms[data.atom]; if (a) { const [l, r] = h.stems.cut(a.part, a.at, a.n), n = l.length; for (let i = 0; i < n; i++) { const g = Math.min(1, i / 60, (n - i) / 240) * 2; l[i] *= g; r[i] *= g; } postMessage({ atom: data.atom, l, r }, [l.buffer, r.buffer]); } return; }

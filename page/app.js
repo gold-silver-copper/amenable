@@ -22,8 +22,11 @@ const map = new Atlas(by("map"), (i, how) => chosen(i, how));
 function hired() {
   if (worker) return worker;
   worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-  worker.onmessage = ({ data }) => answer(data);
-  worker.onerror = (e) => { e.preventDefault(); worker?.terminate(); worker = null; if (job) failed(job.song, "The part of this page that does the work has stopped, most likely for want of memory. Try it again, or a shorter song."); };
+  const gone = (why) => { clearTimeout(late); worker?.terminate(); worker = null; for (const s of songs) s.shut = true; if (job) failed(job.song, why); };
+  const late = setTimeout(() => gone("A part of this page did not arrive. Load the page again."), 30000);
+  let here = false;
+  worker.onmessage = ({ data }) => { if (data.here) { here = true; clearTimeout(late); } else answer(data); };
+  worker.onerror = (e) => { e.preventDefault(); gone(here ? "The part of this page that does the work has stopped, most likely for want of memory. Try it again, or a shorter song." : "A part of this page did not arrive. Load the page again."); };
   return worker;
 }
 /** Sends the next song that waits to be worked on, if nothing else is. */

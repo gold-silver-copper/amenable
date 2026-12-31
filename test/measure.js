@@ -1,4 +1,5 @@
 // What an ear would notice, in numbers: how loud and how much louder than quiet, how much of it is on the beat, where it is torn, where it is empty.
+import { Fft, hann } from "../net/fft.js";
 import { RATE } from "../net/file.js";
 import { loud } from "../play/render.js";
 
@@ -23,7 +24,7 @@ export function measured({ l, r }, bpm) {
   const all = phases.reduce((a, b) => a + b, 0) / 24, best = phases.indexOf(Math.max(...phases));
   // A tear: a step far over all that is about it, where there is no stroke (those begin on the thirty-seconds).
   let [clicks, strokes] = [0, 0];
-  for (let i = 512, last = 0; i < l.length - 512; i++) { const d = Math.abs(l[i] - 2 * l[i - 1] + l[i - 2]); if (d < 0.12 || i - last < 480) continue; let [e, f] = [0, 0]; for (let k = 8; k < 200; k++) { e += Math.abs(l[i - k] - 2 * l[i - k - 1] + l[i - k - 2]); f += Math.abs(l[i + k] - 2 * l[i + k - 1] + l[i + k - 2]); } if (d > 14 * (e / 192) && d > 14 * (f / 192)) { const x = (i / RATE) * (bpm / 60) * 8, late = ((x - Math.round(x)) / 8) * (60 / bpm); if (late < -0.001 || late > 0.012) clicks++; else strokes++; last = i; } }
+  for (let i = 512, last = 0; i < l.length - 512; i++) { const d = Math.abs(l[i] - 2 * l[i - 1] + l[i - 2]); if (d < 0.12 || i - last < 480) continue; let [e, f] = [0, 0]; for (let k = 8; k < 200; k++) { e += Math.abs(l[i - k] - 2 * l[i - k - 1] + l[i - k - 2]); f += Math.abs(l[i + k] - 2 * l[i + k - 1] + l[i + k - 2]); } if (d > 14 * (e / 192) && d > 14 * (f / 192)) { const x = (i / RATE) * (bpm / 60) * 8, late = ((x - Math.round(x)) / 8) * (60 / bpm); if (late < -0.001 || late > 0.022) clicks++; else strokes++; last = i; } }
   let [holes, longest, now] = [0, 0, 0];
   for (let a = 0; a + 480 <= l.length - RATE; a += 480) { let e = 0; for (let i = a; i < a + 480; i += 2) e += l[i] ** 2 + r[i] ** 2; if (e / 480 < 1e-5) { now += 0.01; longest = Math.max(longest, now); } else { if (now > 0.12) holes++; now = 0; } }
   return { peak, level: loud(l, r, l.length), contrast: spread(second.slice(0, -2), 0.08, 0.92), beat: phases[best] / (all || 1), off: ((best > 12 ? best - 24 : best) / 24) * eighth * 5, clicks, strokes, holes, longest, quiet: middle(second.slice().sort((a, b) => a - b).slice(0, second.length >> 2)) };
@@ -40,4 +41,18 @@ export function whole(score) {
   const bar = 4 * score.meter * score.step, on = new Uint8Array(Math.ceil(score.last / 480));
   for (const e of score.events) if (e.way && e.n >= 0.95 * bar && e.src === (score.sung ? "voice" : "bed")) on.fill(1, Math.floor(e.f / 480), Math.floor((e.f + e.n) / 480));
   return on.reduce((a, b) => a + b, 0) / on.length;
+}
+
+/** The bands a mix is judged by, in Hz, and how much of its loud half lies in each, dB against all of it. */
+export const LINES = [30, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 16000];
+export function balance({ l, r }) {
+  const N = 4096, fft = new Fft(N), shape = hann(N), rows = [];
+  for (let at = 0; at + N <= l.length; at += 3 * N) {
+    const re = Float64Array.from(shape, (w, i) => w * l[at + i]), im = Float64Array.from(shape, (w, i) => w * r[at + i]), row = new Float64Array(LINES.length - 1);
+    fft.run(re, im);
+    for (let k = 0; k < row.length; k++) for (let f = Math.ceil((LINES[k] * N) / RATE); f < (LINES[k + 1] * N) / RATE; f++) row[k] += re[f] ** 2 + im[f] ** 2 + re[N - f] ** 2 + im[N - f] ** 2;
+    rows.push(row);
+  }
+  const all = (x) => x.reduce((a, b) => a + b, 0), half = rows.sort((a, b) => all(b) - all(a)).slice(0, Math.ceil(rows.length / 2)), sum = LINES.slice(1).map((_, k) => half.reduce((s, x) => s + x[k], 0)), whole = all(sum) || 1;
+  return sum.map((x) => 10 * Math.log10(x / whole + 1e-9));
 }

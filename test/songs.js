@@ -8,7 +8,7 @@ import { take } from "../bakeoff.js";
 import { listen } from "../listen/index.js";
 import { RATE } from "../net/file.js";
 import { wav } from "../page/wav.js";
-import { measured, shared, whole as unbroken } from "./measure.js";
+import { balance, measured, shared, whole as unbroken } from "./measure.js";
 import { whole } from "./tracks.js";
 
 const [folder, genre, number = "1", seeds = "2", how = "told"] = process.argv.slice(2), from = (file) => import(pathToFileURL(resolve(folder, file)));
@@ -33,12 +33,15 @@ for (const a of heard.atoms) kinds[a.kind] = (kinds[a.kind] ?? 0) + 1;
 console.log(`HEARD ${name} (${how}): ${score.bpm} BPM in ${score.meter}, ${made.key}, ${seconds.toFixed(0)} s, players ${score.players.join(" ")}`);
 console.log(`  heard ${heard.bpm.toFixed(2)} BPM in ${heard.meter} (x${(heard.bpm / score.bpm).toFixed(3)}), ${heard.keys.name}; beats half within ${errors[errors.length >> 1].toFixed(0)} ms, 90% within ${errors[Math.floor(0.9 * errors.length)].toFixed(0)}; ones right ${((100 * right.filter(Boolean).length) / right.length).toFixed(0)}%; sung ${heard.sung}; in ${listening.toFixed(1)} s`);
 console.log(`  ${heard.atoms.length} atoms ${JSON.stringify(kinds)}`);
+const bands = (what, x) => console.log(`BANDS ${what.padEnd(24)} ${balance(x).map((v) => v.toFixed(0).padStart(4)).join("")}`);
+bands(`${name} song`, track);
 let last = null;
 for (const seed of seeds.split(",").map(Number)) {
   t = performance.now();
   const { l, r, notes, score: s, levels } = whole(take(heard, seed)), took = (performance.now() - t) / 1000, m = measured({ l, r }, s.bpm);
   writeFileSync(`${at}/${name} ${seed} remix.wav`, new Uint8Array(wav(l, r)));
   console.log(`REMIX ${name} seed ${seed}: ${(l.length / RATE).toFixed(0)} s in ${took.toFixed(1)} s; level ${m.level.toFixed(1)}, contrast ${m.contrast.toFixed(1)}, peak ${m.peak.toFixed(2)}, beat ${m.beat.toFixed(2)} at ${m.off.toFixed(0)} ms, tears ${m.clicks} (${m.strokes} on strokes), holes ${m.holes} (${m.longest.toFixed(2)} s), song whole ${unbroken(s).toFixed(2)}${last ? `, shares ${shared(last, s).toFixed(2)} with the last` : ""}`);
+  bands(`${name} seed ${seed}`, { l, r });
   console.log(notes.split("\n").map((x) => `    ${x}`).join("\n"));
   console.log(levels.map(({ name, goal, found, all }) => `    ${name.padEnd(7)} goal ${goal.toFixed(1)} was ${all.toFixed(1)}  ${Object.entries(found).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(" ")}`).join("\n"));
   last = s;

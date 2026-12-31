@@ -9,7 +9,7 @@ const middle = (x) => [...x].sort((a, b) => a - b)[x.length >> 1];
 /** How far, in ms, half the beats of a song lie at most from one that was found, or from the middle between two. */
 const off = (truth, beats) => middle(truth.map((t) => { let best = Infinity; for (let i = 1; i < beats.length; i++) for (const b of [beats[i], (beats[i] + beats[i - 1]) / 2]) best = Math.min(best, Math.abs(b / RATE - t)); return 1000 * best; }));
 
-for (const [name, made] of Object.entries({ steady: { bpm: 124 }, slow: { bpm: 84 }, fast: { bpm: 171 }, drifting: { bpm: 118, to: 131 }, "without drums": { bpm: 110, drums: false } })) test(`the beat of a ${name} song is found`, () => {
+for (const [name, made] of Object.entries({ steady: { bpm: 124 }, slow: { bpm: 84 }, fast: { bpm: 171 }, "very fast": { bpm: 190 }, middling: { bpm: 143 }, drifting: { bpm: 118, to: 131 }, "without drums": { bpm: 110, drums: false } })) test(`the beat of a ${name} song is found`, () => {
   const s = song(made), heard = whole(listen(s)), folded = heard.bpm / s.bpm, near = [0.5, 1, 2].some((k) => Math.abs(folded / k - 1) < 0.04), late = off(s.beats.slice(4, -4), heard.beats);
   console.log(`  ${name}: ${s.bpm} BPM, heard ${heard.bpm.toFixed(2)} in ${heard.meter}, ${late.toFixed(1)} ms off, ${heard.keys.name}, ${heard.atoms.length} atoms, sung ${heard.sung}`);
   assert.ok(near, `${heard.bpm} for ${s.bpm}`);

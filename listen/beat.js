@@ -27,13 +27,13 @@ const pace = (k) => SLOWEST * Math.exp(STEP * k);
 /** Looks from one beat to the next, at each two and a half seconds: the way through all paces that is likest the song and turns least. */
 function paces(hits) {
   const wide = 12 * FPS, hop = Math.round(2.5 * FPS), many = Math.max(1, Math.ceil((hits.length - wide / 2) / hop)), most = Math.ceil((4 * 60 * FPS) / SLOWEST) + 2;
-  const own = Array.from({ length: PACES }, (_, k) => Math.exp(-0.5 * (Math.log2(pace(k) / 122) / 0.75) ** 2)), all = new Float64Array(PACES), rows = [];
+  const own = Array.from({ length: PACES }, (_, k) => Math.exp(-0.5 * (Math.log2(pace(k) / 122) / 1.2) ** 2)), all = new Float64Array(PACES), rows = [];
   for (let w = 0; w < many; w++) {
     const a = Math.max(0, w * hop - wide / 4), b = Math.min(hits.length, a + wide), like = new Float64Array(most + 1);
     for (let lag = 0; lag <= most; lag++) { let s = 0; for (let i = a; i + lag < b; i++) s += hits[i] * hits[i + lag]; like[lag] = s / Math.max(FPS, b - a - lag); }
     const flat = mean(hits, a, b) ** 2, at = (x) => { const k = Math.floor(x); return Math.max(0, (like[k] + (like[Math.min(most, k + 1)] - like[k]) * (x - k) - flat) / (like[0] - flat + 1e-6)); };
     // (A bar is four beats or three, and it is like the last one: who takes a beat and a half for one finds neither.)
-    const row = Float64Array.from({ length: PACES }, (_, k) => { const p = (60 * FPS) / pace(k); return own[k] * (1.2 * at(p) + 0.9 * at(2 * p) + 1.2 * Math.max(at(4 * p), at(3 * p))); });
+    const row = Float64Array.from({ length: PACES }, (_, k) => { const p = (60 * FPS) / pace(k); return own[k] * (0.6 * at(p / 2) + 1.5 * at(p) + at(2 * p) + 1.2 * Math.max(at(4 * p), at(3 * p))); });
     rows.push(row);
     for (let k = 0; k < PACES; k++) all[k] += row[k] / many;
   }
@@ -158,8 +158,8 @@ export function* counted(stems, looks, chords) {
   yield 0.5;
   // Between the beats there may be more than on them: then those are the beats.
   const strong = (i) => { const k = Math.round(i), top = (x) => Math.max(x[k - 1] ?? 0, x[k] ?? 0, x[k + 1] ?? 0); return top(hits) + 0.15 * (top(looks.drums.low) + top(looks.bed.low)); };
-  const on = mean(rough.map(strong)), off = mean(rough.slice(1).map((x, i) => strong((x + rough[i]) / 2)));
-  if (off > 1.3 * on) rough = rough.slice(1).map((x, i) => Math.round((x + rough[i]) / 2));
+  const moved = (by) => rough.slice(1).map((x, i) => rough[i] + (x - rough[i]) * by), [on, ...off] = [0, 0.5, 0.25, 0.75].map((by) => mean(moved(by).map(strong))), best = Math.max(...off);
+  if (best > 1.2 * on) rough = moved([0.5, 0.25, 0.75][off.indexOf(best)]).map(Math.round);
   let beats = [...evened(rough, stems)];
   yield 0.8;
   // On to both ends of the song.

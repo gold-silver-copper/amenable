@@ -21,7 +21,7 @@ export const NAMED = Object.keys(PLOTS);
 /** How what is written large may be told. */
 const TOLD = {
   HOOK: ["hook:16", "hook:8 talk:8", "hook:12 tear:4", "hook:8 tear:4 hook:4", "hook:8 sprint:4 hook:4"],
-  QUIET: ["breath:8", "breath:4 tune:4", "breath:8", "breath:4 half:4"],
+  QUIET: ["breath:8", "breath:4 tune:4 breath:4", "breath:12", "breath:8"],
 };
 /** The ways in which some scenes go; none comes again before the others have been. */
 const WAYS = {

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm" };
-const OPEN = /^(index\.html|style\.css|(net|players|listen|make|play|page|vendor|models)\/[\w./-]+)$/;
+const OPEN = /^(index\.html|style\.css|bakeoff\.js|(net|players|listen|make|play|page|vendor|models)\/[\w./-]+)$/;
 /** A page that has been told this cannot send anything anywhere but here, where nobody takes it. */
 const SHUT = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src data:; media-src blob:; connect-src 'self'";
 /** Shut off from every other page: only so does a browser let one use several processors at once. */
