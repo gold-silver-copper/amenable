@@ -99,6 +99,13 @@ function walked(row, length) {
   return out.reverse();
 }
 
+/** Where a peak stands between its looks. */
+function peaked(row, k) {
+  let j = k;
+  for (const i of [k - 1, k + 1]) if ((row[i] ?? 0) > row[j]) j = i;
+  const [a, b, c] = [row[j - 1] ?? 0, row[j] ?? 0, row[j + 1] ?? 0], d = a - 2 * b + c;
+  return b > 0 && d < 0 ? j + clamp((0.5 * (a - c)) / d, -0.5, 0.5) : k;
+}
 /**
  * A hand is never quite even, but the song is nearly: each beat where those about it say it is, by a curve through them (a song may slow down). `firm` is how much is struck on each: where nothing
  * is, the beat is only counted, and those that are heard say where it was.
