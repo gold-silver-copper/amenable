@@ -2,6 +2,7 @@
 // those two (its bed). It is told where to play from in the song's own beats, so every cut lies on them however they drift; and how
 // long that lasts in ours. Time and pitch are two things: what has to go faster is spliced where the sound is most like itself.
 
+import { PARTS } from "../hear/tape.js";
 import { Clock, Noise, Svf, clamp, player, sine, soft } from "./dsp.js";
 
 /** Frames between two looks at where the head should be, and how far it may have strayed from there (samples) before it is put right. */
@@ -13,15 +14,13 @@ const BEFORE = 72, IN = 60, OUT = 220;
 /** How strong a stroke of the song has to be (0 to 1) for the tape to be laid on it anew. */
 const STRUCK = 0.3;
 
-/** Which sides of the tape a part is made of: `[side of the tape, how much of it]`. */
-const PARTS = { all: [["a", 1]], voice: [["v", 1]], drums: [["d", 1]], bed: [["a", 1], ["v", -1], ["d", -1]], band: [["a", 1], ["v", -1]], groove: [["a", 1], ["d", -1]] };
 export const TAPES = Object.keys(PARTS);
 
 /** One stretch of tape being played: `n` frames from beat `from` on. */
 class Cut {
   constructor(machine, e, n, gone = 0) {
     const { rate, tape, perBeat } = machine;
-    Object.assign(this, { m: machine, e, n, i: gone, dir: e.rev ? -1 : 1, slow: e.slow ?? 1, gain: e.vel * tape.gain, crush: Math.max(1, Math.round(e.crush ?? machine.crush)) });
+    Object.assign(this, { m: machine, e, n, i: gone, dir: e.rev ? -1 : 1, slow: e.slow ?? 1, gain: e.vel * tape.gains[machine.part], crush: Math.max(1, Math.round(e.crush ?? machine.crush)) });
     this.step = 2 ** (((e.up ?? 0) + machine.up - tape.tuning) / 12);
     this.beat0 = machine.clock.at(e.f).beat;
     // How many beats of ours go by, and how many of the tape's.

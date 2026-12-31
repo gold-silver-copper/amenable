@@ -23,6 +23,6 @@ test("a waltz is heard in three", () => { for (const bpm of [132, 168]) { const 
 test("whatever it is given, it gives beats that go up and numbers that are some", () => {
   for (const [name, x] of Object.entries({ loop: loop(), alone: alone(), weather: weather(), tone: tone(9), silence: tone(5, 440, 0), short: tone(1.2) })) {
     const { heard } = prepared(x); assert.ok(heard.beats.length > 8 && heard.beats.every((b, i, all) => Number.isFinite(b) && (!i || b > all[i - 1])), name);
-    assert.ok(heard.bars >= 1 && heard.places.hook.bar >= 1 && [heard.gain, heard.tuning, heard.bpm, ...heard.words, ...heard.hits].every(Number.isFinite), name);
+    assert.ok(heard.bars >= 1 && heard.places.hook.bar >= 1 && [...Object.values(heard.gains), heard.tuning, heard.bpm, ...heard.words, ...heard.hits].every(Number.isFinite), name);
   }
 });

@@ -56,13 +56,13 @@ export class Host {
     this.cost = null; this.volume = 0.85; this.saves = new Map();
   }
   async start() {
+    this.hire();
     const all = sources(), frame = Object.assign(document.createElement("iframe"), { hidden: true, title: "where the code runs", src: new URL("studio/sandbox.html", HOME).href });
     frame.setAttribute("sandbox", "allow-scripts");
-    const open = new Promise((done) => frame.addEventListener("load", done, { once: true }));
+    const open = new Promise((done, no) => { const late = setTimeout(() => no(new Error("the frame in which code runs did not open")), 20000); addEventListener("message", ({ data, source }) => { if (data === "here" && source === frame.contentWindow) { clearTimeout(late); done(); } }); });
     document.body.append(frame);
     const [files] = await Promise.all([all, open]);
     this.sandbox = frame.contentWindow; this.sandbox.postMessage({ files }, "*");
-    this.hire();
   }
   /** Somebody who plays, with the song in his hands. (One who has fallen silent is let go, and another hired.) */
   hire() {

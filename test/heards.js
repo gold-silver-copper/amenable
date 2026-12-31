@@ -9,5 +9,5 @@ export function heardOf(n, more = {}) {
   const each = Array.from({ length: bars }, (_, b) => ({ from: beats[first + b * meter] / 48000, loud: b < 4 ? -14 : -3 + rand(), sung: sings && b % 8 > 1 ? 0.7 : 0, words: 0.2, busy: rand(), low: 0, chord: rand.int(1, 7), sure: 1 }));
   const wide = bars >= 24 ? 8 : bars >= 8 ? 4 : bars, place = (b, w = wide) => ({ bar: Math.max(1, Math.min(bars - w + 1, b)), bars: w }), hook = place(1 + 4 * Math.floor(bars / 9));
   const places = { hook: { ...hook, times: 3, again: [] }, verse: place(9), other: place(Math.floor(bars * 0.7)), solo: place(Math.floor(bars * 0.5)), loud: place(3), quiet: place(bars - 3, 4), start: { bar: 1, bars: Math.min(8, bars) }, end: place(bars - 3, 4) };
-  return { seconds: beats.at(-1) / 48000 + 1, bpm, beats, first, meter, bars, sure: 3, key: { tonic: (n * 7) % 12, mode: Object.keys(STEPS)[n % 4], sure: 0.8, clear: 0.1 }, tuning: 0.1, gain: 1, somebody: sings ? 1 : 0, beaters: 1, hits, sung: words.map((x) => Math.min(1, x * 2)), words, each, places, ...more };
+  return { seconds: beats.at(-1) / 48000 + 1, bpm, beats, first, meter, bars, sure: 3, key: { tonic: (n * 7) % 12, mode: Object.keys(STEPS)[n % 4], sure: 0.8, clear: 0.1 }, tuning: 0.1, gains: {}, somebody: sings ? 1 : 0, beaters: 1, hits, sung: words.map((x) => Math.min(1, x * 2)), words, each, places, ...more };
 }

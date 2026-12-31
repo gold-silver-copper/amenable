@@ -12,7 +12,7 @@ function song({ click = 1, tone = 0.2, hz = 220, beats: many = 120 } = {}) {
   if (tone) for (let i = 0; i < n; i++) x[i] += tone * Math.sin((2 * Math.PI * hz * i) / RATE);
   if (click) for (let h = 0; h < 2 * many; h++) { const k = h >> 1, at = Math.round(beats[k] + ((beats[k + 1] - beats[k]) * (h % 2)) / 2); for (let i = 0; i < 1500; i++) x[at + i] += click * Math.exp(-i / 90) * Math.sin(i * 0.9 + 1); }
   const a = Int16Array.from(x, (y) => Math.round(y / GRAIN)), none = new Int16Array(n);
-  return { a: [a, a], v: [a, a], d: [a, a], none, grain: GRAIN, beats: Float64Array.from(beats), first: 0, tuning: 0, gain: 1, hits: new Array(2 * beats.length).fill(1) };
+  return { a: [a, a], v: [a, a], d: [a, a], none, grain: GRAIN, beats: Float64Array.from(beats), first: 0, tuning: 0, gains: { all: 1, voice: 1, drums: 1, bed: 1, band: 1, groove: 1 }, hits: new Array(2 * beats.length).fill(1) };
 }
 const sound = (rows, reel, seconds = 8, start = 0) => { const text = `const bpm = 170\n${rows}`, { score } = played({ title: "x", commits: [{ bar: 0, bars: 8, why: "x", text }] }), l = new Float32Array(seconds * RATE), r = new Float32Array(seconds * RATE); new Renderer(...staged(score, reel), start).fill(l, r); return { l, r, perBeat: score.perBeat }; };
 /** Where something begins: the frame at which it is suddenly loud. */

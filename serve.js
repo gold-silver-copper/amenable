@@ -26,7 +26,7 @@ async function answer(request, response) {
   try {
     if (!OPEN.test(path) || path.includes("..")) throw new Error("not here");
     const body = await readFile(join(here, path));
-    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": "no-store", "content-security-policy": path === "studio/sandbox.html" ? CAGE : SHUT, ...(NOT_ALONE ? {} : ALONE) });
+    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": "no-store", "content-security-policy": path === "studio/sandbox.html" ? CAGE : SHUT, ...(NOT_ALONE ? {} : ALONE), ...(path === "studio/sandbox.html" && { "cross-origin-resource-policy": "cross-origin" }) });
     response.end(body);
   } catch { response.writeHead(404).end("not here"); }
 }

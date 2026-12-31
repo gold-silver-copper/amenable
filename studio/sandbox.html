@@ -32,6 +32,7 @@ function open({ id, what, seed }, port) {
   } catch (e) { port.postMessage({ fault: e.message }); }
 }
 
+parent.postMessage("here", "*");
 addEventListener("message", ({ data, source, ports }) => {
   if (source !== parent) return;
   if (data.files) files = data.files;

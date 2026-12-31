@@ -40,7 +40,7 @@ export function author(heard, seed = 1) {
   // How high: as a record does that is played at another speed, half of that, or not at all.
   let up = clamp(natural * turn([1, 0.5, 1, 0], "up"), semis > 3.5 ? 2 : -3, 4); up = Math.round(sings && up < 0 && rand.chance(0.5) ? 0 : up);
   const barSeconds = (meter * 60) / bpm, inBars = (songBars) => songBars * each;
-  const goal = clamp((heard.seconds < 75 ? Math.max(58, heard.seconds * 1.35) : 0.55 * heard.seconds + 30) * rand.between(0.92, 1.08), heard.seconds < 75 ? 55 : 76, 185), total = Math.round(goal / barSeconds);
+  const goal = clamp((heard.seconds < 75 ? Math.max(58, heard.seconds * 1.35) : 0.56 * heard.seconds + 36) * rand.between(0.92, 1.08), heard.seconds < 75 ? 55 : 76, 185), total = Math.round(goal / barSeconds);
   const at = (bar) => known[clamp(Math.floor(bar) - 1, 0, known.length - 1)].from;
   /** How strongly a word (or, where nobody sings, a stroke) begins on an eighth of ours after a bar. */
   const strength = (bar, i) => { const h = 2 * (heard.first + (bar - 1) * meter) + i / each; if (Math.abs(h - Math.round(h)) > 0.01) return 0; const k = Math.round(h); return sings ? 0.85 * (heard.words[k] ?? 0) + 0.15 * (heard.hits[k] ?? 0) : (heard.hits[k] ?? 0); };
@@ -51,7 +51,7 @@ export function author(heard, seed = 1) {
   const chordsAt = (bar, bars, by) => {
     const all = Array.from({ length: bars }, (_, i) => known[clamp(Math.floor(bar - 1 + i / each), 0, known.length - 1)].chord), low = (d) => 24 + keyed(by) + scale[mod(d - 1, 7)] + 12 * Math.floor((d - 1) / 7);
     const down = all.map((d) => { let x = d - 7; while (low(x) < 28) x += 7; return x; });
-    for (const long of [1, 2, 4]) if (long < bars && down.every((x, i) => x === down[i % long])) return down.slice(0, Math.max(long, Math.min(4, bars)));
+    for (const long of [1, 2, 4]) if (long < bars && down.every((x, i) => x === down[i % long])) return down.slice(0, long);
     return down;
   };
 
@@ -336,19 +336,21 @@ export function author(heard, seed = 1) {
   const p2 = places.verse.bar !== places.hook.bar ? "verse" : "other", p3 = places.other.bar !== places.hook.bar && places.other.bar !== places.verse.bar ? "other" : "solo";
 
   // ---- The whole of it ----
+  /** A long song has more to say: other places of it, each with air before it, until only the last is left. */
+  const more = (...names) => { for (let k = 0; left() * barSeconds > 58 && k < 3; k++) { const name = names[k % names.length]; quiet(rand.pick(4, 4, 8)); lead_(name, k ? ["none"] : []); drop(name, left() > 60 ? 3 : 2); } };
   const forms = {
     /** Up to the door, through it, a long look back, and all of it again. */
-    door() { begins[intro](); lead_("hook"); drop("hook", 3); if (left() > 46) { quiet(8); lead_(p2, ["none"]); drop(p2, 3); } quiet(4); if (left() > 24) returns(4); lead_("hook"); drop("hook", last4(), { again: true }); ends[outro](); },
+    door() { begins[intro](); lead_("hook"); drop("hook", 3); if (left() > 46) { quiet(8); lead_(p2, ["none"]); drop(p2, 3); } more(p3, p2); quiet(4); if (left() > 24) returns(4); lead_("hook"); drop("hook", last4(), { again: true }); ends[outro](); },
     /** In the middle of it from the first beat; the quiet is what one waits for. */
-    cold() { drop("hook", 3, { says: "cold" }); quiet(8); if (left() > 40) returns(4); lead_(p2); drop(p2, 3); if (left() > 34) { quiet(4, ["worn"]); lead_(p3, ["none"]); drop(p3, 2); } lead_("hook", ["none"]); drop("hook", last4(), { again: true }); ends[outro](); },
+    cold() { drop("hook", 3, { says: "cold" }); quiet(8); if (left() > 40) returns(4); lead_(p2); drop(p2, 3); if (left() > 34) { quiet(4, ["worn"]); lead_(p3, ["none"]); drop(p3, 2); } more(p2, p3); lead_("hook", ["none"]); drop("hook", last4(), { again: true }); ends[outro](); },
     /** It takes its time, and then does not stop: one long way up. */
-    long() { begins[intro](); quiet(4); returns(4); lead_(p2, ["none"]); drop(p2, 2); if (left() > 50) drop(p3, 2); lead_("hook"); drop("hook", Math.max(3, last4()), { again: true }); ends[outro === "strip" ? "midword" : outro](); },
+    long() { begins[intro](); quiet(4); returns(4); lead_(p2, ["none"]); drop(p2, 2); if (left() > 50) drop(p3, 2); more(p3, "hook"); lead_("hook"); drop("hook", Math.max(3, last4()), { again: true }); ends[outro === "strip" ? "midword" : outro](); },
     /** Three waves, each with less air before it. */
-    waves() { begins[intro](); lead_(p2); drop(p2, 2); quiet(4); lead_("hook"); drop("hook", 3); if (left() > 30) { quiet(rand.pick(4, 8)); lead_(p3); drop(p3, 2); } lead_("hook", ["none"]); drop("hook", last4(), { again: true }); ends[outro](); },
+    waves() { begins[intro](); lead_(p2); drop(p2, 2); quiet(4); lead_("hook"); drop("hook", 3); if (left() > 30) { quiet(rand.pick(4, 8)); lead_(p3); drop(p3, 2); } more(p2, p3); lead_("hook", ["none"]); drop("hook", last4(), { again: true }); ends[outro](); },
     /** The slow half in the middle, as long as either side of it. */
-    valley() { begins[intro](); lead_("hook"); drop("hook", 3); quiet(8); if (left() > 44) quiet(8); returns(4); lead_("hook", ["none"]); drop("hook", last4(), { again: true }); ends[outro](); },
+    valley() { begins[intro](); lead_("hook"); drop("hook", 3); quiet(8); if (left() > 44) quiet(8); more(p2, p3); returns(4); lead_("hook", ["none"]); drop("hook", last4(), { again: true }); ends[outro](); },
     /** Two places against each other, turn about. */
-    quarrel() { drop(p2, 2, { says: "cold" }); lead_("hook", ["none", "ladder"]); drop("hook", 2); quiet(4); lead_(p2); drop(p2, 2); if (left() > 38) { lead_(p3, ["none"]); drop(p3, 2); } quiet(4); lead_("hook"); drop("hook", last4(), { again: true }); ends[outro](); },
+    quarrel() { drop(p2, 2, { says: "cold" }); lead_("hook", ["none", "ladder"]); drop("hook", 2); quiet(4); lead_(p2); drop(p2, 2); if (left() > 38) { lead_(p3, ["none"]); drop(p3, 2); } more("hook", p3); quiet(4); lead_("hook"); drop("hook", last4(), { again: true }); ends[outro](); },
   };
   const last4 = () => clamp(Math.round((left() - 4) / 4), 2, 6);
   const form = turn(Object.keys(forms), "form");

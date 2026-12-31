@@ -3,6 +3,7 @@
 // loud, where it is quiet, and what it keeps coming back to.
 
 import { Fft, hann } from "./fft.js";
+import { PARTS } from "./tape.js";
 
 const RATE = 48000;
 /** Frames between two looks for strokes: a hundred a second. */
@@ -232,13 +233,29 @@ export function listened(tape, tell = () => {}) {
   if (somebody > 0.2) { const own = pitches([[v, 1]], frames, grain); each.forEach((b, k) => { const i = first + k * meter, out = new Float64Array(12), s = Math.floor((beats[i] / RATE) * own.per), e = Math.min(own.looks, Math.ceil(((beats[i + meter] ?? frames) / RATE) * own.per)); for (let t = s; t < e; t++) for (let q = 0; q < 12; q++) out[q] += own.notes[12 * t + q]; b.voiceNotes = [...out]; }); }
   tell(0.97);
   const places = placed(each, meter);
-  // How loud the loud half of it is, so that every song comes as loud as every other.
-  const levels = sorted(each.map((b) => b.loud)), usual = levels.length ? mean(levels.subarray(levels.length >> 1)) : 0, gain = clamp(0.15 / Math.sqrt(full * 10 ** (usual / 10) * 1.3 + 1e-9), 0.05, 30);
+  const gains = loudnesses(tape, beats, first, meter, bars);
   tell(1);
   return {
-    seconds: frames / RATE, bpm: tempo(), beats, first, meter, bars, sure, key: { tonic: key.tonic, mode: key.mode, sure: key.sure, clear: key.clear }, tuning, gain, somebody, beaters,
+    seconds: frames / RATE, bpm: tempo(), beats, first, meter, bars, sure, key: { tonic: key.tonic, mode: key.mode, sure: key.sure, clear: key.clear }, tuning, gains, somebody, beaters,
     hits: [...hits], sung: [...sung], words: [...words], each: each.map(({ notes, pattern, voiceNotes, ...b }) => b), places,
   };
+}
+
+/** How loud each part is where it is loud (so many of its bars are under that), and the most a part is lifted over all of it, for there may be nothing in it but dust. */
+const LOUD = 0.8, AIM = 0.2, LIFT = 3.6;
+/** By how much each part of the tape is to be made louder, so that every song comes as loud as every other. */
+function loudnesses(tape, beats, first, meter, bars) {
+  const out = {};
+  for (const [name, sides] of Object.entries(PARTS)) {
+    const all = Array.from({ length: bars }, (_, b) => {
+      const from = Math.round(beats[first + b * meter]), to = Math.min(tape.a[0].length, Math.round(beats[first + (b + 1) * meter] ?? Infinity));
+      let s = 0, n = 0;
+      for (let i = from; i < to; i += 5) for (const side of [0, 1]) { let x = 0; for (const [which, much] of sides) x += much * tape[which][side][i]; s += x * x; n++; }
+      return Math.sqrt(s / Math.max(1, n)) * tape.grain;
+    });
+    out[name] = Math.min(name === "all" ? 40 : LIFT * out.all, AIM / Math.max(1e-6, under(all, LOUD)));
+  }
+  return out;
 }
 
 // ---- What there is in it ----
@@ -253,6 +270,7 @@ function same(each, a, b, n, meter) {
 function placed(each, meter) {
   const many = each.length, n = many >= 24 ? 8 : many >= 8 ? 4 : Math.max(1, many >> 1), wide = 4;
   const level = (b, n) => mean(each.slice(b, b + n).map((x) => x.loud)), voice = (b, n) => mean(each.slice(b, b + n).map((x) => x.sung)), sounds = each.map((x) => x.loud > -34);
+  const plain = each.map((x) => x.loud > -19), begin = Math.max(0, plain.indexOf(true)), over = Math.max(begin + 1, plain.lastIndexOf(true) + 1);
   const from = Math.max(0, sounds.indexOf(true)), to = Math.max(from + 1, sounds.lastIndexOf(true) + 1), all = [];
   for (let b = from; b + n <= to || b === from; b++) all.push(b);
   if (many < 4) { const it = { bar: from + 1, bars: Math.max(1, to - from) }; return { hook: { ...it, times: 1, again: [] }, verse: it, quiet: it, solo: it, other: it, loud: it, start: it, end: it }; }
@@ -268,7 +286,7 @@ function placed(each, meter) {
   const verse = pick((i) => 0.8 * sung[i] - 1.5 * (like[h][i] ?? 1) - 0.25 * Math.abs(loud[i]) + fours[i], (b) => apart(b) && level(b, n) > -20), other = pick((i) => -2 * (like[h][i] ?? 1) + 0.3 * loud[i] + fours[i], (b, i) => apart(b) && i !== verse && level(b, n) > -18), solo = pick((i) => loud[i] - 1.6 * sung[i] + fours[i], (b) => apart(b));
   // What is quiet is shorter; but silence is not what is meant.
   let quiet = from, least = Infinity;
-  for (let b = from; b + wide <= to; b++) { const x = level(b, wide), y = x + 0.15 * (b % 4 ? 3 : 0) + (x < -26 ? 30 : 0) + (Math.abs(b - hook) < 4 ? 6 : 0); if (y < least) { least = y; quiet = b; } }
+  for (let b = from; b + wide <= to; b++) { const x = level(b, wide), y = x + 0.15 * (b % 4 ? 3 : 0) + (x < -19 ? 30 : 0) + (Math.abs(b - hook) < 4 ? 6 : 0); if (y < least) { least = y; quiet = b; } }
   const high = pick((i) => loud[i] + 0.5 * mean(each.slice(all[i], all[i] + n).map((x) => x.busy)) * 4, (b, i) => apart(b) && i !== verse);
-  return { hook: { ...it(h), times: comes[h].length + 1, again: comes[h].map(([j]) => all[j] + 1) }, verse: it(verse ?? h), other: it(other ?? verse ?? h), solo: it(solo ?? h), loud: it(high ?? h), quiet: { bar: quiet + 1, bars: wide }, start: { bar: from + 1, bars: Math.min(8, to - from) }, end: { bar: Math.max(from, to - 4) + 1, bars: 4 } };
+  return { hook: { ...it(h), times: comes[h].length + 1, again: comes[h].map(([j]) => all[j] + 1) }, verse: it(verse ?? h), other: it(other ?? verse ?? h), solo: it(solo ?? h), loud: it(high ?? h), quiet: { bar: quiet + 1, bars: wide }, start: { bar: begin + 1, bars: Math.min(8, to - begin) }, end: { bar: Math.max(begin, over - 4) + 1, bars: 4 } };
 }

@@ -50,7 +50,8 @@ export function measured(l, r, score, meter) {
   let hole = 0, longest = 0, peak = 0, jumps = 0; for (let i = 0; i < end; i++) { hole = db(t[i]) < -58 ? hole + 1 : 0; longest = Math.max(longest, hole); }
   for (const x of [l, r]) for (let i = 2; i < x.length; i++) { peak = Math.max(peak, Math.abs(x[i])); }
   // (A click where it is quiet: a sample that jumps far more than those about it.)
-  for (const s of score.sections.filter((x) => x.heat < 0.6)) { let e = 1e-5; for (let i = s.f + 2; i < s.f + s.n; i++) { const d = Math.abs(l[i] - 2 * l[i - 1] + l[i - 2]); if (d > 14 * e && d > 0.02) jumps++; e += (d - e) * 0.002; } }
+  const beats = score.players.map((name) => score.who[name][0] === "drums"), struck = (s) => score.events.some((e) => beats[e.p] && e.f < s.f + s.n && e.f + e.n > s.f);
+  for (const s of score.sections.filter((x) => x.heat < 0.6 && !struck(x))) { let e = 1e-5; for (let i = s.f + 2; i < s.f + s.n; i++) { const d = Math.abs(l[i] - 2 * l[i - 1] + l[i - 2]); if (d > 14 * e && d > 0.02) jumps++; e += (d - e) * 0.002; } }
   const grid = onGrid(l, r, score, meter);
   return { lufs: lufs(t, 0, end), hot: hot.length ? mean(hot) : NaN, still: still.length ? mean(still) : NaN, least: Math.min(...score.sections.filter((s) => s.bars >= 2).map(loud)), hole: longest / 10, peak: 20 * Math.log10(peak), jumps, on: grid.on, chance: grid.chance, spread: spread(l, r) };
 }

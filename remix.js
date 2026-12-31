@@ -23,7 +23,7 @@ export function prepared({ l, r = l }, parts = null, tell = () => {}) {
   return { tape, heard };
 }
 /** The tape as it goes on the machine: with the song's own beats laid over it. */
-export const onReel = (tape, heard) => ({ ...tape, beats: Float64Array.from(heard.beats), first: heard.first, tuning: heard.tuning, gain: heard.gain, hits: heard.hits });
+export const onReel = (tape, heard) => ({ ...tape, beats: Float64Array.from(heard.beats), first: heard.first, tuning: heard.tuning, gains: heard.gains, hits: heard.hits });
 /** A program with its commits, as sound. */
 export function* sounding(score, reel, chunk = RATE) {
   const player = new Renderer(...staged(score, reel));

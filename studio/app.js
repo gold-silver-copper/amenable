@@ -89,7 +89,8 @@ async function open(song) {
     Object.assign(song, got); song.used = performance.now();
     for (const old of songs.filter((s) => s.heard && s !== song).sort((a, b) => a.used - b.used)) { if (songs.reduce((n, s) => n + (s.heard?.seconds ?? 0), 0) <= KEPT) break; old.heard = old.reel = old.looks = null; }
     stage("write", 0.3);
-    if (await ready && mine()) settle(song);
+    if (!await ready) throw new Error(broken);
+    if (mine()) settle(song);
   } catch (e) {
     if (!mine()) return;
     ear?.terminate(); ear = null; wants = null;

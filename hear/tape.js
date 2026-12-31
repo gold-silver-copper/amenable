@@ -1,6 +1,9 @@
 // The song as it lies on the tape: whole numbers of 16 bits, both sides of all of it, of its voice and of its drums. (Its bed is what is
 // left, and is worked out as it is played.) So eight minutes of it fit into a telephone.
 
+/** What may be heard of it, each as sides of the tape and how much of them: all, the voice, the drums, the bed (neither), the band (no voice), the groove (no drums). */
+export const PARTS = { all: [["a", 1]], voice: [["v", 1]], drums: [["d", 1]], bed: [["a", 1], ["v", -1], ["d", -1]], band: [["a", 1], ["v", -1]], groove: [["a", 1], ["d", -1]] };
+
 /** A sample is so many of these steps: what is twice as loud as full still fits. */
 export const GRAIN = 1 / 16384;
 const LIMIT = 32767;
