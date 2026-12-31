@@ -1,7 +1,7 @@
 // What a file may be, and what is made of it.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LONGEST, RATE, Resampler, Unfit, kindOf, readMp3, readWav } from "../../remix/file.js";
+import { LONGEST, RATE, Resampler, Unfit, kindOf, readMp3, readWav } from "../../ear/file.js";
 import { tone, wavFile } from "../tracks.js";
 
 const near = (a, b, by, from = 0, to = a.length) => { for (let i = from; i < to; i++) if (Math.abs(a[i] - b[i]) > by) assert.fail(`${a[i]} is not ${b[i]} at ${i}`); };
