@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm" };
-const OPEN = /^(index\.html|style\.css|(music|players|remix|studio|vendor|models)\/[\w./-]+)$/;
+const OPEN = /^(index\.html|style\.css|(net|players|listen|make|play|page|vendor|models)\/[\w./-]+)$/;
 /** A page that has been told this cannot send anything anywhere but here, where nobody takes it. */
 const SHUT = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src data:; media-src blob:; connect-src 'self'";
 /** Shut off from every other page: only so does a browser let one use several processors at once. */
@@ -33,7 +33,7 @@ export function serve(port = 8080, lan = false) {
   const at = join(here, ".cert");
   if (!existsSync(join(at, "cert.pem"))) {
     mkdirSync(at, { recursive: true });
-    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "90", "-subj", "/CN=lantern", "-keyout", join(at, "key.pem"), "-out", join(at, "cert.pem")], { stdio: "ignore" });
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "90", "-subj", "/CN=splice", "-keyout", join(at, "key.pem"), "-out", join(at, "cert.pem")], { stdio: "ignore" });
   }
   const own = { key: readFileSync(join(at, "key.pem")), cert: readFileSync(join(at, "cert.pem")) };
   return new Promise((done) => { const s = secure(own, answer).listen(port, "0.0.0.0", () => done(s)); });

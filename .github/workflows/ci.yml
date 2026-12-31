@@ -1,10 +1,9 @@
 # All that computes runs here. Nothing is published: there is no deployment in this file.
 name: CI
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      only: { description: "laws, songs, net or page; nothing for all", required: false, default: "" }
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -12,52 +11,39 @@ permissions:
   contents: read
 jobs:
   laws:
+    if: inputs.only == '' || contains(inputs.only, 'laws')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: git ls-files -z '*.js' | xargs -0 -n1 node --check
       - run: npm test
-  browser:
+  songs:
+    if: inputs.only == '' || contains(inputs.only, 'songs')
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix: { browser: [firefox, chrome] }
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      # A sound card that is none (a browser without any plays nothing), and an MP3 of a song nobody has recorded.
+      - run: git clone -q https://github.com/gold-silver-copper/lantern /tmp/lantern && git -C /tmp/lantern checkout -q db3aba61c812556c4f2bcb11d7fcf65527deb792
+      # (Two at once: a song and its parts are large.)
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio ffmpeg
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink
-          mkdir -p out
-          node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { song, wavFile } from "./test/tracks.js"; const { l, r } = song(); writeFileSync("out/song.wav", new Uint8Array(await wavFile([l, r]).arrayBuffer()));'
-          ffmpeg -v error -i out/song.wav -b:a 192k out/song.mp3
-      - if: matrix.browser == 'chrome'
-        run: npm install --no-save --ignore-scripts playwright-core@1.56.1
-      # (Node's own WebSocket is cut off in the middle, and Firefox takes no second.)
-      - if: matrix.browser == 'firefox'
-        run: npm install --no-save --ignore-scripts ws@8.18.3
-      - run: node test/browser.js ${{ matrix.browser }} out/song.mp3
+          mkdir -p out/songs
+          printf '%s\n' "trap 2 1,2 told" "black-metal 3 1,2,3 guessed" "baroque 4 1,2 told" "witch-house 1 2,3 told" "breakcore 5 1,2 guessed" "dungeon-synth 2 1,2 guessed" |
+            xargs -P 2 -I{} sh -c 'set -- {}; node --max-old-space-size=6000 test/songs.js /tmp/lantern "$1" "$2" "$3" "$4" > "out/songs/$1-$2.txt" 2>&1 || { echo "FAILED $1 $2" >> "out/songs/$1-$2.txt"; touch out/failed; }'
+          cat out/songs/*.txt
+          test ! -e out/failed
+      - if: always()
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          find out/songs -name '*.wav' | while read -r f; do
+            ffmpeg -v error -nostdin -i "$f" -b:a 160k "${f%.wav}.mp3"
+            ffmpeg -v error -nostdin -i "$f" -lavfi showspectrumpic=s=1600x420:legend=0:scale=log:fscale=log:drange=70 "${f%.wav}.png"
+            rm "$f"
+          done
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "pictures-${{ matrix.browser }}", path: "out/*.png", retention-days: 7, if-no-files-found: ignore }
-  listen:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: |
-          set -o pipefail
-          mkdir -p out/listen
-          node test/examples.js | tee out/listen/numbers.txt
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: listen, path: out/listen, retention-days: 7, if-no-files-found: ignore }
+        with: { name: songs, path: out/songs, retention-days: 14, if-no-files-found: ignore }

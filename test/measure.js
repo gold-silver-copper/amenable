@@ -1,95 +1,43 @@
-// node test/measure.js FILE...: what a mix is like in numbers, a row a file.
-// Of its loud half: how much of it lies in each band (dB, against the whole),
-// how wide each is (side against mid, dB), how far peaks stand over the level,
-// how much the sound changes from one moment to the next, and its form.
-import { spawnSync } from "node:child_process";
-import { basename } from "node:path";
+// What an ear would notice, in numbers: how loud and how much louder than quiet, how much of it is on the beat, where it is torn, where it is empty.
+import { RATE } from "../net/file.js";
+import { loud } from "../play/render.js";
 
-const RATE = 48000, N = 4096;
-const BANDS = [[25, 60], [60, 120], [120, 250], [250, 500], [500, 1000], [1000, 2000], [2000, 4000], [4000, 8000], [8000, 16000]];
-const window_ = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
-const db = (x) => 10 * Math.log10(Math.max(x, 1e-12));
+const middle = (x) => { const s = Float64Array.from(x).sort(); return s.length ? s[s.length >> 1] : 0; };
+export const spread = (x, a, b) => { const s = Float64Array.from(x).sort(); return s[Math.floor(b * (s.length - 1))] - s[Math.floor(a * (s.length - 1))]; };
 
-function fft(re, im) {
-  for (let i = 1, j = 0; i < N; i++) {
-    let bit = N >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
-  }
-  for (let len = 2; len <= N; len <<= 1) {
-    const [wr, wi] = [Math.cos((2 * Math.PI) / len), -Math.sin((2 * Math.PI) / len)];
-    for (let i = 0; i < N; i += len) {
-      let [cr, ci] = [1, 0];
-      for (let k = 0; k < len / 2; k++) {
-        const [a, b] = [i + k, i + k + len / 2];
-        const [xr, xi] = [re[b] * cr - im[b] * ci, re[b] * ci + im[b] * cr];
-        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
-        [cr, ci] = [cr * wr - ci * wi, cr * wi + ci * wr];
-      }
-    }
-  }
+/** How much is new, every two hundredth of a second (over some 200 Hz). */
+export function news(l, r) {
+  const hop = 240, n = Math.floor(l.length / hop), out = new Float32Array(n);
+  let [u, before] = [0, 0];
+  for (let t = 0; t < n; t++) { let e = 0; for (let i = t * hop; i < (t + 1) * hop; i++) { const x = l[i] + r[i], y = x - u; u += y * 0.026; e += y * y; } const now = Math.log(1 + 300 * (e / hop)); out[t] = Math.max(0, now - before); before = now; }
+  return out;
 }
-
-export function measure(L, R) {
-  const frames = [];
-  let past = null;
-  for (let at = 0; at + N <= L.length; at += N / 2) {
-    // (Mid in the real part and side in the imaginary: one transform for both.)
-    const [re, im] = [new Float64Array(N), new Float64Array(N)];
-    let peak = 0, power = 0;
-    for (let i = 0; i < N; i++) {
-      const [l, r] = [L[at + i], R[at + i]];
-      re[i] = 0.5 * (l + r) * window_[i]; im[i] = 0.5 * (l - r) * window_[i];
-      peak = Math.max(peak, Math.abs(l), Math.abs(r)); power += (l * l + r * r) / 2;
-    }
-    fft(re, im);
-    const mid = BANDS.map(() => 0), side = BANDS.map(() => 0);
-    BANDS.forEach(([a, b], k) => {
-      for (let i = Math.ceil((a * N) / RATE); i < (b * N) / RATE; i++) {
-        const j = N - i;
-        mid[k] += ((re[i] + re[j]) ** 2 + (im[i] - im[j]) ** 2) / 4;
-        side[k] += ((im[i] + im[j]) ** 2 + (re[i] - re[j]) ** 2) / 4;
-      }
-    });
-    const now = mid.map((m, k) => db(m + side[k]));
-    const moved = past ? now.reduce((s, x, k) => s + Math.min(20, Math.abs(x - past[k])), 0) / now.length : 0;
-    past = now;
-    frames.push({ mid, side, level: power / N, peak, moved });
-  }
-  const levels = frames.map((f) => f.level).sort((a, b) => a - b);
-  const loud = frames.filter((f) => f.level >= levels[levels.length >> 1]);
-  const sum = (key, k) => loud.reduce((s, f) => s + f[key][k], 0);
-  const mids = BANDS.map((_, k) => sum("mid", k)), sides = BANDS.map((_, k) => sum("side", k));
-  const all = mids.reduce((a, b) => a + b) + sides.reduce((a, b) => a + b);
-  // The form: seconds of level, their spread.
-  const each = [];
-  for (let i = 0; i + 23 <= frames.length; i += 23) each.push(db(frames.slice(i, i + 23).reduce((s, f) => s + f.level, 0) / 23));
-  each.sort((a, b) => a - b);
-  return {
-    bands: mids.map((m, k) => db((m + sides[k]) / all)), wide: mids.map((m, k) => db(sides[k] / m)),
-    level: db(loud.reduce((s, f) => s + f.level, 0) / loud.length),
-    punch: loud.reduce((s, f) => s + 20 * Math.log10(f.peak) - db(f.level), 0) / loud.length,
-    moved: loud.reduce((s, f) => s + f.moved, 0) / loud.length,
-    range: each[Math.floor(each.length * 0.95)] - each[Math.floor(each.length * 0.1)],
-  };
+/** `{ peak, level, contrast, beat, off, clicks, holes, longest }` of a remix of a known pace: `beat` is how much more is struck on its eighths than elsewhere, `off` how many ms they lie beside them, `contrast` the dB between its loud and its quiet seconds. */
+export function measured({ l, r }, bpm) {
+  let peak = 0;
+  for (let i = 0; i < l.length; i++) peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]));
+  const second = [];
+  for (let a = 0; a + RATE <= l.length; a += RATE) second.push(loud(l.subarray(a, a + RATE), r.subarray(a, a + RATE), RATE));
+  const fresh = news(l, r), eighth = (30 * 200) / bpm, phases = new Float64Array(24);
+  fresh.forEach((x, t) => { phases[Math.floor((((t / eighth) % 1) + 0.5 / 24) * 24) % 24] += x; });
+  const all = phases.reduce((a, b) => a + b, 0) / 24, best = phases.indexOf(Math.max(...phases));
+  // A tear: a step far over all that is about it, and after which there is no stroke.
+  let clicks = 0;
+  for (let i = 512, last = 0; i < l.length - 512; i++) { const d = Math.abs(l[i] - 2 * l[i - 1] + l[i - 2]); if (d < 0.12 || i - last < 480) continue; let [e, f] = [0, 0]; for (let k = 8; k < 200; k++) { e += Math.abs(l[i - k] - 2 * l[i - k - 1] + l[i - k - 2]); f += Math.abs(l[i + k] - 2 * l[i + k - 1] + l[i + k - 2]); } if (d > 14 * (e / 192) && d > 14 * (f / 192)) { clicks++; last = i; } }
+  let [holes, longest, now] = [0, 0, 0];
+  for (let a = 0; a + 480 <= l.length - RATE; a += 480) { let e = 0; for (let i = a; i < a + 480; i += 2) e += l[i] ** 2 + r[i] ** 2; if (e / 480 < 1e-5) { now += 0.01; longest = Math.max(longest, now); } else { if (now > 0.12) holes++; now = 0; } }
+  return { peak, level: loud(l, r, l.length), contrast: spread(second.slice(0, -2), 0.08, 0.92), beat: phases[best] / (all || 1), off: ((best > 12 ? best - 24 : best) / 24) * eighth * 5, clicks, holes, longest, quiet: middle(second.slice().sort((a, b) => a - b).slice(0, second.length >> 2)) };
 }
-
-export function decode(file) {
-  const { stdout } = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-f", "f32le", "-ac", "2", "-ar", String(RATE), "-"], { maxBuffer: 2 ** 30 });
-  const both = new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + (stdout.length & ~7)));
-  const [L, R] = [new Float32Array(both.length / 2), new Float32Array(both.length / 2)];
-  for (let i = 0; i < L.length; i++) { L[i] = both[2 * i]; R[i] = both[2 * i + 1]; }
-  return [L, R];
+/** How much of what two takes are made of they share, 0 to 1: their atoms, by how long each is heard. */
+export function shared(a, b) {
+  const by = ({ lights }) => { const m = new Map(); for (const [, n, id] of lights) m.set(id, (m.get(id) ?? 0) + n); return m; }, [x, y] = [by(a), by(b)];
+  let [both, all] = [0, 0];
+  for (const id of new Set([...x.keys(), ...y.keys()])) { const p = x.get(id) ?? 0, q = y.get(id) ?? 0; both += Math.min(p, q); all += Math.max(p, q); }
+  return both / (all || 1);
 }
-const row = (name, m) => `${name.slice(0, 26).padEnd(26)} ${m.bands.map((x) => x.toFixed(0).padStart(4)).join("")} | ${m.wide.map((x) => x.toFixed(0).padStart(4)).join("")} | ${[m.level, m.punch, m.moved, m.range].map((x) => x.toFixed(1).padStart(6)).join("")}`;
-export const head = `${"".padEnd(26)} ${["25", "60", "120", "250", "500", "1k", "2k", "4k", "8k"].map((x) => x.padStart(4)).join("")} | width in the same bands               |  level punch moved range`;
-export const mean = (all) => {
-  const of = (f) => all.reduce((s, m) => s + f(m), 0) / all.length;
-  return { bands: BANDS.map((_, k) => of((m) => m.bands[k])), wide: BANDS.map((_, k) => of((m) => m.wide[k])), level: of((m) => m.level), punch: of((m) => m.punch), moved: of((m) => m.moved), range: of((m) => m.range) };
-};
-if (process.argv[1]?.endsWith("measure.js")) {
-  console.log(head);
-  const all = process.argv.slice(2).map((f) => { const m = measure(...decode(f)); console.log(row(basename(f), m)); return m; });
-  if (all.length > 1) console.log(row("mean", mean(all)));
+/** How much of a take the song goes through whole: the share of its time in which a bar or more of it is unbroken. */
+export function whole(score) {
+  const bar = 4 * score.meter * score.step, on = new Uint8Array(Math.ceil(score.last / 480));
+  for (const e of score.events) if (e.way && e.n >= 0.95 * bar && e.bus !== "drums") on.fill(1, Math.floor(e.f / 480), Math.floor((e.f + e.n) / 480));
+  return on.reduce((a, b) => a + b, 0) / on.length;
 }
