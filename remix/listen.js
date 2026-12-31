@@ -243,8 +243,11 @@ function loopOf(frames, grid) {
 
 // ---- Its notes ----
 
-const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
-export const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+/** The scales a track may be in, and how gladly one believes it of each: what is rare has to be plain to hear. */
+export const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10] };
+const BELIEVED = { major: 0, minor: 0, harmonic: -0.03, dorian: -0.04, phrygian: -0.04 };
+/** How much of each note there is in a scale: its home, its fifth and its third before the others, and of what is not in it still a little. */
+const weightsOf = (scale) => Array.from({ length: 12 }, (_, i) => (i === 0 ? 6.3 : i === 7 ? 5 : i === scale[2] ? 4.6 : scale.includes(i) ? 3.4 : 2));
 export function like(a, b) {
   let [x, y, z] = [0, 0, 0];
   for (let i = 0; i < a.length; i++) { x += a[i] * b[i]; y += a[i] * a[i]; z += b[i] * b[i]; }
@@ -297,12 +300,15 @@ function* sung(x, beats, from, to) {
   return { chroma, bass, pure, tuning };
 }
 
-function keyOf(chroma) {
-  const all = new Float32Array(12);
-  for (const c of chroma) { const sum = mean(c) || 1; for (let i = 0; i < 12; i++) all[i] += c[i] / sum; }
-  const turned = (p, k) => p.map((_, i) => p[(i - k + 12) % 12]), off = (v) => { const m = mean(v); return Array.from(v, (x) => x - m); }, own = off(all);
+function keyOf(chroma, bass) {
+  const summed = (rows) => { const all = new Float32Array(12); for (const c of rows) { const sum = mean(c) || 1; for (let i = 0; i < 12; i++) all[i] += c[i] / sum; } return all; }, off = (v) => { const m = mean(v); return Array.from(v, (x) => x - m); };
+  const own = off(summed(chroma)), low = off(summed(bass)), feet = off([1, 0, 0.1, 0.2, 0, 0.25, 0, 0.6, 0.15, 0, 0.15, 0]);
   let best = { tonic: 9, mode: "minor", sure: -1 };
-  for (const [mode, p] of [["major", MAJOR], ["minor", MINOR]]) for (let k = 0; k < 12; k++) { const sure = like(own, off(turned(p, k))); if (sure > best.sure) best = { tonic: k, mode, sure }; }
+  // (Two keys may have the same notes: which of them is home, a bass says.)
+  for (const [mode, scale] of Object.entries(SCALES)) for (let k = 0; k < 12; k++) {
+    const at = (p) => p.map((_, i) => p[(i - k + 12) % 12]), sure = like(own, off(at(weightsOf(scale)))) + 0.3 * like(low, at(feet)) + BELIEVED[mode];
+    if (sure > best.sure) best = { tonic: k, mode, sure };
+  }
   return best;
 }
 
@@ -436,5 +442,5 @@ export function* listen({ l, r }) {
   const on = Array.from(beats, (b) => Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)));
   const bpm = (60 * RATE * (beats.length - 1)) / (beats.at(-1) - beats[0]);
   // How much the beat can be heard: with none this is about what any other look has.
-  return new Heard({ frames: x.length, beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma), tuning, tune, chroma, bass, pure, attacks, struck, low, loud, bright });
+  return new Heard({ frames: x.length, beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, tune, chroma, bass, pure, attacks, struck, low, loud, bright });
 }

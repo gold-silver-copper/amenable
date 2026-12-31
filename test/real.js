@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { RATE } from "../remix/file.js";
-import { cleaned, listen } from "../remix/listen.js";
+import { SCALES, cleaned, listen } from "../remix/listen.js";
 import { render, wavOf } from "../remix/render.js";
 import { TOLD, struckOf } from "../remix/stems.js";
 import { write } from "../remix/write.js";
@@ -35,7 +35,7 @@ const nearest = (all, x) => { let [a, z] = [0, all.length - 1]; while (z - a > 1
 const own = [...heard.beats], inside = beats.filter((b) => b.f > 0 && b.f < heard.frames), errors = inside.map(({ f }) => Math.abs(own[nearest(own, f)] - f) / RATE).sort((a, b) => a - b);
 // (Found half as fast, half its beats have none; twice as fast, each has one.)
 const ratio = heard.bpm / score.bpm, ones = inside.filter((b) => b.one), right = ones.filter(({ f }) => { const k = nearest(own, f); return Math.abs(own[k] - f) < 0.07 * RATE && ((k - heard.first) % 4 + 4) % 4 === 0; }).length / ones.length;
-const key = readKey(made.key), pcs = (tonic, scale) => new Set(scale.map((s) => (tonic + s) % 12)), theirs = pcs(key.tonic, key.scale), mine = pcs(heard.key.tonic, heard.key.mode === "major" ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10]);
+const key = readKey(made.key), pcs = (tonic, scale) => new Set(scale.map((s) => (tonic + s) % 12)), theirs = pcs(key.tonic, key.scale), mine = pcs(heard.key.tonic, SCALES[heard.key.mode]);
 console.log(`${name}: ${made.kind ?? ""} ${score.bpm} BPM in ${meter}, ${score.bars} bars, ${(full / RATE).toFixed(0)} s, ${made.key}; ${score.players.join(" ")}`);
 console.log(`BEAT ${name} found ${heard.bpm.toFixed(1)} (x${ratio.toFixed(2)}), off by ${(1000 * errors[errors.length >> 1]).toFixed(0)} ms, 90% within ${(1000 * errors[Math.floor(0.9 * errors.length)]).toFixed(0)} ms; ones right ${(100 * right).toFixed(0)}%; sure ${heard.sure.toFixed(2)}; loop ${heard.loop}; in ${heard.meter}, it is in ${meter}`);
 console.log(`KEY ${name} ${made.key} heard as ${heard.key.tonic} ${heard.key.mode} (${heard.key.sure.toFixed(2)}), ${[...theirs].filter((x) => mine.has(x)).length} of ${theirs.size} notes shared; tuned ${heard.tuning.toFixed(2)}`);
