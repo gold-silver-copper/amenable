@@ -162,7 +162,7 @@ export class Mind {
 
   /** A word that is made to dance: one syllable, a rhythm for it, and notes out of the key. */
   puppet(plan) {
-    const { luck, known, S, s } = this, around = plan.from + (plan.bars * S * this.beat) / 2, scale = SCALES[known.key?.mode ?? "minor"], tonic = known.key?.tonic ?? 0;
+    const { luck, known, S } = this, around = plan.from + (plan.bars * S * this.beat) / 2, scale = SCALES[known.key?.mode ?? "minor"], tonic = known.key?.tonic ?? 0;
     const words = (known.syllables ?? []).filter((w) => w.midi && w.long > 0.09 * RATE && w.long < 0.9 * RATE), near = words.filter((w) => Math.abs(w.beat - around) < 24), all = near.length > 2 ? near : words;
     let word = all.length ? luck.pick([...all].sort((a, b) => b.loud - a.loud).slice(0, 8)) : null;
     if (!word) { let best = plan.from; for (let b = plan.from; b < plan.from + plan.bars * S * this.beat; b += 0.5) if (known.cell("struck", b) - 0.6 * known.cell("low", b) + 0.4 * luck.next() > known.cell("struck", best) - 0.6 * known.cell("low", best)) best = b; word = { at: known.at(best), beat: best, long: 0.3 * RATE, midi: null }; }
@@ -171,7 +171,7 @@ export class Mind {
       deg = clamp(deg + luck.pick(-2, -1, 0, 0, 1, 2, 3), -3, 9);
       if (own === null) return [at, luck.pick(0, 0, 3, 5, 7, -5, 12)];
       // (The nearest octave of a note of the key to the one it was sung on.)
-      const pc = tonic + scale[((deg % 7) + 7) % 7] + s.semis + (known.tuning ?? 0), to = pc + 12 * Math.round((own - pc) / 12);
+      const pc = tonic + scale[((deg % 7) + 7) % 7] + plan.semis + (known.tuning ?? 0), to = pc + 12 * Math.round((own - pc) / 12);
       return [at, Math.round(100 * (to - own + (i && luck.chance(0.12) ? 12 : 0))) / 100];
     }); });
     return { at: Math.round(word.at), long: word.long, bars };

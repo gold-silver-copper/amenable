@@ -53,3 +53,16 @@ test("whatever is dropped becomes a remix: a scrap that goes round, somebody wit
   }
 });
 test("one side of nothing, or two that are opposites, are songs too", async () => { const { l, r } = song({ bars: 12 }), none = new Float32Array(l.length); for (const track of [{ l, r: none }, { l, r: l.map((x) => -x) }]) { const y = await remix(track, { seed: 1 }); assert.ok(y.l.some((x) => Math.abs(x) > 0.2)); } });
+test("the song is played in the key it says, whether its speed goes along or not, and the bass stands on its notes", () => {
+  const known = all(first()), sum = (rows) => { const v = new Float32Array(12); for (const c of rows) { const m = c.reduce((a, b) => a + b, 0) || 1; for (let i = 0; i < 12; i++) v[i] += c[i] / m; } return v; }, own = sum(known.chroma); let moved = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const c = new Concert(s, known, { seed, seconds: 45 }); while (c.frames === null) c.write();
+    const { semis } = c.mind.s, by = Math.round(semis); if (Math.abs(semis - by) > 0.2) continue;
+    const stage = new Stage({ song: { l: s.l, r: s.r, g: 1 } }, c.events.filter((e) => e.t === "song" || (e.t === "desk" && !/worn|echo|room/.test(e.knob)))), out = { l: new Float32Array(c.frames), r: new Float32Array(c.frames) }, L = new Float32Array(BLOCK), R = new Float32Array(BLOCK);
+    for (let at = 0; at + BLOCK <= c.frames; at += BLOCK) { stage.run(L, R); out.l.set(L, at); out.r.set(R, at); }
+    const heard = sum(whole(study(out, whole(glance(out)))).chroma), like = (turn) => { let [xy, xx, yy] = [0, 0, 0]; const m = own.reduce((a, b) => a + b) / 12, n = heard.reduce((a, b) => a + b) / 12; for (let i = 0; i < 12; i++) { const x = own[(((i - turn) % 12) + 12) % 12] - m, y = heard[i] - n; xy += x * y; xx += x * x; yy += y * y; } return xy / Math.sqrt(xx * yy); }, best = Array.from({ length: 12 }, (_, k) => k).reduce((a, b) => (like(b) > like(a) ? b : a));
+    console.log(`seed ${seed}: ${semis.toFixed(2)} semitones at ${c.mind.s.tempo.toFixed(1)}, heard ${best > 6 ? best - 12 : best}, alike ${like(best).toFixed(2)}`); assert.equal(best, ((by % 12) + 12) % 12, `seed ${seed}`); if (by) moved++;
+    const notes = c.events.filter((e) => e.t === "bass").map((e) => e.midi - semis - known.tuning), scale = new Set([0, 2, 4, 5, 7, 9, 11]), right = notes.filter((m) => scale.has(((Math.round(m) % 12) + 12) % 12)).length / Math.max(1, notes.length); assert.ok(right > 0.6, `the bass is in the key for ${right} of its notes`);
+  }
+  assert.ok(moved >= 2, `only ${moved} of them were moved at all`);
+});
