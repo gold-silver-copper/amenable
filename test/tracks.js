@@ -45,6 +45,12 @@ export function song({ bpm = 124, to = bpm, bars = 32, drums = true } = {}) {
   }
   return { ...out, beats, bpm: (bpm + to) / 2 };
 }
+/** A waltz in A minor: a bass on the one, chords on the two and three. */
+export function waltz(bpm = 132, bars = 40) {
+  const beat = 60 / bpm, out = blank(3 * bars * beat + 1);
+  for (let b = 0; b < bars; b++) { const chord = CHORDS[b % 4], at = (k) => (3 * b + k) * beat; note(out, at(0), chord[0] - 24, 0.4, { gain: 0.25 }); drum(out, at(0), "kick"); for (const k of [1, 2]) { chord.forEach((m) => note(out, at(k), m, 0.2, { gain: 0.06 })); drum(out, at(k), "hat"); } note(out, at(0), 76 - (b % 3) * 2, 2 * beat, { gain: 0.1 }); }
+  return { ...out, bpm };
+}
 /** Two bars that go round, cut to the sample. */
 export function loop(bpm = 100) {
   const beat = 60 / bpm, out = blank(8 * beat);

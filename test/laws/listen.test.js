@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { RATE, Unfit } from "../../remix/file.js";
 import { cleaned, listen } from "../../remix/listen.js";
 import { loudness } from "../../remix/render.js";
-import { alone, loop, only, song, tone, weather, whole } from "../tracks.js";
+import { alone, loop, only, song, tone, waltz, weather, whole } from "../tracks.js";
 
 const hear = (track) => whole(listen(whole(cleaned({ l: track.l.slice(), r: track.r.slice() }))));
 /** Twice and half as fast are the same beat to a remix. */
@@ -18,6 +18,12 @@ for (const [bpm, bars] of [[84, 24], [100, 24], [124, 24], [139, 24], [172, 24],
   // (It is cut to where it begins to sound.)
   const late = track.l.findIndex((x) => Math.abs(x) > 1e-3) / RATE - 0.005, far = off(heard, track.beats, late);
   assert.ok(far[Math.floor(0.9 * far.length)] < 0.03, `${far[Math.floor(0.9 * far.length)]}`);
+});
+test("a waltz is heard in three, and each of its bars is one of ours; and what is in four stays so", () => {
+  const heard = hear(waltz(132)), bar = (3 * 60 * RATE) / 132;
+  assert.equal(heard.meter, 3);
+  for (let b = 0; b < heard.bars; b++) { const at = heard.at(4 * b) / bar; assert.ok(Math.abs(at - Math.round(at)) < 0.03, `bar ${b} at ${at}`); }
+  for (const track of [song(), song({ bpm: 98, to: 112 }), song({ drums: false }), alone(), weather()]) assert.equal(hear(track).meter, 4);
 });
 test("a beat that drifts is followed", () => {
   const track = song({ bpm: 98, to: 112 }), heard = hear(track), late = track.l.findIndex((x) => Math.abs(x) > 1e-3) / RATE - 0.005, far = off(heard, track.beats, late);

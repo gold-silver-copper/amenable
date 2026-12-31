@@ -49,7 +49,7 @@ const DOES = {
     if (id !== last) throw GONE;
     const clean = await worked(id, "listen", within(cleaned({ l, r }), 0, 0.1)), known = await worked(id, "listen", within(listen(clean), 0.1, 1));
     [track, heard] = [clean, known];
-    postMessage({ id, track: { seconds: heard.frames / RATE, bpm: heard.bpm, key: `${NOTES[heard.key.tonic]} ${heard.key.mode}`, outline: outline(track.l, track.r, 1200).map((x) => x / (6 * LEVEL)), ...(file && { cut }) } });
+    postMessage({ id, track: { seconds: heard.frames / RATE, bpm: heard.bpm * (heard.meter / 4), key: `${NOTES[heard.key.tonic]} ${heard.key.mode}`, outline: outline(track.l, track.r, 1200).map((x) => x / (6 * LEVEL)), ...(file && { cut }) } });
   },
   async take({ id, take }) {
     const score = write(heard, take), { l, r } = await worked(id, "remix", render(score, heard, track, { kept })), file = wavOf(l, r), many = score.words.length;
