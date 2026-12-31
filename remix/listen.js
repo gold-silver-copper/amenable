@@ -328,7 +328,7 @@ function keyOf(chroma, bass) {
 // ---- All of it ----
 
 /** How much it counts for the first beat that the parts of a song begin with it. */
-export const PARTS = 3;
+export const PARTS = 6;
 /**
  * How many beats its bars have, four or three, and which is the first: something low falls on it, the notes change with it, and in
  * four what cracks does so one and three beats later. It is in three if every third beat stands out from the others much more
@@ -352,7 +352,7 @@ function barsOf(seen, chroma, beats) {
   const moves = [], sum = (a, z) => { const v = new Float32Array(12); for (let k = a; k < z; k++) for (let i = 0; i < 12; i++) v[i] += chroma[k][i]; return v; }, news = Float32Array.from({ length: many }, (_, b) => (b < 8 || b + 8 > many ? 0 : 1 - like(sum(b, b + 8), sum(b - 8, b))));
   for (let b = 8; b + 8 <= many; b++) if (news[b] > 0.06 && news.subarray(Math.max(0, b - 6), b + 7).every((x) => x <= news[b])) moves.push([b, Math.min(4, 12 * news[b])]);
   const parts = (meter, first) => {
-    let [on, all] = [0, 8];
+    let [on, all] = [0, 6];
     for (const [b, x] of jumps) { all += x; if ((b - first + meter) % meter === 0) on += x; }
     for (const [b, x] of moves) { const from = (b - first + meter) % meter; all += x; on += from === 0 ? x : from === meter - 1 ? 0.6 * x : 0; }
     return on / all;
