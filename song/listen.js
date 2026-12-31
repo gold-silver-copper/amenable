@@ -105,7 +105,8 @@ function steady(beats, env) {
   const n = beats.length; if (n < 16) return null;
   const usual = middle(beats.slice(1).map((t, i) => t - beats[i])), near = (t) => { const k = Math.round(t); return Math.max(env[k] ?? 0, 0.8 * (env[k - 1] ?? 0), 0.8 * (env[k + 1] ?? 0)); }, end = env.length, fine = usual / end;
   let [best, p0, a0] = [-1, usual, beats[0]];
-  for (let p = usual * 0.988; p <= usual * 1.012; p += fine * usual * 0.8) for (let a = 0; a < p; a += 1.5) { let s = 0; for (let t = a; t < end; t += p) s += Math.min(5, near(t)); if (s > best) { best = s; p0 = p; a0 = a; } }
+  // (So fine that from one pace to the next the last beat moves by less than a look.)
+  for (let p = usual * 0.988; p <= usual * 1.012; p += 0.8 * fine) for (let a = 0; a < p; a += 1.5) { let s = 0; for (let t = a; t < end; t += p) s += Math.min(5, near(t)); if (s > best) { best = s; p0 = p; a0 = a; } }
   const got = beats.reduce((s, t) => s + Math.min(5, near(t)), 0);
   return best > 0.55 * got ? Array.from({ length: Math.floor((end - 1 - a0) / p0) + 1 }, (_, i) => {
     // (Each goes to the stroke it is nearest to, so that a line through them is as exact as they are.)
