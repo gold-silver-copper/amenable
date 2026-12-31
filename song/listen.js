@@ -224,7 +224,10 @@ export function listen(song, parts = null, tell = () => {}) {
   const on = (e, off) => mean(found.slice(0, -1).map((t, i) => near(e, t + off * (found[i + 1] - t)))), turn = (off) => Math.max(...[0, 1, 2, 3].map((p) => mean(found.slice(0, -1).map((t, i) => (i % 4 === p ? near(ears, t + off * (found[i + 1] - t)) + near(low, t + off * (found[i + 1] - t)) : -1)).filter((v) => v >= 0))));
   // (And of all places in a bar the one has most in it.)
   const firm = (off) => on(low, off) * 0.8 + on(ears, off) * 0.5 + on(crack, off) * 1.3 + 0.8 * turn(off);
-  const slips = firm(0.5) > 1.06 * firm(0);
+  // (Where the drums could be meant either way, the chords say: they change on a beat.)
+  const pure = parts?.drums ? x.map((v, i) => v - beaten[i]) : x, { looks, tuning } = notes(pure), sums = (from, to) => { const s = new Float64Array(12); for (let t = Math.max(0, Math.round(from)); t < Math.min(looks.length, Math.round(to)); t++) for (const [note, m] of looks[t]) if (note > 45) s[((Math.round(note - tuning) % 12) + 12) % 12] += Math.sqrt(m); return s; };
+  const changes = (off) => Math.max(...[0, 1, 2, 3].map((p) => { let [s, n] = [0, 0]; for (let i = p; i < found.length - 1; i += 4) { const long = ((found[i + 1] - found[i]) * HOP) / STEP, at = (found[i] * HOP) / STEP + off * long; s += 1 - like(sums(at - long, at), sums(at, at + long)); n++; } return n ? s / n : 0; }));
+  const either = firm(0.5) / (firm(0) || 1), slips = either > 1.15 || (either > 0.87 && changes(0.5) > 1.05 * changes(0));
   if (slips) found = found.slice(0, -1).map((t, i) => 0.5 * (t + found[i + 1]));
   // To both ends of the song, and past them.
   const [a, b] = [found[1] - found[0], found.at(-1) - found.at(-2)];
@@ -234,7 +237,7 @@ export function listen(song, parts = null, tell = () => {}) {
   tell(0.6);
 
   // ---- What it is like in each beat ----
-  const pure = parts?.drums ? x.map((v, i) => v - beaten[i]) : x, { looks, tuning } = notes(pure), chroma = Array.from({ length: many }, () => new Float64Array(12)), deep = Array.from({ length: many }, () => new Float64Array(12)), total = new Float64Array(12);
+  const chroma = Array.from({ length: many }, () => new Float64Array(12)), deep = Array.from({ length: many }, () => new Float64Array(12)), total = new Float64Array(12);
   for (let i = 0; i < many; i++) {
     for (let t = Math.max(0, Math.round(beats[i] / STEP)); t < Math.max(Math.round(beats[i + 1] / STEP), Math.round(beats[i] / STEP) + 1) && t < looks.length; t++) for (const [note, m] of looks[t]) {
       const p = (((Math.round(note - tuning) % 12) + 12) % 12);

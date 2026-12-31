@@ -89,12 +89,12 @@ export function bandsOf(l, r) {
 }
 /** The sharp edges nobody meant, a second. */
 export const clicksOf = (l, from = 0, to = l.length) => (cornersOf(l, from, to).length * RATE) / Math.max(1, to - from);
-/** Where they are: a corner in the sound with quiet on either side, or one that stands far over all about it. */
+/** Where they are: a corner in the sound with quiet on either side, one that stands far over all about it, or a single sample that is out of line. */
 export function cornersOf(l, from = 0, to = l.length) {
   const M = 24, n = Math.floor((to - from) / M), tops = new Float32Array(n), means = new Float32Array(n);
   for (let k = 0; k < n; k++) { let [top, sum] = [0, 0]; for (let i = from + k * M; i < from + (k + 1) * M; i++) { const d = Math.abs((l[i - 1] ?? 0) - 2 * l[i] + (l[i + 1] ?? 0)); if (d > top) top = d; sum += d; } tops[k] = top; means[k] = sum / M; }
   const at = [];
-  for (let k = 8; k < n - 8; k++) if (tops[k] > 0.035) { const a = Math.max(means[k - 2], means[k - 3], means[k - 5], means[k - 7]), b = Math.max(means[k + 2], means[k + 3], means[k + 5], means[k + 7]); let round = 0; for (let j = 2; j <= 7; j++) round = Math.max(round, tops[k - j], tops[k + j]); if ((tops[k] > 14 * (a + 2e-4) && tops[k] > 14 * (b + 2e-4)) || (tops[k] > 0.25 && tops[k] > 2.8 * round)) { at.push(from + k * M); k += 4; } }
+  for (let k = 8; k < n - 8; k++) if (tops[k] > 0.035) { const a = Math.max(means[k - 2], means[k - 3], means[k - 5], means[k - 7]), b = Math.max(means[k + 2], means[k + 3], means[k + 5], means[k + 7]); let round = 0; for (let j = 2; j <= 7; j++) round = Math.max(round, tops[k - j], tops[k + j]); if ((tops[k] > 14 * (a + 2e-4) && tops[k] > 14 * (b + 2e-4)) || (tops[k] > 0.25 && tops[k] > 2.8 * round) || (tops[k] > 0.2 && tops[k] > 1.4 * round && tops[k] > 5.5 * Math.max(0, (means[k] * M - 2 * tops[k]) / (M - 3)))) { at.push(from + k * M); k += 4; } }
   return at;
 }
 /** Twelve notes, as loud as each is from one sample to another. */
