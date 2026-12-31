@@ -13,13 +13,14 @@ export function loudness(l, r, each = RATE / 2) {
 const at = (all, p) => { const s = [...all].sort((a, b) => a - b); return s[Math.floor(p * (s.length - 1))]; };
 const BANDS = [[25, 60], [60, 120], [120, 250], [250, 500], [500, 1000], [1000, 2000], [2000, 4000], [4000, 8000], [8000, 16000]];
 
+/** Where a step stands far out of what moves about it: a click. */
+export function clicks(x) { const out = []; for (let i = 100; i < x.length - 100; i++) { const d = Math.abs(x[i] - x[i - 1]); if (d < 0.12) continue; let s = 0; for (let k = 2; k < 50; k++) s = Math.max(s, Math.abs(x[i - k] - x[i - k - 1]), Math.abs(x[i + k] - x[i + k - 1])); if (d > 6 * s) out.push(i); } return out; }
 /** `bpm`: the beat it should be on. */
 export function measured(l, r, bpm) {
   const each = loudness(l, r), sounding = each.filter((x) => x > -50), n = l.length;
   let [peak, bad, jumps, hole, longest] = [0, 0, 0, 0, 0];
   for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(l[i]), Math.abs(r[i])); if (!(a <= 4)) bad++; if (a > peak) peak = a; if (a < 0.002) { hole++; if (i < n - RATE && hole > longest) longest = hole; } else hole = 0; }
-  // (A step that stands far out of what moves about it is a click.)
-  for (const x of [l, r]) for (let i = 100; i < n - 100; i++) { const d = Math.abs(x[i] - x[i - 1]); if (d < 0.12) continue; let s = 0; for (let k = 2; k < 50; k++) s = Math.max(s, Math.abs(x[i - k] - x[i - k - 1]), Math.abs(x[i + k] - x[i + k - 1])); if (d > 6 * s) jumps++; }
+  for (const x of [l, r]) jumps += clicks(x).length;
   // How much more is struck on its sixteenths than anywhere: by the whole of it, for a tempo that never strays.
   const mono = l.map((x, i) => 0.5 * (x + r[i])), row = standing(strokes(mono).all), step = ((60 / bpm) * RATE) / HOP / 2;
   let [on, all] = [0, 0];

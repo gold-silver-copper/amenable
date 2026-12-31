@@ -108,6 +108,8 @@ export function arrange(heard, seed = 1, { cast = {}, mute = [] } = {}) {
       if (voice === "far") { levels.voice = -6; lids.voice = [0.62, 0.62]; }
     }
     const leads = !!(voice && voice !== "chops") || record || others;
+    // (A tune with long rests in it is not left all alone.)
+    if (who.hush && tune.length && !leads && !who.bed && !who.arp && !who.amen && !who.other && tune.reduce((s, e) => s + e.long, 0) < 0.55 * len) who = { ...who, bed: "held" };
     if (who.tune && tune.length) {
       const way = who.tune;
       put("tune", dressed(way === "slow" ? tune.filter((e) => e.at < len / 2).map((e) => ({ ...e, at: 2 * e.at, long: 2 * e.long })) : tune, key, way)); if (leads) levels.tune = -4;
@@ -142,6 +144,8 @@ export function arrange(heard, seed = 1, { cast = {}, mute = [] } = {}) {
     return { lines, levels, lids };
   }
 
+  /** Quiet scenes are quiet: everybody's fader goes down by as much. */
+  const RIDES = { q: -6, m: -2.5, l: 0, f: 0 }, ridden = (levels, lines, kind) => Object.fromEntries(Object.keys(lines).map((k) => [k, (levels[k] ?? 0) + RIDES[kind]]));
   // ---- The scenes ----
   const listed = (all, by, rand) => { const fit = all.filter((s) => !s.sung || sung || (heard.guess && !QUIET.includes(s))), shuffled = its.fork(all[0].name).shuffle(fit), from = turn(shuffled, by); return () => { const s = from.shift(); from.push(s); return s; }; };
   const next = { q: listed(QUIET, 3 * (seed - 1), rand), m: listed(MIDDLE, 3 * (seed - 1), rand), l: listed(LOUD, 3 * (seed - 1), rand), f: listed(FINALE, seed - 1, rand) };
@@ -161,7 +165,7 @@ export function arrange(heard, seed = 1, { cast = {}, mute = [] } = {}) {
     const at = { ...scene, i, m, by, part }, half = scene.len / 2;
     scenes.push(at);
     scene.halves.forEach((who, h) => {
-      const { lines, levels, lids } = played(who, m, at, own.fork(`half ${h}`)), s = { name: scene.name, scene: i, half: h, kind: scene.kind, beats: half, meter, heat: clamp(scene.heat + (h ? 0.04 : 0), 0.3, 1), key: m.key, over: m.chords.length ? ground(m.chords, scene.len, m.key).slice(h * half, (h + 1) * half) : null, lines: {}, levels, lids, gap: 0, pace: 1, by };
+      const { lines, levels, lids } = played(who, m, at, own.fork(`half ${h}`)), s = { name: scene.name, scene: i, half: h, kind: scene.kind, beats: half, meter, heat: clamp(scene.heat + (h ? 0.04 : 0), 0.3, 1), key: m.key, over: m.chords.length ? ground(m.chords, scene.len, m.key).slice(h * half, (h + 1) * half) : null, lines: {}, levels: ridden(levels, lines, scene.kind), lids, gap: 0, pace: 1, by };
       for (const [seat, line] of Object.entries(lines)) s.lines[seat] = line.slice(q(h * half), q((h + 1) * half));
       if (h === 0 && (scene.kind === "l" || scene.kind === "f")) s.lines.fx = phrase([{ at: q(0), dur: q(1), hit: "boom", vel: 0.8 }, { at: q(0), dur: q(4), hit: "fall", vel: 0.6 }], half);
       if (scene.limps && meter === 4) { const short = (line) => join(...line.bars(4).map((b) => b.take(7 / 2))); for (const seat in s.lines) s.lines[seat] = short(s.lines[seat]); if (s.over) s.over = short(s.over); s.meter = 7 / 2; s.beats = (half / 4) * (7 / 2); }
@@ -187,7 +191,7 @@ export function arrange(heard, seed = 1, { cast = {}, mute = [] } = {}) {
       return [a, b];
     },
     stairs: (s) => { const [a, b] = tail(s, 2 * s.meter), reel = prints.amen[0], snare = meter === 3 ? 1 : 1, at = s.meter / 4, steps = [at, at, at, at, at / 2, at / 2, at / 2, at / 2, at / 2, at / 2, at / 2, at / 2]; only(b, "voice", "bed", "record"); b.lines.amen = join(lengths(steps.slice(0, 8), (long, i) => piece(reel, snare, { long, times: 2, up: Math.min(7, i) })), piece(reel, snare, { long: b.beats - 6 * at, times: 16, climb: 12 })); b.lines.fx = phrase([{ at: q(0), dur: q(b.beats), hit: "rise", vel: 0.8 }], b.beats); b.lids.amen = [0.5, 1]; return [a, b]; },
-    stop: (s) => { const [a, b] = tail(s, s.meter); b.pace = [1, 0.36]; delete b.lines.fx; return [a, b]; },
+    stop: (s) => { const [a, b] = tail(s, s.meter); b.pace = [1, 1 / 3]; delete b.lines.fx; return [a, b]; },
     zoom: (s, to) => { const [a, b] = tail(s, s.meter), reel = to.m.take("song", "light"), all = Number.isInteger(s.meter) ? [...Array(s.meter - 2).fill(1), 0.5, 0.5, 0.25, 0.25, 0.125, 0.125, 0.125, 0.125] : [1, 1, 0.5, 0.25, 0.25, 0.125, 0.125, 0.125, 0.125]; b.lines = { record: lengths(all, (long) => piece(reel, 0, { long })) }; b.over = null; b.heat = 0.9; return [a, b]; },
     lid: (s) => { const [a, b] = tail(s, 2 * s.meter); for (const seat in b.lines) b.lids[seat] = [b.lids[seat]?.[1] ?? 1, 0.45, 0.2]; return [a, b]; },
     rise: (s) => { const [a, b] = tail(s, 2 * s.meter); b.lines.fx = phrase([{ at: q(0), dur: q(b.beats - 1), hit: "rise", vel: 0.9 }], b.beats); b.gap = 1; delete b.lines.low; delete b.lines.deep; delete b.lines.stomp; return [a, b]; },
@@ -220,7 +224,7 @@ export function arrange(heard, seed = 1, { cast = {}, mute = [] } = {}) {
 
   // ---- To the engine ----
   const muted = new Set(mute), names = Object.keys(players), made = song({
-    title: `${band.name}, ${order.name}`, bpm: tempo, key: written(keyUp(0)), meter, seed: `${print}/${seed}`, players, master: { loud: 1.2, top: 0.5 },
+    title: `${band.name}, ${order.name}`, bpm: tempo, key: written(keyUp(0)), meter, seed: `${print}/${seed}`, players, master: { loud: 1.4, top: 1.5 },
     desk: { room: room({ over: 180, ...band.hall }), echo: echo({ ...band.echo, into: { room: -12 } }) },
   }, function* () {
     for (const s of all) {

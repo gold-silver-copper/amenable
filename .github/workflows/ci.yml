@@ -50,3 +50,24 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "songs-${{ matrix.half }}", path: out, retention-days: 14, if-no-files-found: ignore }
+  page:
+    if: inputs.page == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # A sound card that is none (a browser without any plays nothing), and an MP3 of a song nobody has recorded.
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio ffmpeg
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
+          mkdir -p out
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { song, wavFile } from "./test/tracks.js"; const { l, r } = song({ bars: 24 }); writeFileSync("out/song.wav", new Uint8Array(await wavFile([l, r]).arrayBuffer()));'
+          ffmpeg -v error -i out/song.wav -b:a 160k out/song.mp3 && rm out/song.wav
+          npm install --no-save --ignore-scripts ws@8.18.3
+      - run: node test/browser.js out/song.mp3
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: page, path: "out/*.png", retention-days: 14, if-no-files-found: ignore }

@@ -114,7 +114,9 @@ export function chordsOf(all, { key = null, place = null, meter = 4 } = {}) {
     // (The relative third is no other chord to a bass that is not there: it counts for less.)
     states.forEach((s, k) => { if (s.root !== out[i].root) next = Math.max(next, total[k] - (states[path[i]].notes.filter((n) => s.notes.includes(n)).length > 1 ? 0.03 : 0)); });
     const sure = clamp((mine - 0.62) * 2.2, 0, 1) * clamp((mine - next) * 6 + 0.45, 0, 1);
-    for (let b = i; b < j; b++) out[b].sure = sure;
+    // (Whose third is not to be heard is a fifth: nobody says for him whether he is glad or sad.)
+    const run = Array.from({ length: 12 }, (_, k) => { let s = 0; for (let b = i; b < j; b++) s += all[b].chroma[k]; return s; }), { root, kind } = out[i], third = kind !== "5" && kind !== "sus4" && run[(root + KINDS[kind].notes[1]) % 12] < 0.2 * Math.max(...run);
+    for (let b = i; b < j; b++) { out[b].sure = sure; if (third) out[b].kind = "5"; }
     i = j;
   }
   return out;

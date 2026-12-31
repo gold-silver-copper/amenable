@@ -99,17 +99,23 @@ function walked(row, length) {
   return out.reverse();
 }
 
-/** A hand is never quite even, but the song is nearly: each beat where those about it say it is. */
-function evened(beats, about = 7) {
+/**
+ * A hand is never quite even, but the song is nearly: each beat where those about it say it is, by a curve through them (a song may slow down). `firm` is how much is struck on each: where nothing
+ * is, the beat is only counted, and those that are heard say where it was.
+ */
+function evened(beats, firm, about = 14) {
   return beats.map((_, i) => {
-    let weights = null, y = 0;
-    for (let round = 0; round < 3; round++) {
-      let [s, sx, sy, sxx, sxy] = [0, 0, 0, 0, 0];
-      const a = Math.max(0, i - about), b = Math.min(beats.length - 1, i + about);
-      for (let j = a; j <= b; j++) { const x = j - i, w = (1 - Math.abs(x) / (about + 1)) * (weights ? weights[j - a] : 1); s += w; sx += w * x; sy += w * beats[j]; sxx += w * x * x; sxy += w * x * beats[j]; }
-      const d = s * sxx - sx * sx, slope = d ? (s * sxy - sx * sy) / d : 0;
-      y = d ? (sy - slope * sx) / s : beats[i];
-      weights = Array.from({ length: b - a + 1 }, (_, k) => 1 / (1 + ((beats[a + k] - y - slope * (a + k - i)) / 1.5) ** 2));
+    const a = Math.max(0, i - about), b = Math.min(beats.length - 1, i + about);
+    let off = null, y = beats[i];
+    for (let round = 0; round < 4; round++) {
+      const m = [0, 0, 0, 0, 0], v = [0, 0, 0];
+      for (let j = a; j <= b; j++) { const x = (j - i) / about, w = (1 - Math.abs(x) * 0.9) * (0.05 + firm[j]) * (off ? 1 / (1 + (off[j - a] / 1.2) ** 2) : 1); let p = w; for (let k = 0; k < 5; k++) { m[k] += p; if (k < 3) v[k] += p * beats[j]; p *= x; } }
+      // (The bend is held back a little, so that few beats do not make one.)
+      m[4] += 0.02 * m[0];
+      const [c0, c1, c2] = [m[2] * m[4] - m[3] ** 2, m[2] * m[3] - m[1] * m[4], m[1] * m[3] - m[2] ** 2], d = m[0] * c0 + m[1] * c1 + m[2] * c2;
+      if (!(Math.abs(d) > 1e-9)) return beats[i];
+      const e1 = m[0] * m[4] - m[2] ** 2, e2 = m[1] * m[2] - m[0] * m[3], f2 = m[0] * m[2] - m[1] ** 2, p0 = (c0 * v[0] + c1 * v[1] + c2 * v[2]) / d, p1 = (c1 * v[0] + e1 * v[1] + e2 * v[2]) / d, p2 = (c2 * v[0] + e2 * v[1] + f2 * v[2]) / d;
+      y = p0; off = Array.from({ length: b - a + 1 }, (_, k) => { const x = (a + k - i) / about; return beats[a + k] - p0 - p1 * x - p2 * x * x; });
     }
     return y;
   });
@@ -138,7 +144,8 @@ export function beatOf(heard, x) {
   const pace = periods(row), length = Float32Array.from({ length: n }, (_, i) => pace.of(i));
   let found = walked(row, length);
   if (found.length < 4) found = Array.from({ length: Math.max(4, Math.floor(n / length[0])) }, (_, i) => i * length[0]);
-  let beats = evened(found).map((i) => i * HOP);
+  const firm = found.map((k) => Math.min(1, Math.max(row[k - 1] ?? 0, row[k] ?? 0, row[k + 1] ?? 0) / 2.5));
+  let beats = evened(found.map((k) => peaked(row, k)), firm).map((i) => i * HOP);
   const shift = lateness(x, beats);
   beats = beats.map((b) => b + shift);
   // How much more is struck on them than between them.

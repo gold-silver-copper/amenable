@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>By ear</title>
+<meta name="description" content="Drop a song. A band learns it by ear and plays it as breakcore, around its own singer. All of it on your device.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="empty">
+<header>
+  <h1>By ear</h1>
+  <ul id="songs" aria-label="your songs"></ul>
+  <label class="button" id="add"><input type="file" id="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" multiple>choose songs</label>
+</header>
+<main>
+  <section id="door">
+    <p class="big">Drop a song.</p>
+    <p>A band will learn it by ear and play it as breakcore, around its own singer. MP3 or WAV, one or several. Nothing leaves this device.</p>
+  </section>
+  <section id="sheet" hidden>
+    <p id="scene"><strong id="name"></strong> <span id="band"></span></p>
+    <div id="stage"><ul id="roster" aria-label="who plays"></ul><canvas id="score" role="img" aria-label="The score, going by as the band plays it"></canvas></div>
+  </section>
+</main>
+<footer>
+  <div id="time"><div id="map" aria-hidden="true"></div><input type="range" id="seek" min="0" max="1" step="0.1" value="0" aria-label="where in the remix" disabled></div>
+  <button class="button main" id="play" disabled>play</button>
+  <button class="button" id="next" disabled>another band</button>
+  <button class="button" id="save" disabled>save WAV</button>
+  <output id="clock">0:00</output>
+  <p id="says" role="status">No song yet.</p>
+  <button class="button" id="skip" hidden>do not wait: guess the singer</button>
+  <button class="button" id="stop" hidden>stop</button>
+  <details id="told"><summary>what they heard</summary><pre id="notes"></pre></details>
+</footer>
+<script type="module" src="page/app.js"></script>
+</body>
+</html>

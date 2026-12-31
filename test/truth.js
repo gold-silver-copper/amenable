@@ -8,7 +8,7 @@ import { play } from "../band/play.js";
 import { KINDS } from "../ear/chords.js";
 import { hear } from "../ear/hear.js";
 import { RATE } from "../ear/file.js";
-import { measured, row } from "./ears.js";
+import { clicks, measured, row } from "./ears.js";
 import { net, partsOf } from "./net.js";
 import { wavFile } from "./tracks.js";
 
@@ -40,7 +40,7 @@ function judged(h, way) {
   console.log(`CHORDS ${name} ${way}: key ${h.key.name} (${h.key.sure.toFixed(2)}), ${mine.filter((x) => theirs.has(x)).length} of ${theirs.size} shared; all: ${chordy(0)}; sure: ${chordy(0.33)}; surest: ${chordy(0.6)}; tuning ${h.tuning.toFixed(2)}`);
   if (sung >= 0) {
     const lead = score.events.filter((e) => e.p === sung && e.midi !== undefined), cell = (c) => { const b = Math.floor(c / h.grid), a = own[Math.min(b, own.length - 2)], z = own[Math.min(b, own.length - 2) + 1]; return a + ((z - a) * (c - b * h.grid)) / h.grid; };
-    const share = (notes) => { let [good, class_, any, all] = [0, 0, 0, 0]; for (const e of notes) for (let c = e.at; c < e.at + e.long; c++) { const f = (cell(c) + cell(c + 1)) / 2, there = lead.filter((x) => x.f - 1500 <= f && x.f + x.n + 1500 > f); all++; if (there.length) any++; if (there.some((x) => Math.abs(x.midi - e.midi) < 0.7)) good++; if (there.some((x) => Math.abs(mod(x.midi - e.midi + 6, 12) - 6) < 0.7)) class_++; } return `${(100 * good / (all || 1)).toFixed(0)}% right, ${(100 * class_ / (all || 1)).toFixed(0)}% but for the octave, he sings in ${(100 * any / (all || 1)).toFixed(0)}% (${notes.length} notes)`; };
+    const share = (notes) => { let [good, class_, any, all, heard] = [0, 0, 0, 0, 0]; for (const e of notes) for (let c = e.at; c < e.at + e.long; c++) { const f = (cell(c) + cell(c + 1)) / 2, there = lead.filter((x) => x.f - 1500 <= f && x.f + x.n + 1500 > f); all++; if (there.length) any++; if (sounds[Math.min(sounds.length - 1, Math.floor(c / h.grid))][mod(e.midi, 12)] > 0.08) heard++; if (there.some((x) => Math.abs(x.midi - e.midi) < 0.7)) good++; if (there.some((x) => Math.abs(mod(x.midi - e.midi + 6, 12) - 6) < 0.7)) class_++; } return `${(100 * good / (all || 1)).toFixed(0)}% right, ${(100 * class_ / (all || 1)).toFixed(0)}% but for the octave, in the band ${(100 * heard / (all || 1)).toFixed(0)}%, he sings in ${(100 * any / (all || 1)).toFixed(0)}% (${notes.length} notes)`; };
     console.log(`TUNE ${name} ${way} "${score.players[sung]}" (${lead.length} notes): all ${share(h.tune)}; played ${share(h.tune.filter((e) => e.sure >= 0.42))}; surest ${share(h.tune.filter((e) => e.sure >= 0.75))}; sure ${h.sure.tune.toFixed(2)}; sung ${h.sung}`);
   }
   const { hook, verse, other } = h.form; console.log(`FORM ${name} ${way}: ${h.form.letters.join("")}; hook ${hook.bar} (${hook.score.toFixed(2)}) verse ${verse.bar} other ${other.bar}; theirs: ${score.sections.map((s) => `${s.name || "·"}${s.bar}`).join(" ")}`);
@@ -61,6 +61,8 @@ for (const way of ways.filter((w) => ["guess", "net", "known"].includes(w))) {
     const a = arrange(h, seed), out = await play(a);
     console.log(`TIME ${name} ${way} take ${seed}: ${((performance.now() - t) / 1000).toFixed(1)} s`);
     console.log(row(`${name} ${way} ${seed}`, measured(out.l, out.r, a.tempo)));
+    { const sc = out.score, where = new Map(); for (const i of clicks(out.l)) { const k = sc.sections.findLastIndex((x) => x.f <= i), near = sc.events.filter((e) => Math.abs(e.f - i) < 60 || Math.abs(e.f + e.n - i) < 60).map((e) => sc.players[e.p] + (e.tape ? "*" : "")); const key = `${a.sections[k]?.kind}${a.sections[k]?.scene} ${[...new Set(near)].join("+") || "nobody"}`; where.set(key, (where.get(key) ?? 0) + 1); } if (where.size) console.log(`CLICKS ${name} ${way} ${seed}: ${[...where].map(([k, v]) => `${k} x${v}`).join(", ")}`); }
+
     const lv = out.score.sections.map((s, i) => { let e = 0; for (let k = s.f; k < Math.min(out.l.length, s.f + s.n); k++) e += out.l[k] ** 2 + out.r[k] ** 2; return `${a.sections[i].kind}${a.sections[i].scene}:${(10 * Math.log10(e / 2 / Math.max(1, s.n) + 1e-9)).toFixed(0)}`; });
     console.log(`SCENES ${name} ${way} ${seed}: ${lv.join(" ")}`);
     console.log(a.notes.map((x) => `   ${x}`).join("\n"));
