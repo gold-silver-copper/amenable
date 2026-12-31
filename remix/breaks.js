@@ -119,7 +119,7 @@ export function breakbeat(rand, kit, leans = [], beat = "funk", treat = "plain")
     if (snare.includes(i)) out.push({ at: i, hit: "snare", vel: 1 }); else if (ghost.includes(i)) out.push({ at: i, hit: "snare", vel: rand.between(0.22, 0.42) });
     if (toms.includes(i) && !snare.includes(i)) out.push({ at: i, hit: "tom", vel: rand.between(0.6, 0.9) });
     if (i >= after && (i - after) % every === 0) out.push({ at: i, hit: ticks, vel: i % 4 === after % 4 ? 0.8 : i % 2 ? 0.42 : 0.58 });
-    if (i === fell) out.push({ at: i, hit: falls, vel: 0.8 });
+    if (i === fell && !out.some((e) => e.at === i && e.hit === falls)) out.push({ at: i, hit: falls, vel: 0.8 });
   }
   const pace = Math.round(rand.between(...bpm)), sixteenth = 15 / pace;
   return { kit, beat, square: SQUARE.includes(beat), bpm: pace, strokes: out, late: Array.from({ length: 32 }, (_, i) => (i % 2 ? rand.between(0.004, 0.012) + swing * sixteenth : rand.between(0, 0.002))), worn: rand.between(0.3, 0.9), room: rand.between(0.15, 0.35), treat, ...TREATS[treat] };
