@@ -15,10 +15,10 @@ const N = 4096, HOP = N / 4, BINS = N / 2 + 1, HALF = 8;
 const PIECE = 48000 * 4, OVER = 4;
 
 /**
- * How a singer is told from his band: `comb`, how far what is no overtone of the tune (listen.js) is left out, and `lift`, how far
- * what is one is let in though the band has it in every bar.
+ * How a singer is told from his band: between which two values of being in the middle, and of not being there in the bars most like
+ * this one, he comes in; how much is let in of what the band does have; and between which pitches he is.
  */
-export const TOLD = { comb: 0.8, lift: 0 };
+export const TOLD = { middle: [0.6, 0.95], alone: [0.1, 0.5], shared: 0, range: [150, 230, 9000, 12000] };
 /** The middle one of each and its `HALF` neighbours either way: `n` numbers from `at`, `by` apart. */
 export function medians(x, at, by, n, half, out, to, step) {
   const size = 2 * half + 1, s = new Float32Array(size), value = (i) => x[at + clamp(i, 0, n - 1) * by];
@@ -65,7 +65,7 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
   };
   const ramp = (x, from, to) => clamp((x - from) / (to - from), 0, 1);
   // (Nobody sings under 150 Hz, and what is over 10 kHz is breath and brass.)
-  const range = Float32Array.from({ length: BINS }, (_, i) => { const f = (i * 48000) / N; return ramp(f, 150, 230) * (1 - ramp(f, 9000, 12000)); });
+  const range = Float32Array.from({ length: BINS }, (_, i) => { const f = (i * 48000) / N; return ramp(f, TOLD.range[0], TOLD.range[1]) * (1 - ramp(f, TOLD.range[2], TOLD.range[3])); });
   let done = 0;
   for (const [k, a, b] of all) {
     const region = { from: a, size: b - a, l: new Float32Array(b - a), r: new Float32Array(b - a), lead: new Float32Array(b - a), hits: 0, sum: 0 };
@@ -82,7 +82,7 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
       const at = (first + t) * HOP;
       load(at);
       medians(size, t * BINS, 1, BINS, HALF, row, 0, 1);
-      const twins = heard?.twins(at + N / 2) ?? [], sings = heard?.tune?.[first + t + N / 2 / HOP] ?? 0;
+      const twins = heard?.twins(at + N / 2) ?? [];
       if (twins.length) { beside(twins[0] - N / 2, twins[1] - N / 2, others[0], others[1]); beside(twins[2] - N / 2, twins[3] - N / 2, others[2], others[3]); }
       for (let i = 0; i < BINS; i++) {
         const p = row[i] ** 2, h = 1.4 * held[t * BINS + i] ** 2, m = p / (p + h + 1e-12), j = (N - i) % N;
@@ -92,9 +92,7 @@ export function* struckOf({ l, r }, spans, heard = null, kept = new Map()) {
           const own = Math.hypot(mr[i], mi[i]), [w, x, y, z] = [others[0][i], others[1][i], others[2][i], others[3][i]];
           // (The middle of four: all of them, but for the least and the most.)
           const usual = 0.5 * (w + x + y + z - Math.min(w, x, y, z) - Math.max(w, x, y, z)), middle = (2 * (lr * rr + li * ri)) / (lr * lr + li * li + rr * rr + ri * ri + 1e-12);
-          // (How near it is to an overtone of what is sung: a voice that shakes is the wider the higher they are.)
-          const turn = (i * 48000) / N / (sings || 1), far = (Math.abs(turn - Math.round(turn)) * sings * N) / 48000, on = sings ? 1 - ramp(far, 1.5 + 0.008 * i, 3 + 0.016 * i) : 1;
-          lead[i] = ramp(middle, 0.6, 0.95) * Math.max(ramp((own - usual) / (own + 1e-9), 0.1, 0.5), TOLD.lift * on) * (1 - TOLD.comb * (1 - on)) * range[i] * (1 - m);
+          lead[i] = ramp(middle, ...TOLD.middle) * (TOLD.shared + (1 - TOLD.shared) * ramp((own - usual) / (own + 1e-9), ...TOLD.alone)) * range[i] * (1 - m);
         }
         re[i] *= m; im[i] *= m;
         if (j !== i) { re[j] *= m; im[j] *= m; }

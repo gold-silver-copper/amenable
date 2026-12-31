@@ -312,59 +312,12 @@ function keyOf(chroma, bass) {
   return best;
 }
 
-// ---- Who sings ----
-
-/** Samples from one place in the tune to the next: a look of stems.js. */
-export const STEP = 1024;
-/** Pitches there may be in a tune: a quarter of a semitone apart, from A2. */
-const PITCHES = Array.from({ length: 4 * 40 }, (_, i) => 110 * 2 ** (i / 48));
-/**
- * The tune of a track, as the one pitch at a time whose overtones stand out the most, and that does not jump about more than a
- * singer does: Hz at every `STEP` samples.
- */
-function* tuneOf(x, from, to) {
-  const size = 4096, fft = new Fft(size), window_ = hann(size), re = new Float64Array(size), im = new Float64Array(size), many = Math.floor(x.length / STEP) + 1, mags = [new Float32Array(1100), new Float32Array(1100)];
-  const bins = PITCHES.map((f) => Array.from({ length: 9 }, (_, h) => ((h + 1) * f * size) / RATE)), back = Array.from({ length: many }, () => new Uint8Array(PITCHES.length));
-  let best = new Float32Array(PITCHES.length), next = new Float32Array(PITCHES.length);
-  const reach = 14, said = new Float32Array(PITCHES.length), sums = new Float32Array(1101);
-  for (let t = 0; t < many; t++) {
-    if (t % 2 === 0) {
-      for (let i = 0; i < size; i++) { const a = t * STEP - size / 2 + i, b = a + STEP; re[i] = a >= 0 && a < x.length ? x[a] * window_[i] : 0; im[i] = b >= 0 && b < x.length ? x[b] * window_[i] : 0; }
-      fft.run(re, im);
-      for (let i = 1; i < 1100; i++) { const j = size - i; mags[0][i] = 0.5 * Math.hypot(re[i] + re[j], im[i] - im[j]); mags[1][i] = 0.5 * Math.hypot(im[i] + im[j], re[i] - re[j]); }
-    }
-    const m = mags[t % 2];
-    for (let i = 0; i < 1100; i++) sums[i + 1] = sums[i] + m[i];
-    // What stands out of the forty places about it. (So the bass does not count for more because it is loud.)
-    const out = (p) => { const i = Math.round(p); if (i < 2 || i > 1078) return 0; const about = (sums[i + 21] - sums[Math.max(0, i - 20)]) / 41 + 0.02; return Math.max(0, Math.min(4, Math.max(m[i - 1], m[i], m[i + 1]) / about - 1.2)); };
-    for (let k = 0; k < PITCHES.length; k++) {
-      let s = 0;
-      for (let h = 0; h < 9; h++) s += out(bins[k][h]) * 0.86 ** h;
-      // (Most tunes lie about an octave over middle C.)
-      said[k] = s * Math.exp(-0.5 * (Math.log2(PITCHES[k] / 440) / 1.1) ** 2);
-    }
-    // (To a pitch near by it goes for little, and to any other for as much as a new note is worth.)
-    let first = 0;
-    for (let k = 1; k < PITCHES.length; k++) if (best[k] > best[first]) first = k;
-    for (let k = 0; k < PITCHES.length; k++) {
-      let [much, who] = [best[first] - 4, first];
-      for (let o = Math.max(0, k - reach); o <= Math.min(PITCHES.length - 1, k + reach); o++) { const y = best[o] - 0.15 * Math.abs(o - k); if (y > much) { much = y; who = o; } }
-      next[k] = 0.98 * much + said[k]; back[t][k] = who;
-    }
-    [best, next] = [next, best];
-    if (t % 200 === 0) yield from + ((to - from) * t) / many;
-  }
-  const line = new Float32Array(many);
-  for (let t = many - 1, k = best.indexOf(Math.max(...best)); t >= 0; t--) { line[t] = PITCHES[k]; k = back[t][k]; }
-  return line;
-}
-
 // ---- All of it ----
 
 /**
  * How many beats its bars have, four or three, and which is the first: something low falls on it, the notes change with it, and in
  * four what cracks does so one and three beats later. It is in three if every third beat stands out from the others much more
- * than every fourth does.
+ * than every fourth does. `much` says how plain that is.
  */
 function barsOf(seen, chroma, beats) {
   const many = beats.length - 1, low = [], crack = [], turns = [];
@@ -422,11 +375,22 @@ export function* listen({ l, r }) {
   const x = yield* single({ l, r }), seen = yield* looked(x, 0, 0.35);
   const period = yield* paced(seen.struck, 0.35, 0.55), found = yield* beaten(seen.struck, period, 0.55, 0.65);
   const grid = gridOf(x, found, period), loop = loopOf(x.length, grid);
-  let beats = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
+  const there = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
+  // Its notes are read a quarter of a beat at a time, so that they can be put together again for any other beat.
+  const quarters = Float64Array.from({ length: 4 * (there.length - 1) + 1 }, (_, i) => { const k = Math.min(there.length - 2, i >> 2); return there[k] + ((there[k + 1] - there[k]) * (i - 4 * k)) / 4; }), notes = yield* sung(x, quarters, 0.65, 0.95);
+  const laid = (from, long) => {
+    const many = Math.floor((quarters.length - 1 - from) / long), sum = (rows) => Array.from({ length: many }, (_, b) => { const out = new Float32Array(12); for (let q = 0; q < long; q++) for (let i = 0; i < 12; i++) out[i] += rows[from + b * long + q][i]; return out; });
+    return { beats: Float64Array.from({ length: many + 1 }, (_, b) => quarters[from + b * long]), chroma: sum(notes.chroma), bass: sum(notes.bass), pure: Float32Array.from({ length: many }, (_, b) => { let p = 0; for (let q = 0; q < long; q++) p += notes.pure[from + b * long + q] / long; return p; }) };
+  };
+  // A break that is cut up strikes hardest where no beat is. So each quarter is asked whether it would make the better beat: by what stands under the bars it would give.
+  let best = null;
+  for (const from of loop || there.length < 26 ? [0] : [0, 1, 2, 3]) {
+    const it = laid(from, 4), bars = loop || it.beats.length <= 8 ? { meter: 4, first: 0, much: 0 } : barsOf(seen, it.chroma, it.beats), hit = mean(Array.from(it.beats, (b) => Math.min(3, Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)))));
+    const much = bars.much + 0.4 * hit + (from ? 0 : 0.25);
+    if (!best || much > best.much) best = { ...bars, from, much };
+  }
   // (A bar of three is laid over four beats: so every bar of it is one of ours, and it goes three against four.)
-  let notes = yield* sung(x, beats, 0.65, 0.75), { meter, first } = !loop && beats.length > 8 ? barsOf(seen, notes.chroma, beats) : { meter: 4, first: 0 };
-  if (meter === 3) { beats = Float64Array.from({ length: 4 * Math.floor((beats.length - 1 - first) / 3) + 1 }, (_, i) => { const at = first + 0.75 * i, k = Math.min(beats.length - 2, Math.floor(at)); return beats[k] + (beats[k + 1] - beats[k]) * (at - k); }); first = 0; notes = yield* sung(x, beats, 0.75, 0.85); }
-  const { chroma, bass, pure, tuning } = notes, tune = yield* tuneOf(x, 0.85, 0.95);
+  const { meter } = best, first = meter === 3 ? 0 : best.first, { beats, chroma, bass, pure } = meter === 3 ? laid(best.from + 4 * best.first, 3) : laid(best.from, 4), { tuning } = notes;
   const cells = (beats.length - 1) * CELLS;
   const [attacks, struck, low, loud, bright] = [new Float64Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells), new Float32Array(cells)];
   for (let c = 0; c < cells; c++) {
@@ -442,5 +406,5 @@ export function* listen({ l, r }) {
   const on = Array.from(beats, (b) => Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => seen.struck[Math.round(b / HOP) + d] ?? 0)));
   const bpm = (60 * RATE * (beats.length - 1)) / (beats.at(-1) - beats[0]);
   // How much the beat can be heard: with none this is about what any other look has.
-  return new Heard({ frames: x.length, beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, tune, chroma, bass, pure, attacks, struck, low, loud, bright });
+  return new Heard({ frames: x.length, beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
 }
