@@ -13,6 +13,8 @@ const give = (...files) => b.run((files) => { const all = new DataTransfer(), in
 const state = () => b.run(() => ({ ...breed.state, say: document.getElementById("say").textContent, stage: document.getElementById("stage").textContent, doing: document.getElementById("doing").textContent, facts: document.getElementById("facts").textContent, pups: document.querySelectorAll(".pup[data-id]").length, paused: document.getElementById("sound").paused, now: document.getElementById("sound").currentTime }));
 const until = async (test, ms = 240000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) { const s = await state(); if (test(s)) return s; } return null; };
 const click = (q) => b.run((q) => { const e = document.querySelector(q); if (!e || e.disabled) throw new Error(`cannot press ${q}`); e.click(); }, q), key = (k) => b.run((k) => { document.activeElement?.blur(); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); }, k);
+/** The page's own clock is not looked at while the test does work of its own there: a picture of all of it, or a whole WAV read back. */
+const aside = async (f) => { await b.run(() => { globalThis.watched = false; }); try { return await f(); } finally { await b.run(() => new Promise((done) => setTimeout(() => { globalThis.watched = true; done(); }, 60))); } }, picture = b.picture; b.picture = (...how) => aside(() => picture(...how));
 const wav = async ({ l, r }) => Buffer.from(await wavFile([l, r]).arrayBuffer()), since = (t) => `${((Date.now() - t) / 1000).toFixed(1)} s`;
 
 try {
@@ -20,7 +22,7 @@ try {
   await give(["notes.pdf", "%PDF-1.7 no song at all"]); check("what is no song is turned away in words", (await until((s) => /neither an MP3 nor a WAV/.test(s.say), 5000))?.state === "empty");
   await give(["still.wav", await wav(only(5, () => 0))]); check("and so is silence", !!(await until((s) => /nothing to be heard/.test(s.say), 8000)));
   const one = await wav(song({ bpm: 118, bars: 40 })); let t = Date.now();
-  await b.run(() => { globalThis.gap = 0; let last = performance.now(); setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - last); last = n; }, 10); });
+  await b.run(() => { globalThis.gap = 0; globalThis.where = ""; globalThis.watched = true; let last = performance.now(); setInterval(() => { const n = performance.now(); if (watched && n - last > gap) { gap = n - last; where = `${breed.state.job ?? "at rest"}, ${document.getElementById("doing").textContent || "nothing said"}`; } last = watched ? n : Infinity; }, 10); });
   await give(["one.wav", one], ["two.wav", await wav(song({ bpm: 92, bars: 16 }))]); await b.run(() => { gap = 0; }); check("it says at once that it is at work", !!(await until((s) => s.state === "working", 2000))); await b.picture("out/working.png");
   const first = await until((s) => s.pups >= 1 && s.litter.length >= 1); check("the first remix of a litter is there", !!first, `${since(t)}; ${JSON.stringify(first ?? await state()).slice(0, 300)}`);
   check("and sounds by itself", !!(await until((s) => s.on, 4000)));
@@ -45,10 +47,10 @@ try {
   const plays = await until((s) => !s.paused && s.now > 0.3, 8000); check("it plays, and the litter is still", plays && !plays.on, JSON.stringify(await state()).slice(0, 300));
   await b.run(() => { const s = document.getElementById("seek"); s.value = 0.5; s.dispatchEvent(new Event("input")); }); check("it goes where it is told", !!(await until((s) => Math.abs(s.now / s.track.seconds - 0.5) < 0.05, 4000)));
   await click("#listen"); check("it pauses", (await until((s) => s.paused, 2000)) !== null); await b.picture("out/track.png", 1280, 1600); await b.picture("out/track-phone.png", 375, 812); await b.viewport(1280, 900);
-  const saved = await b.run(async () => { const a = document.getElementById("save"), x = new Uint8Array(await breed.blob.arrayBuffer()); if (a.href !== breed.state.track.url) throw new Error("another file is offered"); let top = 0; const v = new Int16Array(x.buffer, 44); for (let i = 0; i < v.length; i += 5) top = Math.max(top, Math.abs(v[i])); return { name: a.download, kind: String.fromCharCode(...x.slice(0, 4)), seconds: (x.length - 44) / 4 / 48000, top }; }).catch((e) => ({ error: e.message }));
+  const saved = await aside(() => b.run(async () => { const a = document.getElementById("save"), x = new Uint8Array(await breed.blob.arrayBuffer()); if (a.href !== breed.state.track.url) throw new Error("another file is offered"); let top = 0; const v = new Int16Array(x.buffer, 44); for (let i = 0; i < v.length; i += 5) top = Math.max(top, Math.abs(v[i])); return { name: a.download, kind: String.fromCharCode(...x.slice(0, 4)), seconds: (x.length - 44) / 4 / 48000, top }; })).catch((e) => ({ error: e.message }));
   check("what is saved is a WAV as long as what is heard", saved.kind === "RIFF" && Math.abs(saved.seconds - track.track.seconds) < 0.01 && saved.top > 8000, JSON.stringify(saved));
   t = Date.now(); await click("#other"); const other = await until((s) => s.tracks === 2 && s.job === null); check("another is another", other && other.track.url !== track.track.url, `${other?.track.name} in ${since(t)}`);
-  check("the page was never held up", (await b.run(() => gap)) < 400, `${(await b.run(() => gap)).toFixed(0)} ms`);
+  check("the page was never held up", (await b.run(() => gap)) < 400, `${(await b.run(() => gap)).toFixed(0)} ms at the longest: ${await b.run(() => where)}`);
   // ---- With the net ----
   t = Date.now(); const net = await until((s) => /has been told|Nobody sings|guessed at: the net/.test(s.net), 420000); check("the net tells the song apart meanwhile", net && !/guessed at: the net/.test(net.net), `${net?.net}, after ${since(t)} more`);
   await b.run(() => scrollTo(0, 0)); await key("1"); await key("Enter"); check("and the litters go on, cut from that", !!(await until((s) => s.job === null && s.litter.length === 4 && s.litters >= 3 && s.on)));
