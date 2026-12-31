@@ -24,8 +24,16 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
   let id = 0, socket = null, session = null, over = false;
   /** Opens the line to it; or opens it again, to the same pages, when it is cut. Who waited for an answer then is told that there will be none. */
   const connect = async () => {
-    const line = new WebSocket(`${url}/session${session ? `/${session}` : ""}`);
-    await new Promise((done, no) => { line.onopen = done; line.onerror = () => no(new Error("firefox takes no line")); });
+    let line = null, why = "";
+    // (It may not have noticed yet that the last one is gone.)
+    for (let tries = 0; !line; tries++) {
+      const next = new WebSocket(`${url}/session${session ? `/${session}` : ""}`);
+      if (await new Promise((done) => { next.onopen = () => done(true); next.onerror = (e) => { why = e.message || String(e.error ?? e.type); done(false); }; })) line = next;
+      else if (tries > 20) throw new Error(`firefox takes no line: ${why}; the last was cut: ${drops.at(-1)}`);
+      else await new Promise((done) => setTimeout(done, 500));
+    }
+    why = "";
+    line.onerror = (e) => { why = e.message || String(e.error ?? e.type); };
     line.onmessage = ({ data }) => {
       const m = JSON.parse(data);
       if (m.type === "event") { if (m.method === "log.entryAdded") log.push(`${m.params.level}: ${m.params.text}`); return; }
@@ -35,7 +43,8 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
     };
     line.onclose = ({ code, reason }) => {
       if (over) return;
-      drops.push(`${code} ${reason}`.trim());
+      drops.push(`${code} ${reason} ${why}`.trim());
+      console.log(`  ${new Date().toISOString().slice(11, 23)} the line to firefox was cut: ${drops.at(-1)}`);
       socket = connect(); socket.catch(() => {});
       for (const [, no] of waiting.values()) no(new Error(`the line to firefox was cut: ${drops.at(-1)}`));
       waiting.clear();
